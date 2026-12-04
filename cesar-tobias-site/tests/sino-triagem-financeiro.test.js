@@ -99,7 +99,7 @@ function criar(permissoes) {
   const chamadas = [];
   const lista = { innerHTML: '', handlers: {}, addEventListener(tipo, fn) { this.handlers[tipo] = fn; } };
   const badge = { textContent: '', className: '', classList: { add() {}, remove() {} } };
-  const doc = { hidden: false, getElementById(id) { return { 'hdr-avisos-lista': lista, 'hdr-avisos-badge': badge, 'hdr-btn-avisos': { addEventListener() {} } }[id] || null; } };
+  const doc = { hidden: false, addEventListener() {}, getElementById(id) { return { 'hdr-avisos-lista': lista, 'hdr-avisos-badge': badge, 'hdr-btn-avisos': { addEventListener() {} } }[id] || null; } };
   const velho = new Date(); velho.setDate(velho.getDate() - 20);
   const respostas = {
     triagem_listar: { triagens: [{ id: 1, status: 'em_andamento', cliente_nome: 'Maria Trab', atualizado_em: velho.toISOString() }] },

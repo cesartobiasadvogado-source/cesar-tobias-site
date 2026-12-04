@@ -518,13 +518,26 @@
     { id: 'proximo', rotulo: 'Próximos dias', cor: 'var(--ink-faint)' }, { id: 'info', rotulo: 'Avisos do escritório', cor: 'var(--ink-faint)' },
   ];
   var SINO_ATUALIZAR_MS = 5 * 60 * 1000;
+  // Sem nenhum uso do painel (mouse, teclado, toque, rolagem) ha mais que isso, o sino para de se atualizar
+  // sozinho: cada atualizacao consulta o banco (Neon, plano gratuito), e uma aba esquecida aberta a cada
+  // 5 minutos nao deixava o banco suspender nunca (o Neon so suspende depois de 5 minutos sem consulta).
+  // Volta a atualizar no primeiro uso ou quando a aba volta a ficar visivel.
+  var SINO_OCIOSO_MS = 10 * 60 * 1000;
+  var SINO_CONFERIR_MS = 60 * 1000;
   var SINO_POR_GRUPO = 5;
   // Triagem sem mexer ha tantos dias entra no sino (a "nao iniciada" avisa mais cedo, porque nem comecou).
   var SINO_TRIAGEM_PARADA_DIAS = 7;
   var SINO_TRIAGEM_NAO_INICIADA_DIAS = 2;
   var SINO_TRIAGEM_ROTULO_STATUS = { nao_iniciada: 'Não iniciada', em_andamento: 'Em andamento', aguardando_documentos: 'Aguardando documentos', aguardando_informacoes: 'Aguardando informações' };
   // permissoes: null = ainda nao informadas (o sino nao busca triagens nem financeiro); lista = o que o usuario pode ver
-  var sinoEstado = { itens: [], filtro: 'todos', expandidos: {}, vistos: {}, mostrarVistos: false, carregadoEm: 0, iniciado: false, carregando: false, permissoes: null };
+  var sinoEstado = { itens: [], filtro: 'todos', expandidos: {}, vistos: {}, mostrarVistos: false, carregadoEm: 0, tentadoEm: 0, ultimoUso: Date.now(), iniciado: false, carregando: false, permissoes: null };
+  // Decide se o sino deve se atualizar sozinho agora (sem o usuario ter aberto o sino). So com a aba visivel,
+  // com uso recente do painel e com a ultima tentativa (deu certo ou nao) mais velha que SINO_ATUALIZAR_MS.
+  function _sinoDeveAtualizarSozinho(agora, ultimoUso, tentadoEm, abaOculta) {
+    if (abaOculta) return false;
+    if (agora - ultimoUso > SINO_OCIOSO_MS) return false;
+    return agora - tentadoEm >= SINO_ATUALIZAR_MS;
+  }
   function sinoDefinirPermissoes(perms) { sinoEstado.permissoes = Array.isArray(perms) ? perms : []; }
   function _sinoTemPermissao(nome) { return !!sinoEstado.permissoes && sinoEstado.permissoes.indexOf(nome) !== -1; }
   function _sinoMoeda(n) { return 'R$ ' + (Number(n) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -750,6 +763,7 @@
   function carregarAvisosHeader() {
     if (sinoEstado.carregando) return;
     sinoEstado.carregando = true;
+    sinoEstado.tentadoEm = Date.now();
     var hoje = new Date();
     var hojeIso = _fmtISOData(hoje);
     var janela = _sinoDiasAviso();
@@ -822,11 +836,23 @@
         _sinoGravar('painel_sino_dias', ev.target.value);
         carregarAvisosHeader();
       });
-      // abrir o sino atualiza se os dados tem mais de 1 minuto; fora isso, a cada 5 minutos (so com a aba visivel)
+      // abrir o sino atualiza se os dados tem mais de 1 minuto; fora isso, a cada 5 minutos, so com a aba
+      // visivel e com o painel em uso (ver SINO_OCIOSO_MS). O relogio de 1 minuto so confere; nao chama o servidor.
       document.getElementById('hdr-btn-avisos').addEventListener('click', function () {
         if (Date.now() - sinoEstado.carregadoEm > 60000) carregarAvisosHeader();
       });
-      setInterval(function () { if (!document.hidden) carregarAvisosHeader(); }, SINO_ATUALIZAR_MS);
+      function atualizarSeForAHora() {
+        if (!sinoEstado.carregando && _sinoDeveAtualizarSozinho(Date.now(), sinoEstado.ultimoUso, sinoEstado.tentadoEm, document.hidden)) carregarAvisosHeader();
+      }
+      function registrarUso() {
+        sinoEstado.ultimoUso = Date.now();
+        atualizarSeForAHora();
+      }
+      ['mousemove', 'mousedown', 'keydown', 'wheel', 'touchstart', 'scroll'].forEach(function (tipo) {
+        document.addEventListener(tipo, registrarUso, { passive: true, capture: true });
+      });
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) registrarUso(); });
+      setInterval(atualizarSeForAHora, SINO_CONFERIR_MS);
     }
   }
   // SINO:fim

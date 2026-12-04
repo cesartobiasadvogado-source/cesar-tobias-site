@@ -38,7 +38,7 @@ function criar(opcoes) {
   const lista = { innerHTML: '', cliquesParados: 0, handlers: {}, addEventListener(tipo, fn) { this.handlers[tipo] = fn; } };
   const badge = { textContent: '', className: 'hdr-badge hidden', classList: { add(c) { badge.className += ' ' + c; }, remove(c) { badge.className = badge.className.split(' ').filter(x => x !== c).join(' '); } } };
   const botao = { addEventListener() {} };
-  const documento = { hidden: false, getElementById(id) { return { 'hdr-avisos-lista': lista, 'hdr-avisos-badge': badge, 'hdr-btn-avisos': botao }[id] || null; } };
+  const documento = { hidden: false, addEventListener() {}, getElementById(id) { return { 'hdr-avisos-lista': lista, 'hdr-avisos-badge': badge, 'hdr-btn-avisos': botao }[id] || null; } };
   const estado = { escopo: undefined, confirmar: true, falhaPost: false };
 
   const api = new Function('esc', 'fmtDataProcesso', '_fmtISOData', 'localStorage', 'document', 'apiGetJson', 'apiPostJson', 'apiPost',
