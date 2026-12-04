@@ -30,11 +30,11 @@ const LINHA = {
   total: '1',
 };
 function falsoFetch(opcoes) {
-  const o = Object.assign({ sessao: 200, sessaoCorpo: { ok: true }, linhas: [LINHA], neonStatus: 200 }, opcoes || {});
+  const o = Object.assign({ sessao: 400, sessaoCorpo: { erro: 'Envie um arquivo.' }, linhas: [LINHA], neonStatus: 200 }, opcoes || {});
   const chamadas = { lambda: [], neon: [] };
   global.fetch = async (url, opc) => {
     if (url.indexOf('lambda-url') !== -1) {
-      chamadas.lambda.push(url);
+      chamadas.lambda.push({ url, opc });
       return { status: o.sessao, json: async () => o.sessaoCorpo };
     }
     chamadas.neon.push({ url, opc, corpo: JSON.parse(opc.body) });
@@ -60,13 +60,26 @@ t('sessao recusada pelo Lambda: 401 e o banco nao e consultado', async () => {
   await handler(req({ q: 'juros' }), r);
   assert.strictEqual(r.codigo, 401);
   assert.strictEqual(c.lambda.length, 1);
-  assert(c.lambda[0].includes('action=painel_sessao_valida&token=tok123&secret=segredo-de-teste'), c.lambda[0]);
+  assert(c.lambda[0].url.includes('action=painel_processo_administrativo_analisar&token=tok123&secret=segredo-de-teste'), c.lambda[0].url);
+  assert.strictEqual(c.lambda[0].opc.method, 'POST');
+  assert.strictEqual(c.lambda[0].opc.body, '{}', 'corpo vazio: a rota para antes de ler Drive, banco ou IA');
   assert.strictEqual(c.neon.length, 0);
 });
 
-t('Lambda responde 200 sem ok:true: nao conta como sessao valida', async () => {
+t('so 400 "Envie um arquivo." vale como login: 403 (sem permissao), 500, 200 ou outra mensagem recusam', async () => {
+  for (const [status, corpo] of [[403, { erro: 'sem_permissao' }], [500, { erro: 'x' }], [200, { ok: true }], [400, { erro: 'Formato não suportado' }]]) {
+    interno.limparCache();
+    const c = falsoFetch({ sessao: status, sessaoCorpo: corpo });
+    const r = res();
+    await handler(req({ q: 'juros' }), r);
+    assert.strictEqual(r.codigo, 401, status + ' ' + JSON.stringify(corpo));
+    assert.strictEqual(c.neon.length, 0);
+  }
+});
+
+t('resposta do Lambda sem JSON tambem recusa', async () => {
   interno.limparCache();
-  const c = falsoFetch({ sessaoCorpo: {} });
+  const c = falsoFetch({ sessaoCorpo: null });
   const r = res();
   await handler(req({ q: 'juros' }), r);
   assert.strictEqual(r.codigo, 401);

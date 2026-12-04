@@ -1,8 +1,8 @@
 // Pesquisa de jurisprudencia do painel (precedentes qualificados: STF, STJ, TST, TNU, TRF1, TRT8, TJAP).
 // Os dados ficam num banco Neon proprio ("VERO Jurisprudencia"), separado do banco da VERO, e sao lidos
 // aqui mesmo, pela Vercel, com um usuario SO DE LEITURA (variavel JURIS_LEITURA_URL). O Lambda so e
-// chamado para conferir a sessao do painel (acao painel_sessao_valida): nenhum dado passa por ele e o
-// banco da VERO nao e tocado.
+// chamado para conferir a sessao do painel (ver sessaoValida): nenhum dado passa por ele e o banco da
+// VERO nao e tocado.
 // Conversa com o Neon pelo mesmo protocolo HTTP do driver oficial @neondatabase/serverless (POST
 // https://api.<regiao>/sql com o cabecalho Neon-Connection-String), sem dependencia nova no projeto.
 
@@ -27,17 +27,25 @@ function obterToken(req) {
   return auth.indexOf('Bearer ') === 0 ? auth.slice(7).trim() : '';
 }
 
+// Conferencia do login SEM precisar publicar nada novo no Lambda: usa a rota que o painel ja tem para a tela de
+// Processo Administrativo ("analisar documento"). Ela confere o segredo do proxy, a sessao e a permissao "processos"
+// (a mesma que libera esta aba no menu) ANTES de qualquer outra coisa; com o corpo vazio, para logo em seguida com
+// 400 "Envie um arquivo." sem ler Drive, banco ou IA. Entao: 400 com essa mensagem = sessao valida e com permissao;
+// qualquer outra resposta (401, 403, 500, outra mensagem) = recusa. Se um dia a rota mudar, a pesquisa recusa
+// (falha fechada), nunca libera. Quando a acao painel_sessao_valida estiver publicada no Lambda, trocar por ela.
+const MENSAGEM_SESSAO_OK = 'Envie um arquivo.';
 async function sessaoValida(token) {
   const agora = Date.now();
   const validade = sessoesValidas.get(token);
   if (validade && validade > agora) return true;
   const resposta = await fetch(
-    BASE_LAMBDA + '?action=painel_sessao_valida&token=' + encodeURIComponent(token) +
-    '&secret=' + encodeURIComponent(process.env.DASHBOARD_SECRET || '')
+    BASE_LAMBDA + '?action=painel_processo_administrativo_analisar&token=' + encodeURIComponent(token) +
+    '&secret=' + encodeURIComponent(process.env.DASHBOARD_SECRET || ''),
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }
   );
-  if (resposta.status !== 200) { sessoesValidas.delete(token); return false; }
   const dados = await resposta.json().catch(() => ({}));
-  if (!dados || dados.ok !== true) return false;
+  const ok = resposta.status === 400 && !!dados && dados.erro === MENSAGEM_SESSAO_OK;
+  if (!ok) { sessoesValidas.delete(token); return false; }
   if (sessoesValidas.size > 500) sessoesValidas.clear();
   sessoesValidas.set(token, agora + VALIDADE_SESSAO_MS);
   return true;
