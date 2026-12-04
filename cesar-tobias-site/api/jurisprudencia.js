@@ -20,6 +20,16 @@ const ESPECIES = {
   ADI: 'ADI', ADC: 'ADC', ADO: 'ADO', ADPF: 'ADPF',
 };
 
+// Orgaos julgadores do STJ vem em sigla nos dados abertos.
+const ORGAOS = { 'STJ:S1': 'Primeira Seção', 'STJ:S2': 'Segunda Seção', 'STJ:S3': 'Terceira Seção', 'STJ:CE': 'Corte Especial' };
+
+// 20 digitos = numeracao unica do CNJ (NNNNNNN-DD.AAAA.J.TR.OOOO); o resto fica como veio (ex.: "REsp 2252171").
+function formatarProcesso(v) {
+  const t = String(v == null ? '' : v).trim().slice(0, 60);
+  const m = /^(\d{7})(\d{2})(\d{4})(\d)(\d{2})(\d{4})$/.exec(t);
+  return m ? m[1] + '-' + m[2] + '.' + m[3] + '.' + m[4] + '.' + m[5] + '.' + m[6] : t;
+}
+
 const sessoesValidas = new Map(); // token -> validade (ms); so vive enquanto a funcao estiver "quente"
 
 function obterToken(req) {
@@ -122,11 +132,15 @@ function linkDoPrecedente(p) {
 function montarPrecedente(p) {
   let extras = {};
   try { extras = p.extras ? JSON.parse(p.extras) : {}; } catch (e) { extras = {}; }
-  const processos = Array.isArray(extras.processos) ? extras.processos.slice(0, 5).map((pr) => ({
-    numero: String(pr.processo || '').slice(0, 60),
-    link: linkSeguro(pr.link),
-    relator: pr.relator ? String(pr.relator).slice(0, 80) : null,
-  })).filter((pr) => pr.numero) : [];
+  // Processo paradigma: o "leading case" (marcado pelo STJ) vem primeiro; numero CNJ de 20 digitos vai formatado.
+  const lista = Array.isArray(extras.processos) ? extras.processos.slice() : [];
+  lista.sort((a, b) => (b && b.leading_case === 'S' ? 1 : 0) - (a && a.leading_case === 'S' ? 1 : 0));
+  const processos = lista.slice(0, 5).map((pr) => ({
+    numero: formatarProcesso(pr && pr.processo),
+    link: linkSeguro(pr && pr.link),
+    relator: pr && pr.relator ? String(pr.relator).slice(0, 80) : null,
+    paradigma: !!(pr && pr.leading_case === 'S'),
+  })).filter((pr) => pr.numero);
   return {
     id: p.id,
     tribunal: TRIBUNAIS[p.tribunal] || p.tribunal,
@@ -136,7 +150,7 @@ function montarPrecedente(p) {
     questao: textoPuro(p.questao),
     tese: semConteudo(textoPuro(p.tese)),
     situacao: textoPuro(p.situacao),
-    orgao_julgador: p.orgao_julgador || null,
+    orgao_julgador: ORGAOS[p.tribunal + ':' + p.orgao_julgador] || p.orgao_julgador || null,
     data_julgamento: p.data_julgamento || null,
     data_afetacao: typeof extras.data_afetacao === 'string' ? extras.data_afetacao.slice(0, 10) : null,
     atualizado_em: p.atualizado_em || (typeof extras.atualizacao_bnp === 'string' ? extras.atualizacao_bnp.slice(0, 10) : null),
@@ -251,4 +265,4 @@ const handler = async (req, res) => {
 };
 
 module.exports = handler;
-module.exports._interno = { textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };
+module.exports._interno = { formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };

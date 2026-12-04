@@ -105,13 +105,27 @@
         (processos.length ? '<p class="juris-meta">Processos paradigma: ' + processos.join(', ') + '</p>' : '') +
         '<div class="juris-acoes">' +
           '<a class="juris-link" href="' + esc(p.link) + '" target="_blank" rel="noopener noreferrer">Abrir no Banco Nacional de Precedentes</a>' +
-          (p.tese ? '<button type="button" class="juris-copiar" data-id="' + esc(p.id) + '">Copiar tese</button>' : '') +
+          (p.tese ? '<button type="button" class="juris-copiar" data-id="' + esc(p.id) + '" title="Copia tribunal, número, processo paradigma, tese, situação e link">Copiar citação</button>' : '') +
         '</div>' +
       '</article>';
   }
 
-  function textoParaCopiar(p) {
-    return p.tribunal + ', ' + p.especie_nome + ' nº ' + p.numero + ': "' + p.tese.replace(/\s*\n+\s*/g, ' ') + '"';
+  function hojeBelem() {
+    try { return new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Belem' }); } catch (e) { return fmtData(new Date().toISOString().slice(0, 10)); }
+  }
+  // Citacao para a peca: so com os dados que a fonte traz (nada inventado). Ex.:
+  // STJ, Recurso repetitivo nº 1474, processo paradigma REsp 2252171, rel. X, Segunda Seção, julgado em 01/02/2026.
+  // Tese: "...". Situação: Afetado (atualizado em 03/12/2026). Disponível em: <link>. Acesso em: 04/12/2026.
+  function textoParaCopiar(p, hoje) {
+    var cab = p.tribunal + ', ' + p.especie_nome + ' nº ' + p.numero;
+    var pr = (p.processos || [])[0];
+    if (pr) cab += ', ' + (pr.paradigma || (p.processos || []).length === 1 ? 'processo paradigma ' : 'processo ') + pr.numero + (pr.relator ? ', rel. ' + pr.relator : '');
+    if (p.orgao_julgador) cab += ', ' + p.orgao_julgador;
+    if (p.data_julgamento) cab += ', julgado em ' + fmtData(p.data_julgamento);
+    var partes = [cab + '.', 'Tese: "' + String(p.tese || '').replace(/\s*\n+\s*/g, ' ') + '".'];
+    if (p.situacao) partes.push('Situação: ' + p.situacao.replace(/\s*\n+\s*/g, ' ').replace(/\.$/, '') + (p.atualizado_em ? ' (atualizado em ' + fmtData(p.atualizado_em) + ')' : '') + '.');
+    if (p.link) partes.push('Disponível em: ' + p.link + '. Acesso em: ' + (hoje || hojeBelem()) + '.');
+    return partes.join(' ');
   }
 
   function mostrarResultados(dados) {
@@ -179,7 +193,7 @@
         var p = estado.ultimo.resultados.filter(function (r) { return String(r.id) === id; })[0];
         if (!p) return;
         var texto = textoParaCopiar(p);
-        var ok = function () { copiar.textContent = 'Copiado'; setTimeout(function () { copiar.textContent = 'Copiar tese'; }, 2000); };
+        var ok = function () { copiar.textContent = 'Copiado'; setTimeout(function () { copiar.textContent = 'Copiar citação'; }, 2000); };
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(texto).then(ok, function () { window.prompt('Copie o texto:', texto); });
         else window.prompt('Copie o texto:', texto);
       }

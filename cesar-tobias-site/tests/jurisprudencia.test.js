@@ -127,6 +127,15 @@ t('resultado: tese sem HTML, link do BNP, so links https dos processos, rotulos 
   assert.deepStrictEqual(p.processos.map((x) => x.link), [null, 'https://processo.stj.jus.br/x']);
 });
 
+t('processo CNJ de 20 digitos formatado; leading case primeiro; orgao do STJ por extenso', async () => {
+  assert.strictEqual(interno.formatarProcesso('00011717120255080000'), '0001171-71.2025.5.08.0000');
+  assert.strictEqual(interno.formatarProcesso('REsp 2252171'), 'REsp 2252171');
+  const p = interno.montarPrecedente(Object.assign({}, LINHA, { tribunal: 'STJ', especie: 'RR', orgao_julgador: 'S2',
+    extras: JSON.stringify({ processos: [{ processo: 'REsp 1', leading_case: 'N' }, { processo: 'REsp 2', leading_case: 'S', relator: 'R' }] }) }));
+  assert.strictEqual(p.orgao_julgador, 'Segunda Seção');
+  assert.deepStrictEqual(p.processos.map((x) => [x.numero, x.paradigma]), [['REsp 2', true], ['REsp 1', false]]);
+});
+
 t('linha do STJ (dados abertos) ganha o link da pesquisa do BNP; TRF01 aparece como TRF1', async () => {
   const p = interno.montarPrecedente(Object.assign({}, LINHA, { tribunal: 'STJ', especie: 'RR', numero: '1474', url_fonte: 'https://dadosabertos.web.stj.jus.br/dataset/precedentes-qualificados', extras: '{}' }));
   assert.strictEqual(p.link, 'https://pangeabnp.pdpj.jus.br/pesquisa/?nr=1474&orgao=STJ&tipo=RR');
@@ -188,7 +197,16 @@ t('tela: cartao escapa o texto e so poe href vindo do servidor ja conferido', as
   assert(html.includes('&lt;img'));
   assert.strictEqual(ui.fmtData('2026-12-03'), '03/12/2026');
   assert.strictEqual(ui.fmtData('03/12/2026'), '03/12/2026');
-  assert.strictEqual(ui.textoParaCopiar({ tribunal: 'STJ', especie_nome: 'Súmula', numero: '676', tese: 'linha 1\nlinha 2' }), 'STJ, Súmula nº 676: "linha 1 linha 2"');
+  const stj = { tribunal: 'STJ', especie_nome: 'Recurso repetitivo', numero: '1474', tese: 'linha 1\nlinha 2', situacao: 'Afetado',
+    orgao_julgador: 'Segunda Seção', data_julgamento: '2026-02-01', atualizado_em: '2026-12-03', link: 'https://pangeabnp.pdpj.jus.br/pesquisa/?nr=1474&orgao=STJ&tipo=RR',
+    processos: [{ numero: 'REsp 2252171', relator: 'FULANO DE TAL', paradigma: true }, { numero: 'REsp 1', paradigma: false }] };
+  assert.strictEqual(ui.textoParaCopiar(stj, '04/12/2026'),
+    'STJ, Recurso repetitivo nº 1474, processo paradigma REsp 2252171, rel. FULANO DE TAL, Segunda Seção, julgado em 01/02/2026. ' +
+    'Tese: "linha 1 linha 2". Situação: Afetado (atualizado em 03/12/2026). ' +
+    'Disponível em: https://pangeabnp.pdpj.jus.br/pesquisa/?nr=1474&orgao=STJ&tipo=RR. Acesso em: 04/12/2026.');
+  // sem dados opcionais: nao inventa nada
+  assert.strictEqual(ui.textoParaCopiar({ tribunal: 'STJ', especie_nome: 'Súmula', numero: '676', tese: 'T', situacao: '', processos: [], link: 'https://x' }, '04/12/2026'),
+    'STJ, Súmula nº 676. Tese: "T". Disponível em: https://x. Acesso em: 04/12/2026.');
 });
 
 (async () => {
