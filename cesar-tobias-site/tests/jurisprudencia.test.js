@@ -1,0 +1,188 @@
+// Roda com: node tests/jurisprudencia.test.js
+// Proxy da pesquisa de jurisprudencia (api/jurisprudencia.js): exige sessao valida conferida no Lambda,
+// so manda SQL fixo com parametros ao Neon (usuario so de leitura), filtra tribunal/tipo por lista,
+// limpa HTML da tese e nao deixa link estranho chegar na tela. E a tela (jurisprudencia-ui.js) escapa tudo.
+const assert = require('assert');
+const vm = require('vm');
+const fs = require('fs');
+const path = require('path');
+
+process.env.DASHBOARD_SECRET = 'segredo-de-teste';
+process.env.JURIS_LEITURA_URL = 'postgresql://leitor_juris:senha@ep-teste-123-pooler.c-2.us-east-2.aws.neon.tech/jurisprudencia?sslmode=require';
+const handler = require('../api/jurisprudencia.js');
+const interno = handler._interno;
+
+const fila = [];
+function t(nome, fn) { fila.push({ nome, fn }); }
+function res() {
+  const r = { codigo: null, corpo: null, status(c) { r.codigo = c; return r; }, json(c) { r.corpo = c; return r; } };
+  return r;
+}
+function req(query, extra) {
+  return Object.assign({ method: 'GET', query: query || {}, headers: { authorization: 'Bearer tok123' } }, extra || {});
+}
+const LINHA = {
+  id: '10587', tribunal: 'STJ', especie: 'SUM', numero: '676', questao: null,
+  tese: '<p>Em razão da Lei n. 13.964/2019, não é mais possível &#147;de ofício&#148;.</p><br>',
+  situacao: 'Vigente', orgao_julgador: null, data_julgamento: null, atualizado_em: null,
+  url_fonte: 'https://pangeabnp.pdpj.jus.br/pesquisa/?nr=676&orgao=STJ&tipo=SUM',
+  extras: JSON.stringify({ atualizacao_bnp: '01/04/2025', processos: [{ processo: 'REsp 1', link: 'javascript:alert(1)' }, { processo: 'REsp 2', link: 'https://processo.stj.jus.br/x' }] }),
+  total: '1',
+};
+function falsoFetch(opcoes) {
+  const o = Object.assign({ sessao: 200, sessaoCorpo: { ok: true }, linhas: [LINHA], neonStatus: 200 }, opcoes || {});
+  const chamadas = { lambda: [], neon: [] };
+  global.fetch = async (url, opc) => {
+    if (url.indexOf('lambda-url') !== -1) {
+      chamadas.lambda.push(url);
+      return { status: o.sessao, json: async () => o.sessaoCorpo };
+    }
+    chamadas.neon.push({ url, opc, corpo: JSON.parse(opc.body) });
+    const fields = o.linhas.length ? Object.keys(o.linhas[0]).map((name) => ({ name })) : [{ name: 'id' }];
+    return { ok: o.neonStatus === 200, status: o.neonStatus, json: async () => ({ fields, rows: o.linhas.map((l) => fields.map((f) => l[f.name])) }) };
+  };
+  return chamadas;
+}
+
+t('sem token: 401 e nao chama nem o Lambda nem o banco', async () => {
+  interno.limparCache();
+  const c = falsoFetch();
+  const r = res();
+  await handler(req({ q: 'x' }, { headers: {} }), r);
+  assert.strictEqual(r.codigo, 401);
+  assert.strictEqual(c.lambda.length + c.neon.length, 0);
+});
+
+t('sessao recusada pelo Lambda: 401 e o banco nao e consultado', async () => {
+  interno.limparCache();
+  const c = falsoFetch({ sessao: 401, sessaoCorpo: { erro: 'sessao_invalida' } });
+  const r = res();
+  await handler(req({ q: 'juros' }), r);
+  assert.strictEqual(r.codigo, 401);
+  assert.strictEqual(c.lambda.length, 1);
+  assert(c.lambda[0].includes('action=painel_sessao_valida&token=tok123&secret=segredo-de-teste'), c.lambda[0]);
+  assert.strictEqual(c.neon.length, 0);
+});
+
+t('Lambda responde 200 sem ok:true: nao conta como sessao valida', async () => {
+  interno.limparCache();
+  const c = falsoFetch({ sessaoCorpo: {} });
+  const r = res();
+  await handler(req({ q: 'juros' }), r);
+  assert.strictEqual(r.codigo, 401);
+  assert.strictEqual(c.neon.length, 0);
+});
+
+t('pesquisa por palavras: SQL fixo, termo como parametro, endereco e cabecalhos do Neon', async () => {
+  interno.limparCache();
+  const c = falsoFetch();
+  const r = res();
+  await handler(req({ q: "juros'; DROP TABLE precedente; --", tribunal: 'STJ', especie: 'XYZ', pagina: '3' }), r);
+  assert.strictEqual(r.codigo, 200, JSON.stringify(r.corpo));
+  const n = c.neon[0];
+  assert.strictEqual(n.url, 'https://api.c-2.us-east-2.aws.neon.tech/sql');
+  assert.strictEqual(n.opc.headers['Neon-Connection-String'], process.env.JURIS_LEITURA_URL);
+  assert(!n.corpo.query.includes('DROP'), 'o termo nunca entra no texto do SQL');
+  assert.deepStrictEqual(n.corpo.params, ["juros'; DROP TABLE precedente; --", 'STJ', '20', '40']);
+  assert(n.corpo.query.includes("websearch_to_tsquery('portuguese', public.f_unaccent($1))"));
+  assert(!n.corpo.query.includes('p.especie ='), 'tipo fora da lista e ignorado');
+  assert(/^SELECT /.test(n.corpo.query));
+});
+
+t('"Súmula 676" pesquisa pelo numero e pelo tipo, sem busca de texto', async () => {
+  interno.limparCache();
+  const c = falsoFetch();
+  const r = res();
+  await handler(req({ q: 'Súmula 676' }), r);
+  assert.strictEqual(r.codigo, 200);
+  assert.deepStrictEqual(c.neon[0].corpo.params, ['676', 'SUM', '20', '0']);
+  assert(!c.neon[0].corpo.query.includes('tsquery'));
+  assert(!/ORDER BY\s+0/.test(c.neon[0].corpo.query));
+});
+
+t('resultado: tese sem HTML, link do BNP, so links https dos processos, rotulos legiveis', async () => {
+  interno.limparCache();
+  falsoFetch();
+  const r = res();
+  await handler(req({ q: '676' }), r);
+  const p = r.corpo.resultados[0];
+  assert.strictEqual(r.corpo.total, 1);
+  assert.strictEqual(p.tese, 'Em razão da Lei n. 13.964/2019, não é mais possível “de ofício”.');
+  assert.strictEqual(p.especie_nome, 'Súmula');
+  assert.strictEqual(p.link, LINHA.url_fonte);
+  assert.strictEqual(p.atualizado_em, '01/04/2025');
+  assert.deepStrictEqual(p.processos.map((x) => x.link), [null, 'https://processo.stj.jus.br/x']);
+});
+
+t('linha do STJ (dados abertos) ganha o link da pesquisa do BNP; TRF01 aparece como TRF1', async () => {
+  const p = interno.montarPrecedente(Object.assign({}, LINHA, { tribunal: 'STJ', especie: 'RR', numero: '1474', url_fonte: 'https://dadosabertos.web.stj.jus.br/dataset/precedentes-qualificados', extras: '{}' }));
+  assert.strictEqual(p.link, 'https://pangeabnp.pdpj.jus.br/pesquisa/?nr=1474&orgao=STJ&tipo=RR');
+  const q = interno.montarPrecedente(Object.assign({}, LINHA, { tribunal: 'TRF01', tese: 'não informado', extras: 'quebrado{' }));
+  assert.strictEqual(q.tribunal, 'TRF1');
+  assert.strictEqual(q.tese, '');
+});
+
+t('sessao fica guardada por alguns minutos: segunda pesquisa nao chama o Lambda de novo', async () => {
+  interno.limparCache();
+  const c = falsoFetch();
+  await handler(req({ q: 'a' }), res());
+  await handler(req({ q: 'b' }), res());
+  assert.strictEqual(c.lambda.length, 1);
+  assert.strictEqual(c.neon.length, 2);
+});
+
+t('opcoes: totais por tribunal e tipo, na ordem da tela', async () => {
+  interno.limparCache();
+  falsoFetch({ linhas: [
+    { tribunal: 'STJ', especie: 'RR', n: '10', ultima_coleta: '2026-12-04T17:49:32Z' },
+    { tribunal: 'STF', especie: 'RR', n: '5', ultima_coleta: '2026-12-04T17:49:32Z' },
+    { tribunal: 'TRF01', especie: 'IRDR', n: '2', ultima_coleta: '2026-12-04T17:49:32Z' },
+  ] });
+  const r = res();
+  await handler(req({ acao: 'opcoes' }), r);
+  assert.strictEqual(r.codigo, 200);
+  assert.strictEqual(r.corpo.total, 17);
+  assert.deepStrictEqual(r.corpo.tribunais.map((x) => x.nome), ['STF', 'STJ', 'TRF1']);
+  assert.deepStrictEqual(r.corpo.especies.map((x) => [x.codigo, x.total]), [['RR', 15], ['IRDR', 2]]);
+});
+
+t('banco fora do ar: 502 com mensagem simples; sem JURIS_LEITURA_URL: 503; POST: 405', async () => {
+  interno.limparCache();
+  falsoFetch({ neonStatus: 500 });
+  let r = res();
+  await handler(req({ q: 'x' }), r);
+  assert.strictEqual(r.codigo, 502);
+  const url = process.env.JURIS_LEITURA_URL;
+  delete process.env.JURIS_LEITURA_URL;
+  r = res();
+  await handler(req({ q: 'x' }), r);
+  assert.strictEqual(r.codigo, 503);
+  process.env.JURIS_LEITURA_URL = url;
+  r = res();
+  await handler(req({ q: 'x' }, { method: 'POST' }), r);
+  assert.strictEqual(r.codigo, 405);
+});
+
+t('tela: cartao escapa o texto e so poe href vindo do servidor ja conferido', async () => {
+  const ctx = { window: {}, sessionStorage: { getItem: () => '' } };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'jurisprudencia-ui.js'), 'utf8'), ctx);
+  const ui = ctx.window.JurisprudenciaUI._interno;
+  const html = ui.cartao({ id: 1, tribunal: 'STJ', especie_nome: 'Súmula', numero: '1', tese: '<img src=x onerror=alert(1)>', questao: '', situacao: '<b>x</b>', link: 'https://pangeabnp.pdpj.jus.br/pesquisa/?nr=1&orgao=STJ&tipo=SUM', processos: [{ numero: '<i>p</i>', link: null }] });
+  assert(!html.includes('<img'), html);
+  assert(!html.includes('<b>'), html);
+  assert(!html.includes('<i>'), html);
+  assert(html.includes('&lt;img'));
+  assert.strictEqual(ui.fmtData('2026-12-03'), '03/12/2026');
+  assert.strictEqual(ui.fmtData('03/12/2026'), '03/12/2026');
+  assert.strictEqual(ui.textoParaCopiar({ tribunal: 'STJ', especie_nome: 'Súmula', numero: '676', tese: 'linha 1\nlinha 2' }), 'STJ, Súmula nº 676: "linha 1 linha 2"');
+});
+
+(async () => {
+  let falhas = 0;
+  for (const { nome, fn } of fila) {
+    try { await fn(); console.log('ok   ' + nome); } catch (e) { falhas++; console.log('FALHOU ' + nome + '\n  ' + (e && e.stack || e)); }
+  }
+  if (falhas) { console.log(falhas + ' falha(s)'); process.exit(1); }
+  console.log('todos os ' + fila.length + ' testes passaram');
+})();

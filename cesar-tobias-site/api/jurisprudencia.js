@@ -1,0 +1,246 @@
+// Pesquisa de jurisprudencia do painel (precedentes qualificados: STF, STJ, TST, TNU, TRF1, TRT8, TJAP).
+// Os dados ficam num banco Neon proprio ("VERO Jurisprudencia"), separado do banco da VERO, e sao lidos
+// aqui mesmo, pela Vercel, com um usuario SO DE LEITURA (variavel JURIS_LEITURA_URL). O Lambda so e
+// chamado para conferir a sessao do painel (acao painel_sessao_valida): nenhum dado passa por ele e o
+// banco da VERO nao e tocado.
+// Conversa com o Neon pelo mesmo protocolo HTTP do driver oficial @neondatabase/serverless (POST
+// https://api.<regiao>/sql com o cabecalho Neon-Connection-String), sem dependencia nova no projeto.
+
+const BASE_LAMBDA = 'https://63quf5pqd4t5hgjuvi67r3juzq0mawnb.lambda-url.us-east-1.on.aws/';
+const POR_PAGINA = 20;
+const MAX_PAGINA = 50;
+const MAX_TERMO = 200;
+const VALIDADE_SESSAO_MS = 5 * 60 * 1000;
+
+// Rotulos que o advogado ve. Codigos do banco = codigos do BNP (TRF01/TRT08 com zero).
+const TRIBUNAIS = { STF: 'STF', STJ: 'STJ', TST: 'TST', TNU: 'TNU', TRF01: 'TRF1', TRT08: 'TRT8', TJAP: 'TJAP' };
+const ESPECIES = {
+  RG: 'Repercussão geral', RR: 'Recurso repetitivo', IRR: 'Recurso repetitivo (TST)', SUM: 'Súmula',
+  SV: 'Súmula vinculante', IRDR: 'IRDR', IAC: 'IAC', PUIL: 'PUIL', CT: 'Controvérsia', SIRDR: 'Suspensão em IRDR',
+  ADI: 'ADI', ADC: 'ADC', ADO: 'ADO', ADPF: 'ADPF',
+};
+
+const sessoesValidas = new Map(); // token -> validade (ms); so vive enquanto a funcao estiver "quente"
+
+function obterToken(req) {
+  const auth = (req.headers && req.headers['authorization']) || '';
+  return auth.indexOf('Bearer ') === 0 ? auth.slice(7).trim() : '';
+}
+
+async function sessaoValida(token) {
+  const agora = Date.now();
+  const validade = sessoesValidas.get(token);
+  if (validade && validade > agora) return true;
+  const resposta = await fetch(
+    BASE_LAMBDA + '?action=painel_sessao_valida&token=' + encodeURIComponent(token) +
+    '&secret=' + encodeURIComponent(process.env.DASHBOARD_SECRET || '')
+  );
+  if (resposta.status !== 200) { sessoesValidas.delete(token); return false; }
+  const dados = await resposta.json().catch(() => ({}));
+  if (!dados || dados.ok !== true) return false;
+  if (sessoesValidas.size > 500) sessoesValidas.clear();
+  sessoesValidas.set(token, agora + VALIDADE_SESSAO_MS);
+  return true;
+}
+
+// Mesmo endereco que o driver oficial monta: troca o primeiro pedaco do host por "api.".
+function enderecoSql(urlConexao) {
+  const host = new URL(urlConexao).hostname;
+  return 'https://' + host.replace(/^[^.]+\./, 'api.') + '/sql';
+}
+
+async function consultar(sql, params) {
+  const urlConexao = process.env.JURIS_LEITURA_URL;
+  const resposta = await fetch(enderecoSql(urlConexao), {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Neon-Connection-String': urlConexao,
+      'Neon-Raw-Text-Output': 'true',
+      'Neon-Array-Mode': 'true',
+    },
+    body: JSON.stringify({ query: sql, params: params || [] }),
+  });
+  const dados = await resposta.json().catch(() => null);
+  if (!resposta.ok || !dados || !Array.isArray(dados.rows) || !Array.isArray(dados.fields)) {
+    const e = new Error('consulta_falhou');
+    e.status = resposta.status;
+    throw e;
+  }
+  return dados.rows.map((linha) => {
+    const obj = {};
+    dados.fields.forEach((f, i) => { obj[f.name] = linha[i]; });
+    return obj;
+  });
+}
+
+// A tese de algumas sumulas vem com HTML do site do tribunal; aqui vira texto puro (a tela escapa de novo).
+function textoPuro(v) {
+  if (v == null) return '';
+  return String(v)
+    .replace(/<\s*br\s*\/?>/gi, '\n')
+    .replace(/<\/\s*p\s*>/gi, '\n')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&#(\d{1,6});/g, (_, n) => {
+      const cp = parseInt(n, 10);
+      const win1252 = { 145: '\u2018', 146: '\u2019', 147: '\u201C', 148: '\u201D', 150: '\u2013', 151: '\u2014' };
+      if (win1252[cp]) return win1252[cp];
+      return cp > 31 && cp < 0x10FFFF ? String.fromCodePoint(cp) : '';
+    })
+    .replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+    .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+// Algumas linhas do BNP trazem "não informado" no lugar da tese: para a tela, isso e "sem tese".
+function semConteudo(t) {
+  return /^(n[aã]o informad[oa]|-|null)\.?$/i.test(t) ? '' : t;
+}
+
+function linkSeguro(v) {
+  return typeof v === 'string' && /^https:\/\/[^\s"'<>]+$/i.test(v) ? v : null;
+}
+
+function linkDoPrecedente(p) {
+  // As linhas que vieram do BNP ja guardam a pagina do precedente; as do STJ (dados abertos) guardam
+  // so o conjunto de dados, entao o link aponta para a mesma pesquisa do BNP.
+  const url = linkSeguro(p.url_fonte);
+  if (url && url.indexOf('pangeabnp.pdpj.jus.br') !== -1) return url;
+  return 'https://pangeabnp.pdpj.jus.br/pesquisa/?nr=' + encodeURIComponent(p.numero) +
+    '&orgao=' + encodeURIComponent(p.tribunal) + '&tipo=' + encodeURIComponent(p.especie);
+}
+
+function montarPrecedente(p) {
+  let extras = {};
+  try { extras = p.extras ? JSON.parse(p.extras) : {}; } catch (e) { extras = {}; }
+  const processos = Array.isArray(extras.processos) ? extras.processos.slice(0, 5).map((pr) => ({
+    numero: String(pr.processo || '').slice(0, 60),
+    link: linkSeguro(pr.link),
+    relator: pr.relator ? String(pr.relator).slice(0, 80) : null,
+  })).filter((pr) => pr.numero) : [];
+  return {
+    id: p.id,
+    tribunal: TRIBUNAIS[p.tribunal] || p.tribunal,
+    especie: p.especie,
+    especie_nome: ESPECIES[p.especie] || p.especie,
+    numero: p.numero,
+    questao: textoPuro(p.questao),
+    tese: semConteudo(textoPuro(p.tese)),
+    situacao: textoPuro(p.situacao),
+    orgao_julgador: p.orgao_julgador || null,
+    data_julgamento: p.data_julgamento || null,
+    data_afetacao: typeof extras.data_afetacao === 'string' ? extras.data_afetacao.slice(0, 10) : null,
+    atualizado_em: p.atualizado_em || (typeof extras.atualizacao_bnp === 'string' ? extras.atualizacao_bnp.slice(0, 10) : null),
+    link: linkDoPrecedente(p),
+    processos,
+  };
+}
+
+// "1474", "tema 1474", "súmula 676", "IRDR 26": pesquisa pelo numero do precedente (e pela especie, se veio escrita).
+const ESPECIE_POR_PALAVRA = { sumula: 'SUM', sv: 'SV', irdr: 'IRDR', iac: 'IAC', irr: 'IRR', puil: 'PUIL', rg: 'RG', rr: 'RR', adi: 'ADI', adc: 'ADC', ado: 'ADO', adpf: 'ADPF' };
+function numeroPesquisado(termo) {
+  const m = /^\s*(tema|s[uú]mula(?:\s+vinculante)?|sv|irdr|iac|irr|puil|rg|rr|adi|adc|ado|adpf)?\s*(?:n[ºo°.]*)?\s*(\d{1,6})\s*$/i.exec(termo);
+  if (!m) return null;
+  let palavra = (m[1] || '').toLowerCase().replace('ú', 'u');
+  if (/^sumula\s+vinculante$/.test(palavra)) palavra = 'sv';
+  return { numero: String(parseInt(m[2], 10)), especie: ESPECIE_POR_PALAVRA[palavra] || null };
+}
+
+async function buscar(query) {
+  const termo = String(query.q || '').trim().slice(0, MAX_TERMO);
+  const tribunal = Object.prototype.hasOwnProperty.call(TRIBUNAIS, query.tribunal) ? query.tribunal : null;
+  let especie = Object.prototype.hasOwnProperty.call(ESPECIES, query.especie) ? query.especie : null;
+  const comTese = query.com_tese === '1';
+  let pagina = parseInt(query.pagina, 10);
+  if (!isFinite(pagina) || pagina < 1) pagina = 1;
+  if (pagina > MAX_PAGINA) pagina = MAX_PAGINA;
+  const pedidoNumero = termo ? numeroPesquisado(termo) : null;
+  const numero = pedidoNumero ? pedidoNumero.numero : null;
+  if (pedidoNumero && pedidoNumero.especie && !especie) especie = pedidoNumero.especie;
+
+  const params = [];
+  const condicoes = [];
+  let rank = '';
+  let consulta = '';
+  if (numero) {
+    params.push(numero);
+    condicoes.push('p.numero = $' + params.length);
+  } else if (termo) {
+    params.push(termo);
+    consulta = ", websearch_to_tsquery('portuguese', public.f_unaccent($" + params.length + ')) q';
+    condicoes.push('p.busca @@ q');
+    rank = 'ts_rank_cd(p.busca, q)';
+  }
+  if (tribunal) { params.push(tribunal); condicoes.push('p.tribunal = $' + params.length); }
+  if (especie) { params.push(especie); condicoes.push('p.especie = $' + params.length); }
+  if (comTese) condicoes.push("coalesce(p.tese, '') <> ''");
+  params.push(String(POR_PAGINA));
+  const limite = '$' + params.length;
+  params.push(String((pagina - 1) * POR_PAGINA));
+  const deslocamento = '$' + params.length;
+
+  const sql =
+    'SELECT p.id, p.tribunal, p.especie, p.numero, p.questao, p.tese, p.situacao, p.orgao_julgador, ' +
+    'p.data_julgamento, p.atualizado_em, p.url_fonte, p.extras, count(*) OVER () AS total ' +
+    'FROM precedente p' + consulta +
+    (condicoes.length ? ' WHERE ' + condicoes.join(' AND ') : '') +
+    ' ORDER BY ' + (rank ? rank + ' DESC, ' : '') + '(p.tese IS NOT NULL AND p.tese <> \'\') DESC, p.atualizado_em DESC NULLS LAST, p.id DESC' +
+    ' LIMIT ' + limite + ' OFFSET ' + deslocamento;
+
+  const linhas = await consultar(sql, params);
+  const total = linhas.length ? parseInt(linhas[0].total, 10) : 0;
+  return { total, pagina, por_pagina: POR_PAGINA, resultados: linhas.map(montarPrecedente) };
+}
+
+let opcoesEmCache = null;
+async function opcoes() {
+  if (opcoesEmCache && opcoesEmCache.validade > Date.now()) return opcoesEmCache.dados;
+  const linhas = await consultar(
+    'SELECT tribunal, especie, count(*) AS n, (SELECT max(fim) FROM coleta_execucao WHERE erro IS NULL) AS ultima_coleta ' +
+    'FROM precedente GROUP BY tribunal, especie ORDER BY tribunal, especie', []
+  );
+  const tribunais = {};
+  const especies = {};
+  let total = 0;
+  linhas.forEach((l) => {
+    const n = parseInt(l.n, 10) || 0;
+    total += n;
+    tribunais[l.tribunal] = (tribunais[l.tribunal] || 0) + n;
+    especies[l.especie] = (especies[l.especie] || 0) + n;
+  });
+  const dados = {
+    total,
+    ultima_coleta: linhas.length ? linhas[0].ultima_coleta : null,
+    tribunais: Object.keys(TRIBUNAIS).filter((c) => tribunais[c]).map((c) => ({ codigo: c, nome: TRIBUNAIS[c], total: tribunais[c] })),
+    especies: Object.keys(ESPECIES).filter((c) => especies[c]).map((c) => ({ codigo: c, nome: ESPECIES[c], total: especies[c] })),
+  };
+  opcoesEmCache = { dados, validade: Date.now() + 60 * 60 * 1000 };
+  return dados;
+}
+
+const handler = async (req, res) => {
+  if (req.method !== 'GET') { res.status(405).json({ erro: 'Metodo nao permitido.' }); return; }
+  if (!process.env.DASHBOARD_SECRET) { res.status(500).json({ erro: 'Configuracao ausente no servidor.' }); return; }
+  if (!process.env.JURIS_LEITURA_URL) { res.status(503).json({ erro: 'A pesquisa de jurisprudência ainda não foi ligada.' }); return; }
+
+  const token = obterToken(req);
+  if (!token) { res.status(401).json({ erro: 'Sessao ausente. Faca login novamente.' }); return; }
+  try {
+    if (!(await sessaoValida(token))) { res.status(401).json({ erro: 'Sessao expirada. Faca login novamente.' }); return; }
+  } catch (e) {
+    res.status(502).json({ erro: 'Erro de conexao ao conferir a sessao.' });
+    return;
+  }
+
+  const query = req.query || {};
+  try {
+    if (query.acao === 'opcoes') { res.status(200).json(await opcoes()); return; }
+    res.status(200).json(await buscar(query));
+  } catch (e) {
+    res.status(502).json({ erro: 'Não foi possível consultar a jurisprudência agora. Tente de novo.' });
+  }
+};
+
+module.exports = handler;
+module.exports._interno = { textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };
