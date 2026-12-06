@@ -36,7 +36,7 @@
   function fmtNumero(n) { try { return Number(n).toLocaleString('pt-BR'); } catch (e) { return String(n); } }
   function paragrafos(t) { return esc(t).replace(/\n+/g, '<br>'); }
 
-  var estado = { base: '', q: '', tribunal: '', especie: '', com_tese: '', vigentes: '', orgao: '', pagina: 1, ultimo: null, opcoes: null };
+  var estado = { base: '', q: '', tribunal: '', especie: '', com_tese: '', vigentes: '1', orgao: '', pagina: 1, ultimo: null, opcoes: null };
 
   // Pesquisa oficial de cada tribunal. Onde o site aceita o termo no endereco (conferido em 06/12/2026), o
   // botao ja abre a pesquisa feita; nos outros, abre a pagina de pesquisa e o termo vai para a area de
@@ -311,7 +311,9 @@
     alvo.innerHTML = '<div class="empty-state"><div class="msg">Pesquisando…</div></div>';
     try {
       var url = new URL(window.location.href);
-      ['base', 'q', 'tribunal', 'especie', 'com_tese', 'vigentes', 'orgao'].forEach(function (k) { if (estado[k]) url.searchParams.set(k, estado[k]); else url.searchParams.delete(k); });
+      ['base', 'q', 'tribunal', 'especie', 'com_tese', 'orgao'].forEach(function (k) { if (estado[k]) url.searchParams.set(k, estado[k]); else url.searchParams.delete(k); });
+      // Cancelados ficam escondidos por padrao; o endereco so guarda quando o advogado pede para ve-los.
+      if (estado.vigentes === '1') url.searchParams.delete('cancelados'); else url.searchParams.set('cancelados', '1');
       if (estado.pagina > 1) url.searchParams.set('pagina', estado.pagina); else url.searchParams.delete('pagina');
       window.history.replaceState(null, '', url.toString());
     } catch (e) { /* navegador antigo: so nao guarda a pesquisa no endereco */ }
@@ -382,7 +384,7 @@
       estado.tribunal = p.get('tribunal') || '';
       estado.especie = p.get('especie') || '';
       estado.com_tese = p.get('com_tese') === '1' ? '1' : '';
-      estado.vigentes = p.get('vigentes') === '1' ? '1' : '';
+      estado.vigentes = p.get('cancelados') === '1' ? '' : '1';
       estado.base = p.get('base') === 'acordaos' ? 'acordaos' : '';
       estado.orgao = (p.get('orgao') || '').slice(0, 40);
       estado.pagina = parseInt(p.get('pagina'), 10) || 1;
