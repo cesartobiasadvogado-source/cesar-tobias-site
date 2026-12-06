@@ -220,6 +220,7 @@
     if (p.titulo) corpo += '<p class="juris-verbete-titulo">' + esc(p.titulo) + '</p>';
     if (p.tese) corpo += '<div class="juris-bloco"><span class="juris-bloco-rotulo">Texto</span><p>' + paragrafos(p.tese) + '</p></div>';
     else corpo += '<p class="juris-vazio-texto">O livro do TST não repete o texto deste verbete. Veja o histórico ou abra o livro.</p>';
+    if (p.nota) corpo += '<p class="juris-meta">No livro do TST: ' + esc(p.nota) + '</p>';
     if (p.reafirmado_em_irr) corpo += '<details class="juris-bloco"><summary>Reafirmado em recurso repetitivo (IRR)</summary><p>' + paragrafos(p.reafirmado_em_irr) + '</p></details>';
     if (p.historico) corpo += '<details class="juris-bloco"><summary>Histórico de redações</summary><p>' + paragrafos(p.historico) + '</p></details>';
     var meta = [];

@@ -308,6 +308,7 @@ t('TST livro: "OJ 394" pesquisa todas as OJs pelo numero; esconder cancelados; v
   assert.strictEqual(v.titulo, 'REPOUSO SEMANAL REMUNERADO. INTEGRAÇÃO DAS HORAS EXTRAS.');
   assert.strictEqual(v.questao, '');
   assert.strictEqual(v.historico, 'Redação original: DEJT 497/2010');
+  assert.strictEqual(v.nota, '(nova redação ...)');
   assert.strictEqual(v.link, 'https://www.tst.jus.br/livro-de-sumulas-ojs-e-pns');
   assert(!v.tese.includes('<b>'));
   // "PN 120" filtra a especie PN; especie fora da lista (ex.: injecao) e ignorada
@@ -335,10 +336,11 @@ t('tela: cartao de verbete do TST escapa o texto e a citacao traz titulo, texto,
   const ui = ctx.window.JurisprudenciaUI._interno;
   const v = { id: 7, verbete: true, tribunal: 'TST', especie_nome: 'Súmula', numero: '331', titulo: 'CONTRATO <i>X</i>. LEGALIDADE.',
     tese: 'I - texto <img src=x>\nII - outro', situacao: 'Vigente com itens cancelados', orgao_julgador: 'Tribunal Pleno',
-    atualizado_em: '2025-07-02', historico: 'Súmula mantida <script>', reafirmado_em_irr: '', link: 'https://www.tst.jus.br/livro-de-sumulas-ojs-e-pns',
+    atualizado_em: '2025-07-02', historico: 'Súmula mantida <script>', nota: '(item I cancelado) <b>', reafirmado_em_irr: '', link: 'https://www.tst.jus.br/livro-de-sumulas-ojs-e-pns',
     link_nome: 'Abrir o livro de súmulas, OJs e PNs do TST', processos: [] };
   const html = ui.cartao(v);
-  assert(!html.includes('<img') && !html.includes('<script') && !html.includes('<i>'), html);
+  assert(!html.includes('<img') && !html.includes('<script') && !html.includes('<i>') && !html.includes('<b>'), html);
+  assert(html.includes('No livro do TST: (item I cancelado)'), html);
   assert(html.includes('Histórico de redações') && html.includes('Abrir o livro de súmulas'), html);
   assert(!html.includes('Banco Nacional'), html);
   assert.strictEqual(ui.textoParaCopiar(v, '06/12/2026'),

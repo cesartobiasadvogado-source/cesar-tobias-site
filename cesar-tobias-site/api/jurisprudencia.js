@@ -161,6 +161,7 @@ function montarPrecedente(p) {
     verbete: livroTst,
     titulo: livroTst ? textoPuro(p.questao) : '',
     historico: livroTst && typeof extras.historico === 'string' ? textoPuro(extras.historico).slice(0, 6000) : '',
+    nota: livroTst && typeof extras.cabecalho === 'string' ? textoPuro(extras.cabecalho).slice(0, 600) : '',
     reafirmado_em_irr: livroTst && typeof extras.reafirmado_em_irr === 'string' ? textoPuro(extras.reafirmado_em_irr).slice(0, 4000) : '',
     link_nome: livroTst ? 'Abrir o livro de súmulas, OJs e PNs do TST' : 'Abrir no Banco Nacional de Precedentes',
     questao: livroTst ? '' : textoPuro(p.questao),
