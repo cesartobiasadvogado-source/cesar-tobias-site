@@ -38,3 +38,4 @@
 .juris-oficial { font-size: 14px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--accent); text-decoration: none; }
 .juris-oficial:hover { border-color: var(--accent); }
 @media (max-width: 640px) { .juris-oficiais { padding: 14px; } }
+.juris-verbete-titulo { margin: 6px 0 4px; font-weight: 600; font-size: 13px; letter-spacing: .01em; color: var(--ink-soft); }

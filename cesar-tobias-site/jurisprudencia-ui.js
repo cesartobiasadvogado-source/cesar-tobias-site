@@ -36,7 +36,7 @@
   function fmtNumero(n) { try { return Number(n).toLocaleString('pt-BR'); } catch (e) { return String(n); } }
   function paragrafos(t) { return esc(t).replace(/\n+/g, '<br>'); }
 
-  var estado = { base: '', q: '', tribunal: '', especie: '', com_tese: '', orgao: '', pagina: 1, ultimo: null, opcoes: null };
+  var estado = { base: '', q: '', tribunal: '', especie: '', com_tese: '', vigentes: '', orgao: '', pagina: 1, ultimo: null, opcoes: null };
 
   // Pesquisa oficial de cada tribunal. Onde o site aceita o termo no endereco (conferido em 06/12/2026), o
   // botao ja abre a pesquisa feita; nos outros, abre a pagina de pesquisa e o termo vai para a area de
@@ -58,7 +58,7 @@
           '<form id="juris-form" autocomplete="off">' +
             '<label class="juris-rotulo" for="juris-q">O que você procura?</label>' +
             '<div class="juris-linha">' +
-              '<input id="juris-q" class="juris-campo" type="search" maxlength="200" placeholder="Ex.: adicional de periculosidade, juros capitalizados, Tema 1474, Súmula 676">' +
+              '<input id="juris-q" class="juris-campo" type="search" maxlength="200" placeholder="Ex.: adicional de periculosidade, juros capitalizados, Tema 1474, Súmula 331, OJ 394">' +
               '<button type="submit" class="juris-botao">Pesquisar</button>' +
             '</div>' +
             '<div class="juris-bases" role="radiogroup" aria-label="Onde pesquisar">' +
@@ -69,6 +69,7 @@
               '<label>Tribunal <select id="juris-tribunal"><option value="">Todos</option></select></label>' +
               '<label>Tipo <select id="juris-especie"><option value="">Todos</option></select></label>' +
               '<label class="juris-check"><input type="checkbox" id="juris-com-tese"> Só com tese firmada</label>' +
+              '<label class="juris-check"><input type="checkbox" id="juris-vigentes"> Esconder cancelados</label>' +
             '</div>' +
             '<div class="juris-filtros" id="juris-filtros-acordaos" hidden>' +
               '<label>Órgão julgador <select id="juris-orgao"><option value="">Todos</option></select></label>' +
@@ -180,6 +181,7 @@
 
   function cartao(p) {
     var titulo = esc(p.tribunal) + ' · ' + esc(p.especie_nome) + ' nº ' + esc(p.numero);
+    if (p.verbete) return cartaoVerbete(p, titulo);
     var meta = [];
     if (p.orgao_julgador) meta.push('Órgão julgador: ' + esc(p.orgao_julgador));
     if (p.data_julgamento) meta.push('Julgamento: ' + esc(fmtData(p.data_julgamento)));
@@ -212,6 +214,32 @@
       '</article>';
   }
 
+  // Sumula, OJ ou PN do TST: titulo do verbete, texto, historico de redacoes e link para o livro oficial.
+  function cartaoVerbete(p, titulo) {
+    var corpo = '';
+    if (p.titulo) corpo += '<p class="juris-verbete-titulo">' + esc(p.titulo) + '</p>';
+    if (p.tese) corpo += '<div class="juris-bloco"><span class="juris-bloco-rotulo">Texto</span><p>' + paragrafos(p.tese) + '</p></div>';
+    else corpo += '<p class="juris-vazio-texto">O livro do TST não repete o texto deste verbete. Veja o histórico ou abra o livro.</p>';
+    if (p.reafirmado_em_irr) corpo += '<details class="juris-bloco"><summary>Reafirmado em recurso repetitivo (IRR)</summary><p>' + paragrafos(p.reafirmado_em_irr) + '</p></details>';
+    if (p.historico) corpo += '<details class="juris-bloco"><summary>Histórico de redações</summary><p>' + paragrafos(p.historico) + '</p></details>';
+    var meta = [];
+    if (p.orgao_julgador) meta.push('Órgão: ' + esc(p.orgao_julgador));
+    if (p.atualizado_em) meta.push('Último ato em ' + esc(fmtData(p.atualizado_em)));
+    return '' +
+      '<article class="panel juris-item">' +
+        '<header class="juris-item-topo">' +
+          '<h3 class="juris-item-titulo">' + titulo + '</h3>' +
+          (p.situacao ? '<span class="juris-situacao">' + esc(p.situacao) + '</span>' : '') +
+        '</header>' +
+        corpo +
+        (meta.length ? '<p class="juris-meta">' + meta.join(' · ') + '</p>' : '') +
+        '<div class="juris-acoes">' +
+          '<a class="juris-link" href="' + esc(p.link) + '" target="_blank" rel="noopener noreferrer">' + esc(p.link_nome || 'Abrir na fonte') + '</a>' +
+          (p.tese ? '<button type="button" class="juris-copiar" data-id="' + esc(p.id) + '" title="Copia tribunal, número, título, texto, situação e link">Copiar citação</button>' : '') +
+        '</div>' +
+      '</article>';
+  }
+
   function hojeBelem() {
     try { return new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Belem' }); } catch (e) { return fmtData(new Date().toISOString().slice(0, 10)); }
   }
@@ -219,6 +247,7 @@
   // STJ, Recurso repetitivo nº 1474, processo paradigma REsp 2252171, rel. X, Segunda Seção, julgado em 01/02/2026.
   // Tese: "...". Situação: Afetado (atualizado em 03/12/2026). Disponível em: <link>. Acesso em: 04/12/2026.
   function textoParaCopiar(p, hoje) {
+    if (p.verbete) return textoVerbeteParaCopiar(p, hoje);
     var cab = p.tribunal + ', ' + p.especie_nome + ' nº ' + p.numero;
     var pr = (p.processos || [])[0];
     if (pr) cab += ', ' + (pr.paradigma || (p.processos || []).length === 1 ? 'processo paradigma ' : 'processo ') + pr.numero + (pr.relator ? ', rel. ' + pr.relator : '');
@@ -226,6 +255,16 @@
     if (p.data_julgamento) cab += ', julgado em ' + fmtData(p.data_julgamento);
     var partes = [cab + '.', 'Tese: "' + String(p.tese || '').replace(/\s*\n+\s*/g, ' ') + '".'];
     if (p.situacao) partes.push('Situação: ' + p.situacao.replace(/\s*\n+\s*/g, ' ').replace(/\.$/, '') + (p.atualizado_em ? ' (atualizado em ' + fmtData(p.atualizado_em) + ')' : '') + '.');
+    if (p.link) partes.push('Disponível em: ' + p.link + '. Acesso em: ' + (hoje || hojeBelem()) + '.');
+    return partes.join(' ');
+  }
+
+  // Ex.: TST, Súmula nº 331 (CONTRATO DE PRESTAÇÃO DE SERVIÇOS. LEGALIDADE). Texto: "...". Situação: Vigente com
+  // itens cancelados (último ato em 02/07/2025). Disponível em: <livro>. Acesso em: 06/12/2026.
+  function textoVerbeteParaCopiar(p, hoje) {
+    var cab = p.tribunal + ', ' + p.especie_nome + ' nº ' + p.numero + (p.titulo ? ' (' + p.titulo.replace(/\.$/, '') + ')' : '');
+    var partes = [cab + '.', 'Texto: "' + String(p.tese || '').replace(/\s*\n+\s*/g, ' ') + '".'];
+    if (p.situacao) partes.push('Situação: ' + p.situacao + (p.atualizado_em ? ' (último ato em ' + fmtData(p.atualizado_em) + ')' : '') + '.');
     if (p.link) partes.push('Disponível em: ' + p.link + '. Acesso em: ' + (hoje || hojeBelem()) + '.');
     return partes.join(' ');
   }
@@ -271,13 +310,13 @@
     alvo.innerHTML = '<div class="empty-state"><div class="msg">Pesquisando…</div></div>';
     try {
       var url = new URL(window.location.href);
-      ['base', 'q', 'tribunal', 'especie', 'com_tese', 'orgao'].forEach(function (k) { if (estado[k]) url.searchParams.set(k, estado[k]); else url.searchParams.delete(k); });
+      ['base', 'q', 'tribunal', 'especie', 'com_tese', 'vigentes', 'orgao'].forEach(function (k) { if (estado[k]) url.searchParams.set(k, estado[k]); else url.searchParams.delete(k); });
       if (estado.pagina > 1) url.searchParams.set('pagina', estado.pagina); else url.searchParams.delete('pagina');
       window.history.replaceState(null, '', url.toString());
     } catch (e) { /* navegador antigo: so nao guarda a pesquisa no endereco */ }
     var pedido = estado.base === 'acordaos'
       ? { base: 'acordaos', q: estado.q, orgao: estado.orgao, pagina: estado.pagina }
-      : { q: estado.q, tribunal: estado.tribunal, especie: estado.especie, com_tese: estado.com_tese, pagina: estado.pagina };
+      : { q: estado.q, tribunal: estado.tribunal, especie: estado.especie, com_tese: estado.com_tese, vigentes: estado.vigentes, pagina: estado.pagina };
     apiGet(pedido)
       .then(mostrarResultados)
       .catch(function (e) {
@@ -293,6 +332,7 @@
       estado.tribunal = raiz.querySelector('#juris-tribunal').value;
       estado.especie = raiz.querySelector('#juris-especie').value;
       estado.com_tese = raiz.querySelector('#juris-com-tese').checked ? '1' : '';
+      estado.vigentes = raiz.querySelector('#juris-vigentes').checked ? '1' : '';
       estado.orgao = raiz.querySelector('#juris-orgao').value;
       pesquisar(1);
     });
@@ -312,7 +352,7 @@
         navigator.clipboard.writeText(estado.q).catch(function () { /* sem area de transferencia: o site abre mesmo assim */ });
       }
     });
-    ['#juris-tribunal', '#juris-especie', '#juris-com-tese', '#juris-orgao'].forEach(function (sel) {
+    ['#juris-tribunal', '#juris-especie', '#juris-com-tese', '#juris-vigentes', '#juris-orgao'].forEach(function (sel) {
       raiz.querySelector(sel).addEventListener('change', function () { form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit')); });
     });
     raiz.querySelector('#juris-resultados').addEventListener('click', function (ev) {
@@ -341,12 +381,14 @@
       estado.tribunal = p.get('tribunal') || '';
       estado.especie = p.get('especie') || '';
       estado.com_tese = p.get('com_tese') === '1' ? '1' : '';
+      estado.vigentes = p.get('vigentes') === '1' ? '1' : '';
       estado.base = p.get('base') === 'acordaos' ? 'acordaos' : '';
       estado.orgao = (p.get('orgao') || '').slice(0, 40);
       estado.pagina = parseInt(p.get('pagina'), 10) || 1;
     } catch (e) { /* sem parametros */ }
     raiz.querySelector('#juris-q').value = estado.q;
     raiz.querySelector('#juris-com-tese').checked = estado.com_tese === '1';
+    raiz.querySelector('#juris-vigentes').checked = estado.vigentes === '1';
     ligar();
     mostrarBase();
     apiGet({ acao: 'opcoes' }).then(preencherOpcoes).catch(function (e) {

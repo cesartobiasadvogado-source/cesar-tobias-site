@@ -19,7 +19,15 @@ const ESPECIES = {
   RG: 'Repercussão geral', RR: 'Recurso repetitivo', IRR: 'Recurso repetitivo (TST)', SUM: 'Súmula',
   SV: 'Súmula vinculante', IRDR: 'IRDR', IAC: 'IAC', PUIL: 'PUIL', CT: 'Controvérsia', SIRDR: 'Suspensão em IRDR',
   ADI: 'ADI', ADC: 'ADC', ADO: 'ADO', ADPF: 'ADPF',
+  // Verbetes do TST (livro oficial de Sumulas, OJs e PNs)
+  'OJ-TP': 'OJ do Tribunal Pleno/Órgão Especial', 'OJ-SDI1': 'OJ da SBDI-I', 'OJ-SDI1T': 'OJ transitória da SBDI-I',
+  'OJ-SDI2': 'OJ da SBDI-II', 'OJ-SDC': 'OJ da SDC', PN: 'Precedente normativo',
 };
+// Especies que sao verbetes (sumula, OJ, PN do TST): o "questao" guarda o titulo do verbete e a "tese", o texto.
+const PAGINA_LIVRO_TST = 'https://www.tst.jus.br/livro-de-sumulas-ojs-e-pns';
+function ehLivroTst(p) {
+  return p.tribunal === 'TST' && typeof p.url_fonte === 'string' && p.url_fonte.indexOf('tst.jus.br/livro-de-sumulas') !== -1;
+}
 
 // Orgaos julgadores do STJ vem em sigla nos dados abertos.
 const ORGAOS = { 'STJ:S1': 'Primeira Seção', 'STJ:S2': 'Segunda Seção', 'STJ:S3': 'Terceira Seção', 'STJ:CE': 'Corte Especial' };
@@ -122,6 +130,7 @@ function linkSeguro(v) {
 }
 
 function linkDoPrecedente(p) {
+  if (ehLivroTst(p)) return PAGINA_LIVRO_TST;
   // As linhas que vieram do BNP ja guardam a pagina do precedente; as do STJ (dados abertos) guardam
   // so o conjunto de dados, entao o link aponta para a mesma pesquisa do BNP.
   const url = linkSeguro(p.url_fonte);
@@ -142,13 +151,19 @@ function montarPrecedente(p) {
     relator: pr && pr.relator ? String(pr.relator).slice(0, 80) : null,
     paradigma: !!(pr && pr.leading_case === 'S'),
   })).filter((pr) => pr.numero);
+  const livroTst = ehLivroTst(p);
   return {
     id: p.id,
     tribunal: TRIBUNAIS[p.tribunal] || p.tribunal,
     especie: p.especie,
     especie_nome: ESPECIES[p.especie] || p.especie,
     numero: p.numero,
-    questao: textoPuro(p.questao),
+    verbete: livroTst,
+    titulo: livroTst ? textoPuro(p.questao) : '',
+    historico: livroTst && typeof extras.historico === 'string' ? textoPuro(extras.historico).slice(0, 6000) : '',
+    reafirmado_em_irr: livroTst && typeof extras.reafirmado_em_irr === 'string' ? textoPuro(extras.reafirmado_em_irr).slice(0, 4000) : '',
+    link_nome: livroTst ? 'Abrir o livro de súmulas, OJs e PNs do TST' : 'Abrir no Banco Nacional de Precedentes',
+    questao: livroTst ? '' : textoPuro(p.questao),
     tese: semConteudo(textoPuro(p.tese)),
     situacao: textoPuro(p.situacao),
     orgao_julgador: ORGAOS[p.tribunal + ':' + p.orgao_julgador] || p.orgao_julgador || null,
@@ -161,9 +176,10 @@ function montarPrecedente(p) {
 }
 
 // "1474", "tema 1474", "súmula 676", "IRDR 26": pesquisa pelo numero do precedente (e pela especie, se veio escrita).
-const ESPECIE_POR_PALAVRA = { sumula: 'SUM', sv: 'SV', irdr: 'IRDR', iac: 'IAC', irr: 'IRR', puil: 'PUIL', rg: 'RG', rr: 'RR', adi: 'ADI', adc: 'ADC', ado: 'ADO', adpf: 'ADPF' };
+// "OJ 394" vale para qualquer OJ do TST (SBDI-I, SBDI-II, SDC...); "PN 120" e precedente normativo.
+const ESPECIE_POR_PALAVRA = { sumula: 'SUM', sv: 'SV', irdr: 'IRDR', iac: 'IAC', irr: 'IRR', puil: 'PUIL', rg: 'RG', rr: 'RR', adi: 'ADI', adc: 'ADC', ado: 'ADO', adpf: 'ADPF', oj: 'OJ*', pn: 'PN' };
 function numeroPesquisado(termo) {
-  const m = /^\s*(tema|s[uú]mula(?:\s+vinculante)?|sv|irdr|iac|irr|puil|rg|rr|adi|adc|ado|adpf)?\s*(?:n[ºo°.]*)?\s*(\d{1,6})\s*$/i.exec(termo);
+  const m = /^\s*(tema|s[uú]mula(?:\s+vinculante)?|sv|irdr|iac|irr|puil|rg|rr|adi|adc|ado|adpf|oj|pn)?\s*(?:n[ºo°.]*)?\s*(\d{1,6})\s*$/i.exec(termo);
   if (!m) return null;
   let palavra = (m[1] || '').toLowerCase().replace('ú', 'u');
   if (/^sumula\s+vinculante$/.test(palavra)) palavra = 'sv';
@@ -175,6 +191,7 @@ async function buscar(query) {
   const tribunal = Object.prototype.hasOwnProperty.call(TRIBUNAIS, query.tribunal) ? query.tribunal : null;
   let especie = Object.prototype.hasOwnProperty.call(ESPECIES, query.especie) ? query.especie : null;
   const comTese = query.com_tese === '1';
+  const soVigentes = query.vigentes === '1';
   let pagina = parseInt(query.pagina, 10);
   if (!isFinite(pagina) || pagina < 1) pagina = 1;
   if (pagina > MAX_PAGINA) pagina = MAX_PAGINA;
@@ -196,8 +213,10 @@ async function buscar(query) {
     rank = 'ts_rank_cd(p.busca, q)';
   }
   if (tribunal) { params.push(tribunal); condicoes.push('p.tribunal = $' + params.length); }
-  if (especie) { params.push(especie); condicoes.push('p.especie = $' + params.length); }
+  if (especie === 'OJ*') condicoes.push("p.especie LIKE 'OJ-%'");
+  else if (especie) { params.push(especie); condicoes.push('p.especie = $' + params.length); }
   if (comTese) condicoes.push("coalesce(p.tese, '') <> ''");
+  if (soVigentes) condicoes.push("coalesce(p.situacao, '') !~* '^cancelad'");
   params.push(String(POR_PAGINA));
   const limite = '$' + params.length;
   params.push(String((pagina - 1) * POR_PAGINA));

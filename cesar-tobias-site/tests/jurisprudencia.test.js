@@ -284,6 +284,69 @@ t('tela: cartao de acordao escapa o texto; citacao so com dados da fonte; atalho
   assert(sites.every((s) => /^https:\/\//.test(s.url('x'))));
 });
 
+const VERBETE_TST = {
+  id: '20001', tribunal: 'TST', especie: 'OJ-SDI1', numero: '394', questao: 'REPOUSO SEMANAL REMUNERADO. INTEGRAÇÃO DAS HORAS EXTRAS.',
+  tese: 'I - A majoração <b>x</b>\nII - O item I será aplicado...', situacao: 'Vigente', orgao_julgador: 'SBDI-I',
+  data_julgamento: null, atualizado_em: '2023-03-31', url_fonte: 'https://www.tst.jus.br/livro-de-sumulas-ojs-e-pns',
+  extras: JSON.stringify({ cabecalho: '(nova redação ...)', historico: 'Redação original: DEJT 497/2010', reafirmado_em_irr: null }),
+  total: '1',
+};
+
+t('TST livro: "OJ 394" pesquisa todas as OJs pelo numero; esconder cancelados; verbete com titulo, historico e link do livro', async () => {
+  interno.limparCache();
+  let c = falsoFetch({ linhas: [VERBETE_TST] });
+  let r = res();
+  await handler(req({ q: 'OJ 394', vigentes: '1' }), r);
+  assert.strictEqual(r.codigo, 200, JSON.stringify(r.corpo));
+  const { query, params } = c.neon[0].corpo;
+  assert(query.includes("p.especie LIKE 'OJ-%'"), query);
+  assert(query.includes("coalesce(p.situacao, '') !~* '^cancelad'"), query);
+  assert.deepStrictEqual(params[0], '394');
+  const v = r.corpo.resultados[0];
+  assert.strictEqual(v.verbete, true);
+  assert.strictEqual(v.especie_nome, 'OJ da SBDI-I');
+  assert.strictEqual(v.titulo, 'REPOUSO SEMANAL REMUNERADO. INTEGRAÇÃO DAS HORAS EXTRAS.');
+  assert.strictEqual(v.questao, '');
+  assert.strictEqual(v.historico, 'Redação original: DEJT 497/2010');
+  assert.strictEqual(v.link, 'https://www.tst.jus.br/livro-de-sumulas-ojs-e-pns');
+  assert(!v.tese.includes('<b>'));
+  // "PN 120" filtra a especie PN; especie fora da lista (ex.: injecao) e ignorada
+  c = falsoFetch({ linhas: [] });
+  r = res();
+  await handler(req({ q: 'PN 120' }), r);
+  assert.deepStrictEqual(c.neon[0].corpo.params.slice(0, 2), ['120', 'PN']);
+  c = falsoFetch({ linhas: [] });
+  r = res();
+  await handler(req({ q: 'x', especie: "OJ*' OR 1=1" }), r);
+  assert(!c.neon[0].corpo.query.includes('OR 1=1'));
+  assert(!c.neon[0].corpo.query.includes("LIKE 'OJ-%'"));
+  // linha do BNP continua com o link do BNP e sem os campos de verbete
+  c = falsoFetch({ linhas: [LINHA] });
+  r = res();
+  await handler(req({ q: 'x' }), r);
+  assert.strictEqual(r.corpo.resultados[0].verbete, false);
+  assert(r.corpo.resultados[0].link.indexOf('pangeabnp') !== -1);
+});
+
+t('tela: cartao de verbete do TST escapa o texto e a citacao traz titulo, texto, situacao e o livro', async () => {
+  const ctx = { window: {}, sessionStorage: { getItem: () => '' } };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'jurisprudencia-ui.js'), 'utf8'), ctx);
+  const ui = ctx.window.JurisprudenciaUI._interno;
+  const v = { id: 7, verbete: true, tribunal: 'TST', especie_nome: 'Súmula', numero: '331', titulo: 'CONTRATO <i>X</i>. LEGALIDADE.',
+    tese: 'I - texto <img src=x>\nII - outro', situacao: 'Vigente com itens cancelados', orgao_julgador: 'Tribunal Pleno',
+    atualizado_em: '2025-07-02', historico: 'Súmula mantida <script>', reafirmado_em_irr: '', link: 'https://www.tst.jus.br/livro-de-sumulas-ojs-e-pns',
+    link_nome: 'Abrir o livro de súmulas, OJs e PNs do TST', processos: [] };
+  const html = ui.cartao(v);
+  assert(!html.includes('<img') && !html.includes('<script') && !html.includes('<i>'), html);
+  assert(html.includes('Histórico de redações') && html.includes('Abrir o livro de súmulas'), html);
+  assert(!html.includes('Banco Nacional'), html);
+  assert.strictEqual(ui.textoParaCopiar(v, '06/12/2026'),
+    'TST, Súmula nº 331 (CONTRATO <i>X</i>. LEGALIDADE). Texto: "I - texto <img src=x> II - outro". ' +
+    'Situação: Vigente com itens cancelados (último ato em 02/07/2025). ' +
+    'Disponível em: https://www.tst.jus.br/livro-de-sumulas-ojs-e-pns. Acesso em: 06/12/2026.');
+});
+
 (async () => {
   let falhas = 0;
   for (const { nome, fn } of fila) {
