@@ -113,9 +113,9 @@
       if (a.ultima_coleta) info += ' · base atualizada em ' + fmtData(a.ultima_coleta);
       info += '. Fonte: dados abertos do STJ (espelhos de acórdãos). Sem inteiro teor: use "Abrir no STJ".';
     } else {
-      info = fmtNumero(dados.total || 0) + ' precedentes qualificados';
+      info = fmtNumero(dados.total || 0) + ' precedentes, súmulas e OJs';
       if (dados.ultima_coleta) info += ' · base atualizada em ' + fmtData(dados.ultima_coleta);
-      info += '. Fonte: Banco Nacional de Precedentes (CNJ) e dados abertos do STJ.';
+      info += '. Fonte: Banco Nacional de Precedentes (CNJ), dados abertos do STJ e livro de súmulas, OJs e PNs do TST.';
     }
     alvo.textContent = info;
   }
