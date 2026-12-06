@@ -31,3 +31,10 @@
   .juris-botao { padding: 11px; }
   .juris-busca, .juris-item { padding: 14px; }
 }
+.juris-bases { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 12px; color: var(--ink); font-size: 14px; }
+.juris-oficiais { padding: 14px 20px; }
+.juris-oficiais .juris-bloco-rotulo { margin: 0 0 8px; }
+.juris-oficiais-lista { display: flex; flex-wrap: wrap; gap: 8px; }
+.juris-oficial { font-size: 14px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--accent); text-decoration: none; }
+.juris-oficial:hover { border-color: var(--accent); }
+@media (max-width: 640px) { .juris-oficiais { padding: 14px; } }

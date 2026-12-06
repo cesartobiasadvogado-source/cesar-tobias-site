@@ -1,5 +1,6 @@
-/* Aba "Jurisprudência": pesquisa nos precedentes qualificados (STF, STJ, TST, TNU, TRF1, TRT8, TJAP)
-   guardados no banco proprio da jurisprudencia. Fala so com /api/jurisprudencia (token da sessao no
+/* Aba "Jurisprudência": pesquisa nos precedentes qualificados (STF, STJ, TST, TNU, TRF1, TRT8, TJAP) e nos
+   acordaos recentes do STJ, guardados no banco proprio da jurisprudencia; e atalhos para a pesquisa oficial
+   de cada tribunal (abre no navegador do advogado, sem robo). Fala so com /api/jurisprudencia (token da sessao no
    cabecalho, mesmo padrao do painel-app.js). */
 (function () {
   'use strict';
@@ -35,7 +36,19 @@
   function fmtNumero(n) { try { return Number(n).toLocaleString('pt-BR'); } catch (e) { return String(n); } }
   function paragrafos(t) { return esc(t).replace(/\n+/g, '<br>'); }
 
-  var estado = { q: '', tribunal: '', especie: '', com_tese: '', pagina: 1, ultimo: null };
+  var estado = { base: '', q: '', tribunal: '', especie: '', com_tese: '', orgao: '', pagina: 1, ultimo: null, opcoes: null };
+
+  // Pesquisa oficial de cada tribunal. Onde o site aceita o termo no endereco (conferido em 06/12/2026), o
+  // botao ja abre a pesquisa feita; nos outros, abre a pagina de pesquisa e o termo vai para a area de
+  // transferencia, para colar.
+  var SITES_OFICIAIS = [
+    { nome: 'STJ', titulo: 'Jurisprudência do STJ', url: function (q) { return 'https://scon.stj.jus.br/SCON/pesquisar.jsp?b=ACOR&livre=' + encodeURIComponent(q) + '&O=JT'; } },
+    { nome: 'STF', titulo: 'Jurisprudência do STF', url: function (q) { return 'https://jurisprudencia.stf.jus.br/pages/search?base=acordaos&queryString=' + encodeURIComponent(q); } },
+    { nome: 'TST', titulo: 'Pesquisa de jurisprudência do TST', url: function () { return 'https://www.tst.jus.br/pesquisa-de-jurisprudencia'; }, colar: true },
+    { nome: 'TRT8', titulo: 'Sistema de jurisprudência do TRT8', url: function () { return 'https://pje.trt8.jus.br/jurisprudencia/'; }, colar: true },
+    { nome: 'TNU e TRF1', titulo: 'Jurisprudência unificada da Justiça Federal (CJF)', url: function () { return 'https://jurisprudencia.cjf.jus.br/'; }, colar: true },
+    { nome: 'TJAP', titulo: 'Banco de decisões e sentenças do TJAP', url: function () { return 'https://bancosentencas.tjap.jus.br/'; }, colar: true },
+  ];
   var raiz = null;
 
   function htmlBase() {
@@ -48,15 +61,23 @@
               '<input id="juris-q" class="juris-campo" type="search" maxlength="200" placeholder="Ex.: adicional de periculosidade, juros capitalizados, Tema 1474, Súmula 676">' +
               '<button type="submit" class="juris-botao">Pesquisar</button>' +
             '</div>' +
-            '<div class="juris-filtros">' +
+            '<div class="juris-bases" role="radiogroup" aria-label="Onde pesquisar">' +
+              '<label class="juris-check"><input type="radio" name="juris-base" value="" checked> Precedentes obrigatórios</label>' +
+              '<label class="juris-check"><input type="radio" name="juris-base" value="acordaos"> Acórdãos do STJ (últimos 12 meses)</label>' +
+            '</div>' +
+            '<div class="juris-filtros" id="juris-filtros-precedentes">' +
               '<label>Tribunal <select id="juris-tribunal"><option value="">Todos</option></select></label>' +
               '<label>Tipo <select id="juris-especie"><option value="">Todos</option></select></label>' +
               '<label class="juris-check"><input type="checkbox" id="juris-com-tese"> Só com tese firmada</label>' +
+            '</div>' +
+            '<div class="juris-filtros" id="juris-filtros-acordaos" hidden>' +
+              '<label>Órgão julgador <select id="juris-orgao"><option value="">Todos</option></select></label>' +
             '</div>' +
           '</form>' +
           '<p class="juris-info" id="juris-info">Carregando a base…</p>' +
         '</div>' +
         '<div id="juris-resultados" aria-live="polite"></div>' +
+        '<div id="juris-oficiais"></div>' +
       '</div>';
   }
 
@@ -69,11 +90,92 @@
     (dados.especies || []).forEach(function (e) {
       selE.insertAdjacentHTML('beforeend', '<option value="' + esc(e.codigo) + '">' + esc(e.nome) + ' (' + fmtNumero(e.total) + ')</option>');
     });
-    selT.value = estado.tribunal; selE.value = estado.especie;
-    var info = fmtNumero(dados.total || 0) + ' precedentes qualificados';
-    if (dados.ultima_coleta) info += ' · base atualizada em ' + fmtData(dados.ultima_coleta);
-    info += '. Fonte: Banco Nacional de Precedentes (CNJ) e dados abertos do STJ.';
-    raiz.querySelector('#juris-info').textContent = info;
+    var selO = raiz.querySelector('#juris-orgao');
+    ((dados.acordaos && dados.acordaos.orgaos) || []).forEach(function (o) {
+      selO.insertAdjacentHTML('beforeend', '<option value="' + esc(o.codigo) + '">' + esc(o.nome) + (o.area ? ' – ' + esc(o.area) : '') + ' (' + fmtNumero(o.total) + ')</option>');
+    });
+    selT.value = estado.tribunal; selE.value = estado.especie; selO.value = estado.orgao;
+    estado.opcoes = dados;
+    atualizarInfo();
+  }
+
+  function atualizarInfo() {
+    var dados = estado.opcoes;
+    var alvo = raiz.querySelector('#juris-info');
+    if (!dados) return;
+    var info;
+    if (estado.base === 'acordaos') {
+      var a = dados.acordaos;
+      if (!a || !a.total) { alvo.textContent = 'Os acórdãos do STJ ainda estão sendo carregados.'; return; }
+      info = fmtNumero(a.total) + ' acórdãos do STJ';
+      if (a.de && a.ate) info += ' julgados de ' + fmtData(a.de) + ' a ' + fmtData(a.ate);
+      if (a.ultima_coleta) info += ' · base atualizada em ' + fmtData(a.ultima_coleta);
+      info += '. Fonte: dados abertos do STJ (espelhos de acórdãos). Sem inteiro teor: use "Abrir no STJ".';
+    } else {
+      info = fmtNumero(dados.total || 0) + ' precedentes qualificados';
+      if (dados.ultima_coleta) info += ' · base atualizada em ' + fmtData(dados.ultima_coleta);
+      info += '. Fonte: Banco Nacional de Precedentes (CNJ) e dados abertos do STJ.';
+    }
+    alvo.textContent = info;
+  }
+
+  function mostrarBase() {
+    raiz.querySelector('#juris-filtros-precedentes').hidden = estado.base === 'acordaos';
+    raiz.querySelector('#juris-filtros-acordaos').hidden = estado.base !== 'acordaos';
+    Array.prototype.forEach.call(raiz.querySelectorAll('input[name="juris-base"]'), function (r) { r.checked = r.value === estado.base; });
+    atualizarInfo();
+  }
+
+  function cartaoAcordao(a) {
+    var titulo = esc(a.tribunal) + ' · ' + esc((a.classe + ' ' + a.numero).trim());
+    var meta = [];
+    if (a.orgao_julgador) meta.push(esc(a.orgao_julgador));
+    if (a.relator) meta.push('Rel. Min. ' + esc(a.relator));
+    if (a.data_julgamento) meta.push('Julgado em ' + esc(fmtData(a.data_julgamento)));
+    if (a.data_publicacao) meta.push('Publicado em ' + esc(fmtData(a.data_publicacao)));
+    var corpo = '';
+    if (a.tese) corpo += '<div class="juris-bloco"><span class="juris-bloco-rotulo">Tese' + (a.tema ? ' (Tema ' + esc(a.tema) + ')' : '') + '</span><p>' + paragrafos(a.tese) + '</p></div>';
+    if (a.ementa) corpo += '<div class="juris-bloco"><span class="juris-bloco-rotulo">Ementa</span><p>' + paragrafos(a.ementa) + '</p></div>';
+    if (a.informacoes_complementares) corpo += '<details class="juris-bloco"><summary>Informações complementares</summary><p>' + paragrafos(a.informacoes_complementares) + '</p></details>';
+    if (!corpo) corpo = '<p class="juris-vazio-texto">Sem ementa nesta fonte. Abra no STJ para ler.</p>';
+    return '' +
+      '<article class="panel juris-item">' +
+        '<header class="juris-item-topo"><h3 class="juris-item-titulo">' + titulo + '</h3></header>' +
+        corpo +
+        (meta.length ? '<p class="juris-meta">' + meta.join(' · ') + '</p>' : '') +
+        '<div class="juris-acoes">' +
+          (a.link ? '<a class="juris-link" href="' + esc(a.link) + '" target="_blank" rel="noopener noreferrer">Abrir no STJ</a>' : '') +
+          (a.ementa ? '<button type="button" class="juris-copiar" data-id="' + esc(a.id) + '" title="Copia tribunal, processo, relator, órgão, datas, ementa e link">Copiar citação</button>' : '') +
+        '</div>' +
+      '</article>';
+  }
+
+  // STJ, AgInt no AREsp 123, Rel. Min. X, Terceira Turma, julgado em 01/09/2026, publicado em 05/09/2026.
+  // Ementa: "...". Disponível em: <link>. Acesso em: 06/12/2026.
+  function citacaoAcordao(a, hoje) {
+    var cab = a.tribunal + ', ' + (a.classe + ' ' + a.numero).trim();
+    if (a.relator) cab += ', Rel. Min. ' + a.relator;
+    if (a.orgao_julgador) cab += ', ' + a.orgao_julgador;
+    if (a.data_julgamento) cab += ', julgado em ' + fmtData(a.data_julgamento);
+    if (a.data_publicacao) cab += ', publicado em ' + fmtData(a.data_publicacao);
+    var partes = [cab + '.', 'Ementa: "' + String(a.ementa || '').replace(/\s*\n+\s*/g, ' ') + '".'];
+    if (a.link) partes.push('Disponível em: ' + a.link + '. Acesso em: ' + (hoje || hojeBelem()) + '.');
+    return partes.join(' ');
+  }
+
+  function mostrarOficiais() {
+    var alvo = raiz.querySelector('#juris-oficiais');
+    var q = estado.q;
+    if (!q) { alvo.innerHTML = ''; return; }
+    alvo.innerHTML = '<div class="panel juris-oficiais">' +
+      '<p class="juris-bloco-rotulo">Pesquisar “' + esc(q) + '” nos sites oficiais</p>' +
+      '<div class="juris-oficiais-lista">' +
+      SITES_OFICIAIS.map(function (s, i) {
+        return '<a class="juris-oficial" data-site="' + i + '" href="' + esc(s.url(q)) + '" target="_blank" rel="noopener noreferrer" title="' + esc(s.titulo) + (s.colar ? ': abre a página de pesquisa e copia o termo para você colar' : '') + '">' + esc(s.nome) + '</a>';
+      }).join('') +
+      '</div>' +
+      '<p class="juris-info" id="juris-oficiais-aviso">STJ e STF já abrem com a pesquisa feita. Nos demais, o termo é copiado: é só colar (Ctrl+V) na pesquisa do site.</p>' +
+    '</div>';
   }
 
   function cartao(p) {
@@ -131,8 +233,11 @@
   function mostrarResultados(dados) {
     var alvo = raiz.querySelector('#juris-resultados');
     estado.ultimo = dados;
+    var acordaos = dados.base === 'acordaos';
+    mostrarOficiais();
     if (!dados.total) {
-      alvo.innerHTML = '<div class="empty-state"><div class="msg">Nenhum precedente encontrado. Tente outras palavras ou tire os filtros.</div></div>';
+      alvo.innerHTML = '<div class="empty-state"><div class="msg">' + (acordaos ? 'Nenhum acórdão encontrado.' : 'Nenhum precedente encontrado.') +
+        ' Tente outras palavras, tire os filtros ou use os sites oficiais abaixo.</div></div>';
       return;
     }
     var ini = (dados.pagina - 1) * dados.por_pagina + 1;
@@ -144,27 +249,36 @@
       '<button type="button" class="juris-pag" data-pag="' + (dados.pagina + 1) + '"' + (dados.pagina >= Math.min(paginas, 50) ? ' disabled' : '') + '>Próxima</button>' +
     '</div>';
     alvo.innerHTML =
-      '<p class="juris-contagem">' + fmtNumero(dados.total) + (dados.total === 1 ? ' precedente encontrado' : ' precedentes encontrados') +
+      '<p class="juris-contagem">' + fmtNumero(dados.total) +
+        (acordaos ? (dados.total === 1 ? ' acórdão encontrado' : ' acórdãos encontrados, dos mais recentes aos mais antigos')
+                  : (dados.total === 1 ? ' precedente encontrado' : ' precedentes encontrados')) +
         (dados.total > dados.por_pagina ? ' · mostrando ' + ini + ' a ' + fim : '') + '</p>' +
-      dados.resultados.map(cartao).join('') +
+      dados.resultados.map(acordaos ? cartaoAcordao : cartao).join('') +
       (paginas > 1 ? nav : '');
   }
 
   function pesquisar(pagina) {
     estado.pagina = pagina || 1;
     var alvo = raiz.querySelector('#juris-resultados');
-    if (!estado.q && !estado.tribunal && !estado.especie) {
-      alvo.innerHTML = '<div class="empty-state"><div class="msg">Digite um assunto ou o número do precedente e clique em Pesquisar.</div></div>';
+    mostrarOficiais();
+    var semFiltro = estado.base === 'acordaos' ? !estado.orgao : (!estado.tribunal && !estado.especie);
+    if (!estado.q && semFiltro) {
+      alvo.innerHTML = '<div class="empty-state"><div class="msg">' + (estado.base === 'acordaos'
+        ? 'Digite um assunto ou o número do processo e clique em Pesquisar.'
+        : 'Digite um assunto ou o número do precedente e clique em Pesquisar.') + '</div></div>';
       return;
     }
     alvo.innerHTML = '<div class="empty-state"><div class="msg">Pesquisando…</div></div>';
     try {
       var url = new URL(window.location.href);
-      ['q', 'tribunal', 'especie', 'com_tese'].forEach(function (k) { if (estado[k]) url.searchParams.set(k, estado[k]); else url.searchParams.delete(k); });
+      ['base', 'q', 'tribunal', 'especie', 'com_tese', 'orgao'].forEach(function (k) { if (estado[k]) url.searchParams.set(k, estado[k]); else url.searchParams.delete(k); });
       if (estado.pagina > 1) url.searchParams.set('pagina', estado.pagina); else url.searchParams.delete('pagina');
       window.history.replaceState(null, '', url.toString());
     } catch (e) { /* navegador antigo: so nao guarda a pesquisa no endereco */ }
-    apiGet({ q: estado.q, tribunal: estado.tribunal, especie: estado.especie, com_tese: estado.com_tese, pagina: estado.pagina })
+    var pedido = estado.base === 'acordaos'
+      ? { base: 'acordaos', q: estado.q, orgao: estado.orgao, pagina: estado.pagina }
+      : { q: estado.q, tribunal: estado.tribunal, especie: estado.especie, com_tese: estado.com_tese, pagina: estado.pagina };
+    apiGet(pedido)
       .then(mostrarResultados)
       .catch(function (e) {
         alvo.innerHTML = '<div class="empty-state"><div class="msg">' + esc(e.message || 'Não foi possível pesquisar agora.') + '</div></div>';
@@ -179,9 +293,26 @@
       estado.tribunal = raiz.querySelector('#juris-tribunal').value;
       estado.especie = raiz.querySelector('#juris-especie').value;
       estado.com_tese = raiz.querySelector('#juris-com-tese').checked ? '1' : '';
+      estado.orgao = raiz.querySelector('#juris-orgao').value;
       pesquisar(1);
     });
-    ['#juris-tribunal', '#juris-especie', '#juris-com-tese'].forEach(function (sel) {
+    Array.prototype.forEach.call(raiz.querySelectorAll('input[name="juris-base"]'), function (r) {
+      r.addEventListener('change', function () {
+        if (!r.checked) return;
+        estado.base = r.value;
+        mostrarBase();
+        form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit'));
+      });
+    });
+    raiz.querySelector('#juris-oficiais').addEventListener('click', function (ev) {
+      var a = ev.target.closest('.juris-oficial');
+      if (!a) return;
+      var site = SITES_OFICIAIS[parseInt(a.getAttribute('data-site'), 10)];
+      if (site && site.colar && estado.q && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(estado.q).catch(function () { /* sem area de transferencia: o site abre mesmo assim */ });
+      }
+    });
+    ['#juris-tribunal', '#juris-especie', '#juris-com-tese', '#juris-orgao'].forEach(function (sel) {
       raiz.querySelector(sel).addEventListener('change', function () { form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit')); });
     });
     raiz.querySelector('#juris-resultados').addEventListener('click', function (ev) {
@@ -192,7 +323,7 @@
         var id = copiar.getAttribute('data-id');
         var p = estado.ultimo.resultados.filter(function (r) { return String(r.id) === id; })[0];
         if (!p) return;
-        var texto = textoParaCopiar(p);
+        var texto = estado.ultimo.base === 'acordaos' ? citacaoAcordao(p) : textoParaCopiar(p);
         var ok = function () { copiar.textContent = 'Copiado'; setTimeout(function () { copiar.textContent = 'Copiar citação'; }, 2000); };
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(texto).then(ok, function () { window.prompt('Copie o texto:', texto); });
         else window.prompt('Copie o texto:', texto);
@@ -210,11 +341,14 @@
       estado.tribunal = p.get('tribunal') || '';
       estado.especie = p.get('especie') || '';
       estado.com_tese = p.get('com_tese') === '1' ? '1' : '';
+      estado.base = p.get('base') === 'acordaos' ? 'acordaos' : '';
+      estado.orgao = (p.get('orgao') || '').slice(0, 40);
       estado.pagina = parseInt(p.get('pagina'), 10) || 1;
     } catch (e) { /* sem parametros */ }
     raiz.querySelector('#juris-q').value = estado.q;
     raiz.querySelector('#juris-com-tese').checked = estado.com_tese === '1';
     ligar();
+    mostrarBase();
     apiGet({ acao: 'opcoes' }).then(preencherOpcoes).catch(function (e) {
       raiz.querySelector('#juris-info').textContent = e.message || 'Não foi possível carregar a base agora.';
     });
@@ -222,5 +356,5 @@
     raiz.querySelector('#juris-q').focus();
   }
 
-  window.JurisprudenciaUI = { montar: montar, _interno: { fmtData: fmtData, textoParaCopiar: textoParaCopiar, cartao: cartao } };
+  window.JurisprudenciaUI = { montar: montar, _interno: { fmtData: fmtData, textoParaCopiar: textoParaCopiar, cartao: cartao, cartaoAcordao: cartaoAcordao, citacaoAcordao: citacaoAcordao, SITES_OFICIAIS: SITES_OFICIAIS } };
 })();

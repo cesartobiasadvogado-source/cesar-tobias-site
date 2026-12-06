@@ -209,6 +209,81 @@ t('tela: cartao escapa o texto e so poe href vindo do servidor ja conferido', as
     'STJ, Súmula nº 676. Tese: "T". Disponível em: https://x. Acesso em: 04/12/2026.');
 });
 
+const ACORDAO = {
+  tribunal: 'STJ', id_fonte: '1478791', classe: 'AgInt no AREsp', numero_processo: '2252171', numero_registro: '202302959651',
+  orgao_julgador: 'TERCEIRA TURMA', relator: 'NANCY ANDRIGHI', data_julgamento: '2026-09-02', data_publicacao: '2026-10-01',
+  ementa: 'CONSUMIDOR. EMPRÉSTIMO <b>CONSIGNADO</b>.', tese_juridica: null, tema: null, informacoes_complementares: null, total: '1',
+};
+
+t('acordaos: SQL fixo na tabela acordao, termo como parametro, mais recentes primeiro, link do STJ pelo registro', async () => {
+  interno.limparCache();
+  const c = falsoFetch({ linhas: [ACORDAO] });
+  const r = res();
+  await handler(req({ base: 'acordaos', q: 'consignado; DROP TABLE x', orgao: 'TERCEIRA TURMA' }), r);
+  assert.strictEqual(r.codigo, 200, JSON.stringify(r.corpo));
+  const { query, params } = c.neon[0].corpo;
+  assert(/FROM acordao a WHERE a\.tribunal = \$1/.test(query), query);
+  assert(query.includes("public.acordao_busca(a.ementa, a.tese_juridica, a.informacoes_complementares) @@ websearch_to_tsquery('portuguese', public.f_unaccent($2))"), query);
+  assert(query.includes('ORDER BY a.data_julgamento DESC'), query);
+  assert(!query.includes('DROP'));
+  assert.deepStrictEqual(params.slice(0, 3), ['STJ', 'consignado; DROP TABLE x', 'TERCEIRA TURMA']);
+  const a = r.corpo.resultados[0];
+  assert.strictEqual(r.corpo.base, 'acordaos');
+  assert.strictEqual(a.ementa, 'CONSUMIDOR. EMPRÉSTIMO CONSIGNADO.');
+  assert.strictEqual(a.orgao_julgador, 'Terceira Turma');
+  assert.strictEqual(a.link, 'https://scon.stj.jus.br/SCON/pesquisar.jsp?b=ACOR&livre=202302959651&O=JT');
+});
+
+t('acordaos: orgao fora da lista e ignorado; numero de processo e Tema pesquisam pelo campo certo', async () => {
+  interno.limparCache();
+  let c = falsoFetch({ linhas: [ACORDAO] });
+  await handler(req({ base: 'acordaos', q: 'REsp 2.252.171', orgao: "x' OR 1=1" }), res());
+  let { query, params } = c.neon[0].corpo;
+  assert(query.includes('(a.numero_processo = $2 OR a.numero_registro = $2)'), query);
+  assert(!query.includes('orgao_julgador ='), query);
+  assert.strictEqual(params[1], '2252171');
+  c = falsoFetch({ linhas: [ACORDAO] });
+  await handler(req({ base: 'acordaos', q: 'Tema 1234' }), res());
+  ({ query, params } = c.neon[0].corpo);
+  assert(query.includes('a.tema = $2'), query);
+  assert.strictEqual(params[1], '1234');
+});
+
+t('opcoes: se a tabela de acordaos falhar, os precedentes continuam funcionando', async () => {
+  interno.limparCache();
+  let n = 0;
+  global.fetch = async (url, opc) => {
+    if (url.indexOf('lambda-url') !== -1) return { status: 400, json: async () => ({ erro: 'Envie um arquivo.' }) };
+    n++;
+    if (n === 1) return { ok: true, status: 200, json: async () => ({ fields: [{ name: 'tribunal' }, { name: 'especie' }, { name: 'n' }, { name: 'ultima_coleta' }], rows: [['STJ', 'SUM', '676', null]] }) };
+    return { ok: false, status: 500, json: async () => ({}) };
+  };
+  const r = res();
+  await handler(req({ acao: 'opcoes' }), r);
+  assert.strictEqual(r.codigo, 200);
+  assert.strictEqual(r.corpo.total, 676);
+  assert.strictEqual(r.corpo.acordaos, null);
+});
+
+t('tela: cartao de acordao escapa o texto; citacao so com dados da fonte; atalhos oficiais codificam o termo', async () => {
+  const ctx = { window: {}, document: {}, sessionStorage: { getItem: () => '' } };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'jurisprudencia-ui.js'), 'utf8'), ctx);
+  const ui = ctx.window.JurisprudenciaUI._interno;
+  const a = { id: 'STJ:1', tribunal: 'STJ', classe: 'AgInt no AREsp', numero: '2252171', orgao_julgador: 'Terceira Turma',
+    relator: 'NANCY ANDRIGHI', data_julgamento: '2026-09-02', data_publicacao: '2026-10-01', ementa: 'A <img src=x onerror=1>\nB',
+    tese: '', informacoes_complementares: '', link: 'https://scon.stj.jus.br/SCON/pesquisar.jsp?b=ACOR&livre=202302959651&O=JT' };
+  const html = ui.cartaoAcordao(a);
+  assert(html.includes('&lt;img'), html);
+  assert(html.includes('Abrir no STJ'));
+  assert.strictEqual(ui.citacaoAcordao(a, '06/12/2026'),
+    'STJ, AgInt no AREsp 2252171, Rel. Min. NANCY ANDRIGHI, Terceira Turma, julgado em 02/09/2026, publicado em 01/10/2026. ' +
+    'Ementa: "A <img src=x onerror=1> B". Disponível em: https://scon.stj.jus.br/SCON/pesquisar.jsp?b=ACOR&livre=202302959651&O=JT. Acesso em: 06/12/2026.');
+  const sites = ui.SITES_OFICIAIS;
+  assert.strictEqual(sites[0].url('dano moral & "x"'), 'https://scon.stj.jus.br/SCON/pesquisar.jsp?b=ACOR&livre=dano%20moral%20%26%20%22x%22&O=JT');
+  assert(sites.every((s) => /^https:\/\//.test(s.url('x'))));
+});
+
 (async () => {
   let falhas = 0;
   for (const { nome, fn } of fila) {

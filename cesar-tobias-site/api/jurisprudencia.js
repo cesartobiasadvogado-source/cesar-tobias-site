@@ -1,4 +1,5 @@
-// Pesquisa de jurisprudencia do painel (precedentes qualificados: STF, STJ, TST, TNU, TRF1, TRT8, TJAP).
+// Pesquisa de jurisprudencia do painel: precedentes qualificados (STF, STJ, TST, TNU, TRF1, TRT8, TJAP) e,
+// com base=acordaos, acordaos recentes do STJ (espelhos dos dados abertos do STJ, ultimos 12 meses).
 // Os dados ficam num banco Neon proprio ("VERO Jurisprudencia"), separado do banco da VERO, e sao lidos
 // aqui mesmo, pela Vercel, com um usuario SO DE LEITURA (variavel JURIS_LEITURA_URL). O Lambda so e
 // chamado para conferir a sessao do painel (ver sessaoValida): nenhum dado passa por ele e o banco da
@@ -215,6 +216,121 @@ async function buscar(query) {
   return { total, pagina, por_pagina: POR_PAGINA, resultados: linhas.map(montarPrecedente) };
 }
 
+// ---------- Acordaos (base=acordaos): por enquanto so STJ, ultimos 12 meses ----------
+const ORGAOS_ACORDAO = [
+  'CORTE ESPECIAL', 'PRIMEIRA SEÇÃO', 'SEGUNDA SEÇÃO', 'TERCEIRA SEÇÃO',
+  'PRIMEIRA TURMA', 'SEGUNDA TURMA', 'TERCEIRA TURMA', 'QUARTA TURMA', 'QUINTA TURMA', 'SEXTA TURMA',
+];
+// O que cada orgao julga, para o advogado escolher sem decorar a divisao do STJ.
+const AREA_ORGAO = {
+  'PRIMEIRA SEÇÃO': 'direito público', 'PRIMEIRA TURMA': 'direito público', 'SEGUNDA TURMA': 'direito público',
+  'SEGUNDA SEÇÃO': 'direito privado', 'TERCEIRA TURMA': 'direito privado', 'QUARTA TURMA': 'direito privado',
+  'TERCEIRA SEÇÃO': 'direito penal', 'QUINTA TURMA': 'direito penal', 'SEXTA TURMA': 'direito penal',
+  'CORTE ESPECIAL': 'divergências entre as Seções',
+};
+const BUSCA_ACORDAO = 'public.acordao_busca(a.ementa, a.tese_juridica, a.informacoes_complementares)';
+
+function nomeOrgao(o) {
+  return String(o || '').toLowerCase().replace(/(^|\s)(\S)/g, (m, e, l) => e + l.toUpperCase())
+    .replace(/\bSeção\b/i, 'Seção');
+}
+
+// Pagina do STJ com os acordaos do processo (pesquisa oficial pelo numero de registro; conferido em 06/12/2026).
+function linkAcordaoStj(registro) {
+  const r = String(registro || '').replace(/\D/g, '');
+  return r ? 'https://scon.stj.jus.br/SCON/pesquisar.jsp?b=ACOR&livre=' + r + '&O=JT' : null;
+}
+
+function montarAcordao(a) {
+  return {
+    id: a.tribunal + ':' + a.id_fonte,
+    tribunal: a.tribunal,
+    classe: a.classe || '',
+    numero: a.numero_processo || '',
+    registro: a.numero_registro || '',
+    orgao_julgador: a.orgao_julgador ? nomeOrgao(a.orgao_julgador) : null,
+    relator: a.relator || null,
+    data_julgamento: a.data_julgamento || null,
+    data_publicacao: a.data_publicacao || null,
+    ementa: textoPuro(a.ementa),
+    tese: semConteudo(textoPuro(a.tese_juridica)),
+    tema: a.tema || null,
+    informacoes_complementares: textoPuro(a.informacoes_complementares),
+    link: linkAcordaoStj(a.numero_registro),
+  };
+}
+
+// "REsp 2.252.171", "2252171", "202302959651": pesquisa pelo numero do processo ou do registro.
+function processoPesquisado(termo) {
+  const m = /^\s*(?:[A-Za-zÀ-ú]{1,6}(?:\s+(?:no|na|nos|nas|em)?\s*[A-Za-zÀ-ú]{1,6})*)?\s*([\d][\d.\/-]{0,20})\s*$/.exec(termo);
+  if (!m) return null;
+  const n = m[1].replace(/\D/g, '');
+  return n.length >= 1 && n.length <= 15 ? n : null;
+}
+
+async function buscarAcordaos(query) {
+  const termo = String(query.q || '').trim().slice(0, MAX_TERMO);
+  const orgao = ORGAOS_ACORDAO.indexOf(String(query.orgao || '')) !== -1 ? String(query.orgao) : null;
+  let pagina = parseInt(query.pagina, 10);
+  if (!isFinite(pagina) || pagina < 1) pagina = 1;
+  if (pagina > MAX_PAGINA) pagina = MAX_PAGINA;
+  const tema = /^\s*tema\s*(?:n[ºo°.]*)?\s*(\d{1,6})\s*$/i.exec(termo);
+  const numero = termo && !tema ? processoPesquisado(termo) : null;
+
+  const params = ['STJ'];
+  const condicoes = ['a.tribunal = $1'];
+  if (tema) {
+    params.push(String(parseInt(tema[1], 10)));
+    condicoes.push('a.tema = $' + params.length);
+  } else if (numero) {
+    params.push(numero);
+    condicoes.push('(a.numero_processo = $' + params.length + ' OR a.numero_registro = $' + params.length + ')');
+  } else if (termo) {
+    params.push(termo);
+    condicoes.push(BUSCA_ACORDAO + " @@ websearch_to_tsquery('portuguese', public.f_unaccent($" + params.length + '))');
+  }
+  if (orgao) { params.push(orgao); condicoes.push('a.orgao_julgador = $' + params.length); }
+  params.push(String(POR_PAGINA));
+  const limite = '$' + params.length;
+  params.push(String((pagina - 1) * POR_PAGINA));
+  const deslocamento = '$' + params.length;
+
+  // Mais recentes primeiro: para citar, o que vale e o entendimento atual.
+  const sql =
+    'SELECT a.tribunal, a.id_fonte, a.classe, a.numero_processo, a.numero_registro, a.orgao_julgador, a.relator, ' +
+    'a.data_julgamento, a.data_publicacao, a.ementa, a.tese_juridica, a.tema, a.informacoes_complementares, ' +
+    'count(*) OVER () AS total FROM acordao a WHERE ' + condicoes.join(' AND ') +
+    ' ORDER BY a.data_julgamento DESC NULLS LAST, a.id_fonte DESC LIMIT ' + limite + ' OFFSET ' + deslocamento;
+
+  const linhas = await consultar(sql, params);
+  const total = linhas.length ? parseInt(linhas[0].total, 10) : 0;
+  return { base: 'acordaos', total, pagina, por_pagina: POR_PAGINA, resultados: linhas.map(montarAcordao) };
+}
+
+async function opcoesAcordaos() {
+  const linhas = await consultar(
+    "SELECT orgao_julgador, count(*) AS n, min(data_julgamento) AS de, max(data_julgamento) AS ate, " +
+    "(SELECT max(fim) FROM coleta_execucao WHERE erro IS NULL AND fonte = 'stj_acordaos') AS ultima_coleta " +
+    "FROM acordao WHERE tribunal = 'STJ' GROUP BY orgao_julgador", []
+  );
+  let total = 0;
+  let de = null;
+  let ate = null;
+  const porOrgao = {};
+  linhas.forEach((l) => {
+    const n = parseInt(l.n, 10) || 0;
+    total += n;
+    porOrgao[l.orgao_julgador] = n;
+    if (l.de && (!de || l.de < de)) de = l.de;
+    if (l.ate && (!ate || l.ate > ate)) ate = l.ate;
+  });
+  return {
+    total,
+    ultima_coleta: linhas.length ? linhas[0].ultima_coleta : null,
+    orgaos: ORGAOS_ACORDAO.filter((o) => porOrgao[o]).map((o) => ({ codigo: o, nome: nomeOrgao(o), area: AREA_ORGAO[o], total: porOrgao[o] })),
+  };
+}
+
 let opcoesEmCache = null;
 async function opcoes() {
   if (opcoesEmCache && opcoesEmCache.validade > Date.now()) return opcoesEmCache.dados;
@@ -236,7 +352,9 @@ async function opcoes() {
     ultima_coleta: linhas.length ? linhas[0].ultima_coleta : null,
     tribunais: Object.keys(TRIBUNAIS).filter((c) => tribunais[c]).map((c) => ({ codigo: c, nome: TRIBUNAIS[c], total: tribunais[c] })),
     especies: Object.keys(ESPECIES).filter((c) => especies[c]).map((c) => ({ codigo: c, nome: ESPECIES[c], total: especies[c] })),
+    acordaos: null,
   };
+  try { dados.acordaos = await opcoesAcordaos(); } catch (e) { dados.acordaos = null; }
   opcoesEmCache = { dados, validade: Date.now() + 60 * 60 * 1000 };
   return dados;
 }
@@ -258,11 +376,11 @@ const handler = async (req, res) => {
   const query = req.query || {};
   try {
     if (query.acao === 'opcoes') { res.status(200).json(await opcoes()); return; }
-    res.status(200).json(await buscar(query));
+    res.status(200).json(query.base === 'acordaos' ? await buscarAcordaos(query) : await buscar(query));
   } catch (e) {
     res.status(502).json({ erro: 'Não foi possível consultar a jurisprudência agora. Tente de novo.' });
   }
 };
 
 module.exports = handler;
-module.exports._interno = { formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };
+module.exports._interno = { formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, linkAcordaoStj, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };
