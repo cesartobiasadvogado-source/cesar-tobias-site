@@ -7,6 +7,7 @@
 .juris-campo:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .juris-botao { font: inherit; font-weight: 600; padding: 0 18px; border: 0; border-radius: 8px; background: var(--accent-fill); color: #fff; cursor: pointer; }
 .juris-filtros { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 12px; color: var(--ink-soft); font-size: 14px; align-items: center; }
+.juris-filtros[hidden] { display: none; }
 .juris-filtros select { font: inherit; margin-left: 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); max-width: 260px; }
 .juris-check { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
 .juris-info { margin: 12px 0 0; font-size: 13px; color: var(--ink-faint); }
