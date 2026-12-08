@@ -236,7 +236,11 @@ async function buscar(query) {
   return { total, pagina, por_pagina: POR_PAGINA, resultados: linhas.map(montarPrecedente) };
 }
 
-// ---------- Acordaos (base=acordaos): por enquanto so STJ, ultimos 12 meses ----------
+// ---------- Acordaos (base=acordaos): STJ (ultimos 12 meses) e TJAP (DJEN, desde mar/2025) ----------
+// TJAP: acordaos do 2o grau e das Turmas Recursais publicados no Diario de Justica Eletronico Nacional (CNJ).
+// O banco guarda ementa e o link do inteiro teor (url_inteiro_teor); a data e a da publicacao no DJEN.
+const TRIBUNAIS_ACORDAO = ['STJ', 'TJAP'];
+const ORGAOS_TJAP = ['Câmara Única', 'Turma Recursal', 'Secção Única', 'Tribunal Pleno'];
 const ORGAOS_ACORDAO = [
   'CORTE ESPECIAL', 'PRIMEIRA SEÇÃO', 'SEGUNDA SEÇÃO', 'TERCEIRA SEÇÃO',
   'PRIMEIRA TURMA', 'SEGUNDA TURMA', 'TERCEIRA TURMA', 'QUARTA TURMA', 'QUINTA TURMA', 'SEXTA TURMA',
@@ -261,14 +265,22 @@ function linkAcordaoStj(registro) {
   return r ? 'https://scon.stj.jus.br/SCON/pesquisar.jsp?b=ACOR&livre=' + r + '&O=JT' : null;
 }
 
+// "6000001-00.2026.8.03.0001" (com ou sem pontuacao): numero unico do CNJ, como o TJAP grava.
+function processoCnj(termo) {
+  const d = String(termo || '').replace(/\D/g, '');
+  if (!/^\s*[\d.\-\s]+\s*$/.test(String(termo || '')) || d.length !== 20) return null;
+  return d.slice(0, 7) + '-' + d.slice(7, 9) + '.' + d.slice(9, 13) + '.' + d.slice(13, 14) + '.' + d.slice(14, 16) + '.' + d.slice(16);
+}
+
 function montarAcordao(a) {
+  const tjap = a.tribunal === 'TJAP';
   return {
     id: a.tribunal + ':' + a.id_fonte,
     tribunal: a.tribunal,
     classe: a.classe || '',
     numero: a.numero_processo || '',
     registro: a.numero_registro || '',
-    orgao_julgador: a.orgao_julgador ? nomeOrgao(a.orgao_julgador) : null,
+    orgao_julgador: a.orgao_julgador ? (tjap ? a.orgao_julgador : nomeOrgao(a.orgao_julgador)) : null,
     relator: a.relator || null,
     data_julgamento: a.data_julgamento || null,
     data_publicacao: a.data_publicacao || null,
@@ -276,7 +288,9 @@ function montarAcordao(a) {
     tese: semConteudo(textoPuro(a.tese_juridica)),
     tema: a.tema || null,
     informacoes_complementares: textoPuro(a.informacoes_complementares),
-    link: linkAcordaoStj(a.numero_registro),
+    link: tjap ? linkSeguro(a.url_inteiro_teor) : linkAcordaoStj(a.numero_registro),
+    link_nome: tjap ? 'Abrir inteiro teor' : 'Abrir no STJ',
+    fonte_data: tjap ? 'DJEN' : null,
   };
 }
 
@@ -290,16 +304,22 @@ function processoPesquisado(termo) {
 
 async function buscarAcordaos(query) {
   const termo = String(query.q || '').trim().slice(0, MAX_TERMO);
-  const orgao = ORGAOS_ACORDAO.indexOf(String(query.orgao || '')) !== -1 ? String(query.orgao) : null;
+  const tribunal = TRIBUNAIS_ACORDAO.indexOf(String(query.tribunal || '')) !== -1 ? String(query.tribunal) : 'STJ';
+  const listaOrgaos = tribunal === 'TJAP' ? ORGAOS_TJAP : ORGAOS_ACORDAO;
+  const orgao = listaOrgaos.indexOf(String(query.orgao || '')) !== -1 ? String(query.orgao) : null;
   let pagina = parseInt(query.pagina, 10);
   if (!isFinite(pagina) || pagina < 1) pagina = 1;
   if (pagina > MAX_PAGINA) pagina = MAX_PAGINA;
-  const tema = /^\s*tema\s*(?:n[ºo°.]*)?\s*(\d{1,6})\s*$/i.exec(termo);
-  const numero = termo && !tema ? processoPesquisado(termo) : null;
+  const tema = tribunal === 'STJ' ? /^\s*tema\s*(?:n[ºo°.]*)?\s*(\d{1,6})\s*$/i.exec(termo) : null;
+  const cnj = tribunal === 'TJAP' ? processoCnj(termo) : null;
+  const numero = termo && !tema && tribunal === 'STJ' ? processoPesquisado(termo) : null;
 
-  const params = ['STJ'];
+  const params = [tribunal];
   const condicoes = ['a.tribunal = $1'];
-  if (tema) {
+  if (cnj) {
+    params.push(cnj);
+    condicoes.push('a.numero_processo = $' + params.length);
+  } else if (tema) {
     params.push(String(parseInt(tema[1], 10)));
     condicoes.push('a.tema = $' + params.length);
   } else if (numero) {
@@ -318,13 +338,14 @@ async function buscarAcordaos(query) {
   // Mais recentes primeiro: para citar, o que vale e o entendimento atual.
   const sql =
     'SELECT a.tribunal, a.id_fonte, a.classe, a.numero_processo, a.numero_registro, a.orgao_julgador, a.relator, ' +
-    'a.data_julgamento, a.data_publicacao, a.ementa, a.tese_juridica, a.tema, a.informacoes_complementares, ' +
+    'a.data_julgamento, a.data_publicacao, a.ementa, a.tese_juridica, a.tema, a.informacoes_complementares, a.url_inteiro_teor, ' +
     'count(*) OVER () AS total FROM acordao a WHERE ' + condicoes.join(' AND ') +
-    ' ORDER BY a.data_julgamento DESC NULLS LAST, a.id_fonte DESC LIMIT ' + limite + ' OFFSET ' + deslocamento;
+    ' ORDER BY ' + (tribunal === 'TJAP' ? 'a.data_publicacao DESC NULLS LAST' : 'a.data_julgamento DESC NULLS LAST') +
+    ', a.id_fonte DESC LIMIT ' + limite + ' OFFSET ' + deslocamento;
 
   const linhas = await consultar(sql, params);
   const total = linhas.length ? parseInt(linhas[0].total, 10) : 0;
-  return { base: 'acordaos', total, pagina, por_pagina: POR_PAGINA, resultados: linhas.map(montarAcordao) };
+  return { base: 'acordaos', tribunal, total, pagina, por_pagina: POR_PAGINA, resultados: linhas.map(montarAcordao) };
 }
 
 async function opcoesAcordaos() {
@@ -351,6 +372,30 @@ async function opcoesAcordaos() {
   };
 }
 
+async function opcoesAcordaosTjap() {
+  const linhas = await consultar(
+    "SELECT coalesce(orgao_julgador, '') AS orgao_julgador, count(*) AS n, min(data_publicacao) AS de, max(data_publicacao) AS ate, " +
+    "(SELECT max(fim) FROM coleta_execucao WHERE erro IS NULL AND fonte = 'tjap_djen_acordaos') AS ultima_coleta " +
+    "FROM acordao WHERE tribunal = 'TJAP' GROUP BY 1", []
+  );
+  let total = 0;
+  let de = null;
+  let ate = null;
+  const porOrgao = {};
+  linhas.forEach((l) => {
+    const n = parseInt(l.n, 10) || 0;
+    total += n;
+    porOrgao[l.orgao_julgador] = n;
+    if (l.de && (!de || l.de < de)) de = l.de;
+    if (l.ate && (!ate || l.ate > ate)) ate = l.ate;
+  });
+  return {
+    total, de, ate,
+    ultima_coleta: linhas.length ? linhas[0].ultima_coleta : null,
+    orgaos: ORGAOS_TJAP.filter((o) => porOrgao[o]).map((o) => ({ codigo: o, nome: o, total: porOrgao[o] })),
+  };
+}
+
 let opcoesEmCache = null;
 async function opcoes() {
   if (opcoesEmCache && opcoesEmCache.validade > Date.now()) return opcoesEmCache.dados;
@@ -373,8 +418,10 @@ async function opcoes() {
     tribunais: Object.keys(TRIBUNAIS).filter((c) => tribunais[c]).map((c) => ({ codigo: c, nome: TRIBUNAIS[c], total: tribunais[c] })),
     especies: Object.keys(ESPECIES).filter((c) => especies[c]).map((c) => ({ codigo: c, nome: ESPECIES[c], total: especies[c] })),
     acordaos: null,
+    acordaos_tjap: null,
   };
   try { dados.acordaos = await opcoesAcordaos(); } catch (e) { dados.acordaos = null; }
+  try { dados.acordaos_tjap = await opcoesAcordaosTjap(); } catch (e) { dados.acordaos_tjap = null; }
   opcoesEmCache = { dados, validade: Date.now() + 60 * 60 * 1000 };
   return dados;
 }
@@ -403,4 +450,4 @@ const handler = async (req, res) => {
 };
 
 module.exports = handler;
-module.exports._interno = { formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, linkAcordaoStj, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };
+module.exports._interno = { formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, linkAcordaoStj, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };

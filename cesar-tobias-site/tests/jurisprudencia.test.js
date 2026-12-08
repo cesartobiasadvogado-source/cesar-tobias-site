@@ -284,6 +284,67 @@ t('tela: cartao de acordao escapa o texto; citacao so com dados da fonte; atalho
   assert(sites.every((s) => /^https:\/\//.test(s.url('x'))));
 });
 
+
+const ACORDAO_TJAP = {
+  tribunal: 'TJAP', id_fonte: '6000001-00.2026.8.03.0001:abc', classe: 'Apelação Cível', numero_processo: '6000001-00.2026.8.03.0001',
+  numero_registro: null, orgao_julgador: 'Câmara Única', relator: 'Desembargador Fulano de Tal', data_julgamento: null,
+  data_publicacao: '2026-12-04', ementa: 'CONSUMIDOR. CONSIGNADO NÃO CONTRATADO.', tese_juridica: null, tema: null,
+  informacoes_complementares: null, url_inteiro_teor: 'https://comunicaapi.pje.jus.br/api/v1/comunicacao/abc/certidao', total: '1',
+};
+
+t('TJAP: base de acordaos do TJAP, orgao da lista do TJAP, mais recentes pela publicacao, link do inteiro teor', async () => {
+  interno.limparCache();
+  const c = falsoFetch({ linhas: [ACORDAO_TJAP] });
+  const r = res();
+  await handler(req({ base: 'acordaos', tribunal: 'TJAP', q: 'consignado', orgao: 'Câmara Única' }), r);
+  assert.strictEqual(r.codigo, 200, JSON.stringify(r.corpo));
+  const { query, params } = c.neon[0].corpo;
+  assert(query.includes('a.url_inteiro_teor'), query);
+  assert(query.includes('ORDER BY a.data_publicacao DESC'), query);
+  assert.deepStrictEqual(params.slice(0, 3), ['TJAP', 'consignado', 'Câmara Única']);
+  const a = r.corpo.resultados[0];
+  assert.strictEqual(r.corpo.tribunal, 'TJAP');
+  assert.strictEqual(a.orgao_julgador, 'Câmara Única');
+  assert.strictEqual(a.link, ACORDAO_TJAP.url_inteiro_teor);
+  assert.strictEqual(a.link_nome, 'Abrir inteiro teor');
+  assert.strictEqual(a.fonte_data, 'DJEN');
+});
+
+t('TJAP: numero CNJ pesquisa o processo; orgao do STJ e tribunal estranho nao passam; link nao https vira nulo', async () => {
+  interno.limparCache();
+  let c = falsoFetch({ linhas: [Object.assign({}, ACORDAO_TJAP, { url_inteiro_teor: 'javascript:alert(1)' })] });
+  let r = res();
+  await handler(req({ base: 'acordaos', tribunal: 'TJAP', q: '60000010020268030001', orgao: 'TERCEIRA TURMA' }), r);
+  let { query, params } = c.neon[0].corpo;
+  assert(query.includes('a.numero_processo = $2'), query);
+  assert(!query.includes('orgao_julgador ='), query);
+  assert.strictEqual(params[1], '6000001-00.2026.8.03.0001');
+  assert.strictEqual(r.corpo.resultados[0].link, null);
+  c = falsoFetch({ linhas: [ACORDAO] });
+  await handler(req({ base: 'acordaos', tribunal: "TJAP' OR 1=1", q: 'x' }), res());
+  ({ params } = c.neon[0].corpo);
+  assert.strictEqual(params[0], 'STJ');
+  assert.strictEqual(interno.processoCnj('6000001-00.2026.8.03.0001'), '6000001-00.2026.8.03.0001');
+  assert.strictEqual(interno.processoCnj('dano moral 2026'), null);
+});
+
+t('TJAP tela: botao "Abrir inteiro teor" e citacao com relator e data do DJEN', async () => {
+  const ctx = { window: {}, document: {}, sessionStorage: { getItem: () => '' } };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'jurisprudencia-ui.js'), 'utf8'), ctx);
+  const ui = ctx.window.JurisprudenciaUI._interno;
+  const a = { id: 'TJAP:1', tribunal: 'TJAP', classe: 'Apelação Cível', numero: '6000001-00.2026.8.03.0001', orgao_julgador: 'Câmara Única',
+    relator: 'Desembargador Fulano de Tal', data_julgamento: null, data_publicacao: '2026-12-04', ementa: 'CONSUMIDOR. X.',
+    tese: '', informacoes_complementares: '', link: 'https://exemplo.jus.br/doc', link_nome: 'Abrir inteiro teor', fonte_data: 'DJEN' };
+  const html = ui.cartaoAcordao(a);
+  assert(html.includes('Abrir inteiro teor'), html);
+  assert(html.includes('Rel. Desembargador Fulano de Tal'), html);
+  assert(html.includes('Publicado no DJEN em 04/12/2026'), html);
+  assert.strictEqual(ui.citacaoAcordao(a, '08/12/2026'),
+    'TJAP, Apelação Cível 6000001-00.2026.8.03.0001, Rel. Desembargador Fulano de Tal, Câmara Única, publicado no DJEN em 04/12/2026. ' +
+    'Ementa: "CONSUMIDOR. X.". Disponível em: https://exemplo.jus.br/doc. Acesso em: 08/12/2026.');
+});
+
 const VERBETE_TST = {
   id: '20001', tribunal: 'TST', especie: 'OJ-SDI1', numero: '394', questao: 'REPOUSO SEMANAL REMUNERADO. INTEGRAÇÃO DAS HORAS EXTRAS.',
   tese: 'I - A majoração <b>x</b>\nII - O item I será aplicado...', situacao: 'Vigente', orgao_julgador: 'SBDI-I',
