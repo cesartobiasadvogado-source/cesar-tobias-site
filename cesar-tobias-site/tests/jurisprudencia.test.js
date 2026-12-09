@@ -748,6 +748,32 @@ t('resultado: so aceita os codigos da lista (nem herdados do objeto)', async () 
   assert.ok(interno.resultadoPedido('nao_conhecido') === 'nao_conhecido' && interno.resultadoPedido('x') === null && interno.resultadoPedido('toString') === null);
 });
 
+t('selecao: varias citacoes na ordem marcada, uma por paragrafo; limite, repeticao e sessao adulterada', async () => {
+  const guardado = { v: JSON.stringify([{ tipo: 'a', item: { id: 'STJ:1' } }, { tipo: 'x', item: { id: 2 } }, null, { tipo: 'p' }]) };
+  const ctx = { window: {}, sessionStorage: { getItem: () => guardado.v } };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'jurisprudencia-ui.js'), 'utf8'), ctx);
+  const ui = ctx.window.JurisprudenciaUI._interno;
+  assert.strictEqual(ui.lerMarcados().length, 1, 'so entra item com tipo conhecido e id');
+  guardado.v = '{quebrado';
+  assert.strictEqual(ui.lerMarcados().length, 0);
+  ui.estado.marcados = [];
+  const a = { id: 'STJ:9', tribunal: 'STJ', classe: 'REsp', numero: '9', ementa: 'Ementa A', link: 'https://scon.stj.jus.br/a' };
+  const p = { id: '7', tribunal: 'STF', especie_nome: 'Tema', numero: '1', tese: 'Tese B', link: 'https://x/b', processos: [] };
+  assert.ok(ui.marcar('p', p) && ui.marcar('a', a) && ui.marcar('a', a));
+  assert.strictEqual(ui.estado.marcados.length, 2, 'marcar de novo nao repete');
+  const texto = ui.textoMarcados(ui.estado.marcados, '09/12/2026');
+  assert.strictEqual(texto, ui.textoParaCopiar(p, '09/12/2026') + '\n\n' + ui.citacaoAcordao(a, '09/12/2026'));
+  ui.desmarcar('p:7');
+  assert.strictEqual(ui.estado.marcados.length, 1);
+  for (let i = 0; i < 60; i++) ui.marcar('a', Object.assign({}, a, { id: 'STJ:x' + i }));
+  assert.strictEqual(ui.estado.marcados.length, ui.MAX_MARCADOS);
+  assert.strictEqual(ui.marcar('a', Object.assign({}, a, { id: 'STJ:outro' })), false);
+  const caixa = ui.caixaMarcar('a', 'TJAP:"><img src=x onerror=1>');
+  assert.ok(caixa.indexOf('<img') === -1 && caixa.indexOf('&quot;&gt;&lt;img') !== -1, 'id escapado na caixa');
+  assert.ok(ui.caixaMarcar('a', 'STJ:9').indexOf(' checked') !== -1 && ui.caixaMarcar('a', 'STJ:nao').indexOf(' checked') === -1);
+});
+
 (async () => {
   let falhas = 0;
   for (const { nome, fn } of fila) {

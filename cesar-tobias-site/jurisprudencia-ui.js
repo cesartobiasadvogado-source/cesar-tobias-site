@@ -82,7 +82,7 @@
     return saida.replace(/\n+/g, '<br>');
   }
 
-  var estado = { base: 'todas', q: '', tribunal: '', especie: '', com_tese: '', vigentes: '1', orgao: '', relator: '', resultado: '', de: '', ate: '', ordem: '', pagina: 1, ultimo: null, opcoes: null, contagem: null, contagemChave: '' };
+  var estado = { base: 'todas', q: '', tribunal: '', especie: '', com_tese: '', vigentes: '1', orgao: '', relator: '', resultado: '', de: '', ate: '', ordem: '', pagina: 1, ultimo: null, opcoes: null, contagem: null, contagemChave: '', marcados: [], listaAberta: false };
   var NOMES_ORDEM = { relevancia: 'Mais relevantes', recentes: 'Mais recentes', antigos: 'Mais antigos' };
   // Sem escolha do advogado: precedentes por relevancia; acordaos dos mais recentes aos mais antigos.
   function ordemPadrao() { return ehAcordaos() ? 'recentes' : 'relevancia'; }
@@ -146,6 +146,7 @@
         '</div>' +
         '<div id="juris-todas" aria-live="polite"></div>' +
         '<div id="juris-resultados" aria-live="polite"></div>' +
+        '<div id="juris-selecao" class="panel juris-selecao" aria-live="polite" hidden></div>' +
         '<div id="juris-oficiais"></div>' +
       '</div>';
   }
@@ -331,7 +332,7 @@
         (meta.length ? '<p class="juris-meta">' + meta.join(' · ') + '</p>' : '') +
         '<div class="juris-acoes">' +
           (a.link ? '<a class="juris-link" href="' + esc(a.link) + '" target="_blank" rel="noopener noreferrer">' + esc(a.link_nome || 'Abrir no STJ') + '</a>' : '') +
-          (a.ementa ? '<button type="button" class="juris-copiar" data-id="' + esc(a.id) + '" title="Copia tribunal, processo, relator, órgão, datas, ementa e link">Copiar citação</button>' : '') +
+          (a.ementa ? '<button type="button" class="juris-copiar" data-id="' + esc(a.id) + '" title="Copia tribunal, processo, relator, órgão, datas, ementa e link">Copiar citação</button>' + caixaMarcar('a', a.id) : '') +
         '</div>' +
       '</article>';
   }
@@ -394,7 +395,7 @@
         (processos.length ? '<p class="juris-meta">Processos paradigma: ' + processos.join(', ') + '</p>' : '') +
         '<div class="juris-acoes">' +
           '<a class="juris-link" href="' + esc(p.link) + '" target="_blank" rel="noopener noreferrer">Abrir no Banco Nacional de Precedentes</a>' +
-          (p.tese ? '<button type="button" class="juris-copiar" data-id="' + esc(p.id) + '" title="Copia tribunal, número, processo paradigma, tese, situação e link">Copiar citação</button>' : '') +
+          (p.tese ? '<button type="button" class="juris-copiar" data-id="' + esc(p.id) + '" title="Copia tribunal, número, processo paradigma, tese, situação e link">Copiar citação</button>' + caixaMarcar('p', p.id) : '') +
         '</div>' +
       '</article>';
   }
@@ -421,9 +422,78 @@
         (meta.length ? '<p class="juris-meta">' + meta.join(' · ') + '</p>' : '') +
         '<div class="juris-acoes">' +
           '<a class="juris-link" href="' + esc(p.link) + '" target="_blank" rel="noopener noreferrer">' + esc(p.link_nome || 'Abrir na fonte') + '</a>' +
-          (p.tese ? '<button type="button" class="juris-copiar" data-id="' + esc(p.id) + '" title="Copia tribunal, número, título, texto, situação e link">Copiar citação</button>' : '') +
+          (p.tese ? '<button type="button" class="juris-copiar" data-id="' + esc(p.id) + '" title="Copia tribunal, número, título, texto, situação e link">Copiar citação</button>' + caixaMarcar('p', p.id) : '') +
         '</div>' +
       '</article>';
+  }
+
+  // Selecao de varios julgados para copiar as citacoes juntas. Vale entre paginas e bases (cada item guarda
+  // os dados que a citacao usa) e dura enquanto a aba do navegador estiver aberta (sessionStorage).
+  var MAX_MARCADOS = 50;
+  var CHAVE_MARCADOS = 'juris_marcados';
+  function lerMarcados() {
+    try {
+      var l = JSON.parse(sessionStorage.getItem(CHAVE_MARCADOS) || '[]');
+      return Array.isArray(l) ? l.filter(function (m) { return m && (m.tipo === 'a' || m.tipo === 'p') && m.item && m.item.id != null; }).slice(0, MAX_MARCADOS) : [];
+    } catch (e) { return []; }
+  }
+  function gravarMarcados() {
+    try { sessionStorage.setItem(CHAVE_MARCADOS, JSON.stringify(estado.marcados)); } catch (e) { /* sem armazenamento: vale so nesta pagina */ }
+  }
+  function chaveMarcado(tipo, id) { return tipo + ':' + String(id); }
+  function posicaoMarcado(chave) {
+    for (var i = 0; i < estado.marcados.length; i++) if (estado.marcados[i].chave === chave) return i;
+    return -1;
+  }
+  function caixaMarcar(tipo, id) {
+    var chave = chaveMarcado(tipo, id);
+    return '<label class="juris-check juris-marcar" title="Marque vários julgados e copie todas as citações de uma vez">' +
+      '<input type="checkbox" class="juris-marca" data-chave="' + esc(chave) + '"' + (posicaoMarcado(chave) !== -1 ? ' checked' : '') + '> Marcar</label>';
+  }
+  function tituloMarcado(m) {
+    var i = m.item;
+    if (m.tipo === 'a') return i.tribunal + ' · ' + (String(i.classe || '') + ' ' + String(i.numero || '')).trim();
+    return i.tribunal + ' · ' + i.especie_nome + ' nº ' + i.numero;
+  }
+  function citacaoMarcado(m, hoje) { return m.tipo === 'a' ? citacaoAcordao(m.item, hoje) : textoParaCopiar(m.item, hoje); }
+  // Na ordem em que foram marcados, uma citacao por paragrafo (linha em branco entre elas).
+  function textoMarcados(lista, hoje) {
+    var h = hoje || hojeBelem();
+    return lista.map(function (m) { return citacaoMarcado(m, h); }).join('\n\n');
+  }
+  // Devolve false quando o limite foi atingido.
+  function marcar(tipo, item) {
+    var chave = chaveMarcado(tipo, item.id);
+    if (posicaoMarcado(chave) !== -1) return true;
+    if (estado.marcados.length >= MAX_MARCADOS) return false;
+    estado.marcados.push({ chave: chave, tipo: tipo, item: item });
+    return true;
+  }
+  function desmarcar(chave) {
+    var i = posicaoMarcado(chave);
+    if (i !== -1) estado.marcados.splice(i, 1);
+  }
+  function mostrarSelecao(aviso) {
+    if (!raiz) return;
+    var alvo = raiz.querySelector('#juris-selecao');
+    var n = estado.marcados.length;
+    if (!n) { alvo.hidden = true; alvo.innerHTML = ''; return; }
+    alvo.hidden = false;
+    alvo.innerHTML = '' +
+      '<div class="juris-selecao-linha">' +
+        '<span class="juris-selecao-conta">' + n + (n === 1 ? ' julgado marcado' : ' julgados marcados') + '</span>' +
+        '<button type="button" class="juris-botao juris-copiar-marcados">' + (n === 1 ? 'Copiar a citação' : 'Copiar as ' + n + ' citações') + '</button>' +
+        '<button type="button" class="juris-limpar juris-desmarcar-todos">Desmarcar todos</button>' +
+      '</div>' +
+      (aviso ? '<p class="juris-info juris-selecao-aviso">' + esc(aviso) + '</p>' : '') +
+      '<details class="juris-selecao-lista"' + (estado.listaAberta ? ' open' : '') + '><summary>Ver os marcados</summary><ol>' +
+        estado.marcados.map(function (m) {
+          return '<li><span>' + esc(tituloMarcado(m)) + '</span> <button type="button" class="juris-tirar" data-chave="' + esc(m.chave) + '" title="Tirar da seleção">Tirar</button></li>';
+        }).join('') +
+      '</ol></details>';
+  }
+  function atualizarCaixas() {
+    Array.prototype.forEach.call(raiz.querySelectorAll('.juris-marca'), function (c) { c.checked = posicaoMarcado(c.getAttribute('data-chave')) !== -1; });
   }
 
   function hojeBelem() {
@@ -492,7 +562,8 @@
         (acordaos ? (dados.total === 1 ? ' acórdão encontrado' : ' acórdãos encontrados')
                   : (dados.total === 1 ? ' precedente encontrado' : ' precedentes encontrados')) +
         (dados.total > 1 ? textoOrdem(dados) : '') +
-        (dados.total > dados.por_pagina ? ' · mostrando ' + ini + ' a ' + fim : '') + '</p>' +
+        (dados.total > dados.por_pagina ? ' · mostrando ' + ini + ' a ' + fim : '') +
+        ' <button type="button" class="juris-limpar juris-marcar-pagina" title="Marca todos os julgados desta página que têm citação">Marcar todos desta página</button></p>' +
       dados.resultados.map(acordaos ? cartaoAcordao : cartao).join('') +
       (paginas > 1 ? nav : '');
   }
@@ -682,6 +753,68 @@
         var ok = function () { copiar.textContent = 'Copiado'; setTimeout(function () { copiar.textContent = 'Copiar citação'; }, 2000); };
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(texto).then(ok, function () { window.prompt('Copie o texto:', texto); });
         else window.prompt('Copie o texto:', texto);
+        return;
+      }
+      var todos = ev.target.closest('.juris-marcar-pagina');
+      if (todos && estado.ultimo) {
+        var tipo = estado.ultimo.base === 'acordaos' ? 'a' : 'p';
+        var cheio = false;
+        estado.ultimo.resultados.forEach(function (r) {
+          if (!(tipo === 'a' ? r.ementa : r.tese)) return;
+          if (!marcar(tipo, r)) cheio = true;
+        });
+        gravarMarcados();
+        atualizarCaixas();
+        mostrarSelecao(cheio ? 'Limite de ' + MAX_MARCADOS + ' julgados marcados: copie ou tire alguns para marcar outros.' : '');
+      }
+    });
+    raiz.querySelector('#juris-resultados').addEventListener('change', function (ev) {
+      var caixa = ev.target.closest('.juris-marca');
+      if (!caixa || !estado.ultimo) return;
+      var chave = caixa.getAttribute('data-chave');
+      var aviso = '';
+      if (caixa.checked) {
+        var tipo = chave.charAt(0);
+        var id = chave.slice(2);
+        var item = estado.ultimo.resultados.filter(function (r) { return String(r.id) === id; })[0];
+        if (!item || !marcar(tipo, item)) {
+          caixa.checked = false;
+          if (item) aviso = 'Limite de ' + MAX_MARCADOS + ' julgados marcados: copie ou tire alguns para marcar outros.';
+        }
+      } else {
+        desmarcar(chave);
+      }
+      gravarMarcados();
+      mostrarSelecao(aviso);
+    });
+    var selecao = raiz.querySelector('#juris-selecao');
+    selecao.addEventListener('toggle', function (ev) {
+      if (ev.target.classList && ev.target.classList.contains('juris-selecao-lista')) estado.listaAberta = ev.target.open;
+    }, true);
+    selecao.addEventListener('click', function (ev) {
+      var tirar = ev.target.closest('.juris-tirar');
+      if (tirar) {
+        desmarcar(tirar.getAttribute('data-chave'));
+        gravarMarcados();
+        atualizarCaixas();
+        mostrarSelecao();
+        return;
+      }
+      if (ev.target.closest('.juris-desmarcar-todos')) {
+        estado.marcados = [];
+        estado.listaAberta = false;
+        gravarMarcados();
+        atualizarCaixas();
+        mostrarSelecao();
+        return;
+      }
+      var copiarTodos = ev.target.closest('.juris-copiar-marcados');
+      if (copiarTodos && estado.marcados.length) {
+        var texto = textoMarcados(estado.marcados);
+        var rotulo = copiarTodos.textContent;
+        var ok = function () { copiarTodos.textContent = 'Copiado: é só colar na peça'; setTimeout(function () { copiarTodos.textContent = rotulo; }, 2500); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(texto).then(ok, function () { window.prompt('Copie o texto:', texto); });
+        else window.prompt('Copie o texto:', texto);
       }
     });
   }
@@ -708,11 +841,13 @@
       estado.ordem = NOMES_ORDEM[p.get('ordem')] ? p.get('ordem') : '';
       estado.pagina = parseInt(p.get('pagina'), 10) || 1;
     } catch (e) { /* sem parametros */ }
+    estado.marcados = lerMarcados();
     raiz.querySelector('#juris-q').value = estado.q;
     raiz.querySelector('#juris-com-tese').checked = estado.com_tese === '1';
     raiz.querySelector('#juris-vigentes').checked = estado.vigentes === '1';
     ligar();
     mostrarBase();
+    mostrarSelecao();
     apiGet({ acao: 'opcoes' }).then(preencherOpcoes).catch(function (e) {
       raiz.querySelector('#juris-info').textContent = e.message || 'Não foi possível carregar a base agora.';
     });
@@ -720,5 +855,5 @@
     raiz.querySelector('#juris-q').focus();
   }
 
-  window.JurisprudenciaUI = { montar: montar, _interno: { termosParaDestacar: termosParaDestacar, radical: radical, destacar: destacar, definirDestaque: function (q) { termosAtuais = termosParaDestacar(q); }, fmtData: fmtData, textoParaCopiar: textoParaCopiar, cartao: cartao, cartaoAcordao: cartaoAcordao, citacaoAcordao: citacaoAcordao, mostrarContagem: mostrarContagem, estado: estado, _raiz: function (r) { raiz = r; }, SITES_OFICIAIS: SITES_OFICIAIS } };
+  window.JurisprudenciaUI = { montar: montar, _interno: { termosParaDestacar: termosParaDestacar, radical: radical, destacar: destacar, definirDestaque: function (q) { termosAtuais = termosParaDestacar(q); }, fmtData: fmtData, textoParaCopiar: textoParaCopiar, cartao: cartao, cartaoAcordao: cartaoAcordao, citacaoAcordao: citacaoAcordao, textoMarcados: textoMarcados, marcar: marcar, desmarcar: desmarcar, lerMarcados: lerMarcados, caixaMarcar: caixaMarcar, MAX_MARCADOS: MAX_MARCADOS, mostrarContagem: mostrarContagem, estado: estado, _raiz: function (r) { raiz = r; }, SITES_OFICIAIS: SITES_OFICIAIS } };
 })();

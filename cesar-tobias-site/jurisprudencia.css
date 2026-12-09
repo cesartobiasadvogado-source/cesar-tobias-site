@@ -61,3 +61,19 @@
 .juris-resultado-provido { background: rgba(46, 160, 67, .16); color: var(--ink); }
 .juris-resultado-parcialmente_provido { background: rgba(210, 153, 34, .2); color: var(--ink); }
 .juris-resultado-nao_provido, .juris-resultado-nao_conhecido { background: rgba(207, 34, 46, .13); color: var(--ink); }
+/* Marcar varios julgados e copiar as citacoes juntas: barra presa no rodape da tela enquanto houver marcados. */
+.juris-marcar { font-size: 14px; color: var(--ink-soft); }
+.juris-marcar input { width: 16px; height: 16px; cursor: pointer; }
+.juris-marcar-pagina { margin-left: 8px; }
+.juris-selecao { position: sticky; bottom: 0; z-index: 5; padding: 12px 20px; border: 1px solid var(--accent); box-shadow: 0 -4px 16px rgba(0, 0, 0, .12); }
+.juris-selecao[hidden] { display: none; }
+.juris-selecao-linha { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+.juris-selecao-conta { font-weight: 600; color: var(--ink); margin-right: auto; }
+.juris-selecao .juris-botao { padding: 9px 16px; }
+.juris-selecao-aviso { margin-top: 8px; }
+.juris-selecao-lista { margin-top: 8px; font-size: 14px; color: var(--ink-soft); }
+.juris-selecao-lista summary { cursor: pointer; font-size: 13px; }
+.juris-selecao-lista ol { margin: 8px 0 0; padding-left: 22px; max-height: 30vh; overflow: auto; }
+.juris-selecao-lista li { margin: 3px 0; color: var(--ink); }
+.juris-tirar { font: inherit; font-size: 12px; padding: 2px 8px; margin-left: 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink-soft); cursor: pointer; }
+@media (max-width: 640px) { .juris-selecao { padding: 12px 14px; } .juris-selecao-conta { width: 100%; } .juris-marcar-pagina { margin: 6px 0 0; } }
