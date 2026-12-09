@@ -12,6 +12,47 @@ const POR_PAGINA = 20;
 const MAX_PAGINA = 50;
 const MAX_TERMO = 200;
 const VALIDADE_SESSAO_MS = 5 * 60 * 1000;
+// Ordenar por relevancia nos acordaos recalcula o vetor de busca de cada acordao encontrado (o indice e de
+// expressao, sem coluna gravada): ~0,3 ms por acordao. Para nao pesar no banco gratis, a relevancia e calculada
+// entre os LIMITE_RELEVANCIA mais recentes que batem com a pesquisa, e a tela avisa quando ha mais que isso.
+const LIMITE_RELEVANCIA = 2000;
+const ORDENS = ['relevancia', 'recentes', 'antigos'];
+
+// "2026-03-01" -> "2026-03-01"; qualquer outra coisa -> null (o banco so recebe data valida).
+function dataValida(v) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || '').trim());
+  if (!m) return null;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] && +m[1] >= 1900 && +m[1] <= 2100 ? m[0] : null;
+}
+// Periodo pedido: aceita so um dos lados; se vier invertido (de depois de ate), destroca.
+function periodo(query) {
+  let de = dataValida(query.de);
+  let ate = dataValida(query.ate);
+  if (de && ate && de > ate) { const t = de; de = ate; ate = t; }
+  return { de, ate };
+}
+function ordemPedida(query) { return ORDENS.indexOf(String(query.ordem || '')) !== -1 ? String(query.ordem) : null; }
+
+// Relator: a tela manda a chave do nome (maiusculas, sem acento). O banco grava cada tribunal de um jeito:
+// STJ "NANCY ANDRIGHI", TJAP "Desembargadora Stella Ramos", TNU "FULANO (para o acórdão: BELTRANO)".
+// No caso da TNU, o filtro pega tanto o relator sorteado quanto o relator para o acordao.
+function chaveRelator(v) {
+  return String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+}
+// "FULANO (para o acórdão: BELTRANO)" -> ["FULANO", "BELTRANO"]
+function relatoresDoTexto(v) {
+  const t = String(v || '').trim();
+  const m = /^(.*?)\s*\(\s*para o ac[oó]rd[aã]o\s*:\s*(.+?)\s*\)\s*$/i.exec(t);
+  return (m ? [m[1], m[2]] : [t]).map((n) => n.trim()).filter(Boolean);
+}
+// Mesmo ministro gravado de dois jeitos nos dados abertos do STJ.
+const APELIDOS_RELATOR = { 'ROGERIO SCHIETTI CRUZ': 'ROGERIO SCHIETTI' };
+function chaveRelatorUnica(v) { const c = chaveRelator(v); return APELIDOS_RELATOR[c] || c; }
+function relatorPedido(v) {
+  const c = chaveRelatorUnica(v);
+  return /^[A-Z][A-Z .'()-]{2,119}$/.test(c) ? c : null;
+}
 
 // Rotulos que o advogado ve. Codigos do banco = codigos do BNP (TRF01/TRT08 com zero).
 const TRIBUNAIS = { STF: 'STF', STJ: 'STJ', TST: 'TST', TNU: 'TNU', TRF01: 'TRF1', TRT08: 'TRT8', TJAP: 'TJAP' };
@@ -192,6 +233,8 @@ async function buscar(query) {
   const tribunal = Object.prototype.hasOwnProperty.call(TRIBUNAIS, query.tribunal) ? query.tribunal : null;
   let especie = Object.prototype.hasOwnProperty.call(ESPECIES, query.especie) ? query.especie : null;
   const comTese = query.com_tese === '1';
+  // Precedentes: relevancia (padrao), ou pela data (julgamento quando a fonte traz; senao, a ultima atualizacao).
+  const ordem = ordemPedida(query) || 'relevancia';
   const soVigentes = query.vigentes === '1';
   let pagina = parseInt(query.pagina, 10);
   if (!isFinite(pagina) || pagina < 1) pagina = 1;
@@ -228,12 +271,15 @@ async function buscar(query) {
     'p.data_julgamento, p.atualizado_em, p.url_fonte, p.extras, count(*) OVER () AS total ' +
     'FROM precedente p' + consulta +
     (condicoes.length ? ' WHERE ' + condicoes.join(' AND ') : '') +
-    ' ORDER BY ' + (rank ? rank + ' DESC, ' : '') + '(p.tese IS NOT NULL AND p.tese <> \'\') DESC, p.atualizado_em DESC NULLS LAST, p.id DESC' +
+    ' ORDER BY ' + (ordem === 'recentes' ? 'coalesce(p.data_julgamento, p.atualizado_em) DESC NULLS LAST, ' :
+      ordem === 'antigos' ? 'coalesce(p.data_julgamento, p.atualizado_em) ASC NULLS LAST, ' :
+      (rank ? rank + ' DESC, ' : '') + '(p.tese IS NOT NULL AND p.tese <> \'\') DESC, ') +
+    'p.atualizado_em DESC NULLS LAST, p.id DESC' +
     ' LIMIT ' + limite + ' OFFSET ' + deslocamento;
 
   const linhas = await consultar(sql, params);
   const total = linhas.length ? parseInt(linhas[0].total, 10) : 0;
-  return { total, pagina, por_pagina: POR_PAGINA, resultados: linhas.map(montarPrecedente) };
+  return { total, pagina, por_pagina: POR_PAGINA, ordem, resultados: linhas.map(montarPrecedente) };
 }
 
 // ---------- Acordaos (base=acordaos): STJ (ultimos 12 meses), TJAP (DJEN, desde mar/2025) e TNU (desde 2017) ----------
@@ -326,6 +372,7 @@ async function buscarAcordaos(query) {
 
   const params = [tribunal];
   const condicoes = ['a.tribunal = $1'];
+  let indiceTermo = 0;
   if (cnj) {
     params.push(cnj);
     condicoes.push('a.numero_processo = $' + params.length);
@@ -337,25 +384,65 @@ async function buscarAcordaos(query) {
     condicoes.push('(a.numero_processo = $' + params.length + ' OR a.numero_registro = $' + params.length + ')');
   } else if (termo) {
     params.push(termo);
+    indiceTermo = params.length;
     condicoes.push(BUSCA_ACORDAO + " @@ websearch_to_tsquery('portuguese', public.f_unaccent($" + params.length + '))');
   }
   if (orgao) { params.push(orgao); condicoes.push('a.orgao_julgador = $' + params.length); }
+  // Data de cada base: STJ e TNU, a do julgamento; TJAP, a da publicacao no DJEN (a fonte nao traz a da sessao).
+  const colunaData = tribunal === 'TJAP' ? 'a.data_publicacao' : 'a.data_julgamento';
+  const { de, ate } = periodo(query);
+  if (de) { params.push(de); condicoes.push(colunaData + ' >= $' + params.length + '::date'); }
+  if (ate) { params.push(ate); condicoes.push(colunaData + ' <= $' + params.length + '::date'); }
+  const relator = relatorPedido(query.relator);
+  if (relator) {
+    const nomes = [relator].concat(Object.keys(APELIDOS_RELATOR).filter((k) => APELIDOS_RELATOR[k] === relator));
+    const ou = [];
+    nomes.forEach((n) => {
+      params.push(n);
+      const k = '$' + params.length;
+      // nome exato, relator sorteado "NOME (para o acordao: ...)" ou relator para o acordao "(... : NOME)"
+      ou.push('r.chave = ' + k, "r.chave LIKE " + k + " || ' (%'", "r.chave LIKE '%: ' || " + k + " || ')'");
+    });
+    condicoes.push('EXISTS (SELECT 1 FROM (SELECT upper(public.f_unaccent(a.relator)) AS chave) r WHERE ' + ou.join(' OR ') + ')');
+  }
+  const termoTexto = indiceTermo > 0;
+  let ordem = ordemPedida(query) || 'recentes';
+  if (ordem === 'relevancia' && !termoTexto) ordem = 'recentes'; // sem palavras nao ha o que pesar
   params.push(String(POR_PAGINA));
   const limite = '$' + params.length;
   params.push(String((pagina - 1) * POR_PAGINA));
   const deslocamento = '$' + params.length;
 
-  // Mais recentes primeiro: para citar, o que vale e o entendimento atual.
-  const sql =
-    'SELECT a.tribunal, a.id_fonte, a.classe, a.numero_processo, a.numero_registro, a.orgao_julgador, a.relator, ' +
-    'a.data_julgamento, a.data_publicacao, a.ementa, a.tese_juridica, a.tema, a.informacoes_complementares, a.url_inteiro_teor, ' +
-    'count(*) OVER () AS total FROM acordao a WHERE ' + condicoes.join(' AND ') +
-    ' ORDER BY ' + (tribunal === 'TJAP' ? 'a.data_publicacao DESC NULLS LAST' : 'a.data_julgamento DESC NULLS LAST') +
-    ', a.id_fonte DESC LIMIT ' + limite + ' OFFSET ' + deslocamento;
+  // A contagem e a ordenacao correm so sobre a chave e a data (linhas estreitas: nao derrama em disco quando a
+  // pesquisa acha dezenas de milhares); a ementa so e lida para as linhas da pagina.
+  const colunas =
+    'a.tribunal, a.id_fonte, a.classe, a.numero_processo, a.numero_registro, a.orgao_julgador, a.relator, ' +
+    'a.data_julgamento, a.data_publicacao, a.ementa, a.tese_juridica, a.tema, a.informacoes_complementares, a.url_inteiro_teor';
+  const sentido = ordem === 'antigos' ? ' ASC NULLS LAST' : ' DESC NULLS LAST';
+  const desempate = ordem === 'antigos' ? ' ASC' : ' DESC';
+  const filtrados = 'SELECT a.tribunal, a.id_fonte, ' + colunaData + ' AS d, count(*) OVER () AS total FROM acordao a WHERE ' +
+    condicoes.join(' AND ') + ' ORDER BY d' + sentido + ', a.id_fonte' + desempate;
+  let sql;
+  if (ordem === 'relevancia') {
+    // Os LIMITE_RELEVANCIA mais recentes que batem (o total continua sendo o de todos), pesados pela relevancia.
+    sql =
+      'WITH m AS (' + filtrados + ' LIMIT ' + LIMITE_RELEVANCIA + ') SELECT ' + colunas + ', m.total FROM m ' +
+      'JOIN acordao a ON a.tribunal = m.tribunal AND a.id_fonte = m.id_fonte' +
+      ' ORDER BY ts_rank_cd(' + BUSCA_ACORDAO + ", websearch_to_tsquery('portuguese', public.f_unaccent($" + indiceTermo + '))) DESC, ' +
+      'm.d DESC NULLS LAST, m.id_fonte DESC LIMIT ' + limite + ' OFFSET ' + deslocamento;
+  } else {
+    sql =
+      'WITH m AS (' + filtrados + ' LIMIT ' + limite + ' OFFSET ' + deslocamento + ') SELECT ' + colunas + ', m.total FROM m ' +
+      'JOIN acordao a ON a.tribunal = m.tribunal AND a.id_fonte = m.id_fonte ORDER BY m.d' + sentido + ', m.id_fonte' + desempate;
+  }
 
   const linhas = await consultar(sql, params);
   const total = linhas.length ? parseInt(linhas[0].total, 10) : 0;
-  return { base: 'acordaos', tribunal, total, pagina, por_pagina: POR_PAGINA, resultados: linhas.map(montarAcordao) };
+  return {
+    base: 'acordaos', tribunal, total, pagina, por_pagina: POR_PAGINA, ordem, de, ate, relator,
+    relevancia_parcial: ordem === 'relevancia' && total > LIMITE_RELEVANCIA, limite_relevancia: LIMITE_RELEVANCIA,
+    resultados: linhas.map(montarAcordao),
+  };
 }
 
 async function opcoesAcordaos() {
@@ -406,6 +493,52 @@ async function opcoesAcordaosTjap() {
   };
 }
 
+// Relatores de cada base de acordaos, para o filtro. Chave = nome em maiusculas sem acento (o que a tela manda);
+// nome = como o tribunal escreve (o mais frequente); total = acordaos que o filtro acha (na TNU, conta tambem o
+// relator para o acordao). sem_relator = acordaos sem relator na fonte (no TJAP, o DJEN nem sempre informa).
+function nomeLegivel(n) {
+  const t = String(n || '').trim();
+  if (t !== t.toUpperCase()) return t;
+  const minusculas = ['de', 'da', 'do', 'dos', 'das', 'e'];
+  return t.toLowerCase().replace(/(^|[\s(])([^\s(]+)/g, (m, e, p) => e + (minusculas.indexOf(p) !== -1 ? p : p.charAt(0).toUpperCase() + p.slice(1)))
+    .replace(/\((Desembargador[a]?) Convocad([oa]) D([oa]) (\w+)\)/i, (m, a, b, c, d) => '(' + a + ' convocad' + b + ' d' + c + ' ' + d.toUpperCase() + ')');
+}
+function agruparRelatores(linhas) {
+  const porTribunal = {};
+  const semRelator = {};
+  const desde = {};
+  linhas.forEach((l) => {
+    const n = parseInt(l.n, 10) || 0;
+    if (!l.relator) { semRelator[l.tribunal] = (semRelator[l.tribunal] || 0) + n; return; }
+    if (l.desde && (!desde[l.tribunal] || l.desde < desde[l.tribunal])) desde[l.tribunal] = l.desde;
+    const grupo = porTribunal[l.tribunal] || (porTribunal[l.tribunal] = {});
+    relatoresDoTexto(l.relator).forEach((nome) => {
+      const chave = chaveRelatorUnica(nome);
+      if (!relatorPedido(chave)) return;
+      const r = grupo[chave] || (grupo[chave] = { codigo: chave, total: 0, grafias: {} });
+      r.total += n;
+      r.grafias[nome] = (r.grafias[nome] || 0) + n;
+    });
+  });
+  const relatores = {};
+  Object.keys(porTribunal).forEach((t) => {
+    relatores[t] = Object.keys(porTribunal[t]).map((c) => {
+      const r = porTribunal[t][c];
+      const nome = Object.keys(r.grafias).sort((a, b) => r.grafias[b] - r.grafias[a])[0];
+      return { codigo: c, nome: nomeLegivel(nome), total: r.total };
+    }).sort((a, b) => a.codigo.localeCompare(b.codigo));
+  });
+  return { relatores, sem_relator: semRelator, relator_desde: desde };
+}
+async function opcoesRelatores() {
+  const linhas = await consultar(
+    'SELECT tribunal, relator, count(*) AS n, min(coalesce(data_julgamento, data_publicacao)) AS desde ' +
+    'FROM acordao WHERE tribunal = ANY($1::text[]) GROUP BY tribunal, relator',
+    ['{' + TRIBUNAIS_ACORDAO.join(',') + '}']
+  );
+  return agruparRelatores(linhas);
+}
+
 let opcoesEmCache = null;
 async function opcoesAcordaosTnu() {
   const linhas = await consultar(
@@ -444,6 +577,15 @@ async function opcoes() {
   try { dados.acordaos = await opcoesAcordaos(); } catch (e) { dados.acordaos = null; }
   try { dados.acordaos_tjap = await opcoesAcordaosTjap(); } catch (e) { dados.acordaos_tjap = null; }
   try { dados.acordaos_tnu = await opcoesAcordaosTnu(); } catch (e) { dados.acordaos_tnu = null; }
+  try {
+    const r = await opcoesRelatores();
+    [['STJ', dados.acordaos], ['TJAP', dados.acordaos_tjap], ['TNU', dados.acordaos_tnu]].forEach(([t, base]) => {
+      if (!base) return;
+      base.relatores = r.relatores[t] || [];
+      base.sem_relator = r.sem_relator[t] || 0;
+      base.relator_desde = r.relator_desde[t] || null;
+    });
+  } catch (e) { /* sem a lista, a tela so esconde o filtro de relator */ }
   opcoesEmCache = { dados, validade: Date.now() + 60 * 60 * 1000 };
   return dados;
 }
@@ -472,4 +614,4 @@ const handler = async (req, res) => {
 };
 
 module.exports = handler;
-module.exports._interno = { formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, classeCurta, linkAcordaoStj, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };
+module.exports._interno = { dataValida, periodo, chaveRelator, relatoresDoTexto, relatorPedido, agruparRelatores, nomeLegivel, formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, classeCurta, linkAcordaoStj, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };

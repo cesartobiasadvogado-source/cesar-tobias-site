@@ -224,7 +224,7 @@ t('acordaos: SQL fixo na tabela acordao, termo como parametro, mais recentes pri
   const { query, params } = c.neon[0].corpo;
   assert(/FROM acordao a WHERE a\.tribunal = \$1/.test(query), query);
   assert(query.includes("public.acordao_busca(a.ementa, a.tese_juridica, a.informacoes_complementares) @@ websearch_to_tsquery('portuguese', public.f_unaccent($2))"), query);
-  assert(query.includes('ORDER BY a.data_julgamento DESC'), query);
+  assert(query.includes('a.data_julgamento AS d') && query.includes('ORDER BY d DESC'), query);
   assert(!query.includes('DROP'));
   assert.deepStrictEqual(params.slice(0, 3), ['STJ', 'consignado; DROP TABLE x', 'TERCEIRA TURMA']);
   const a = r.corpo.resultados[0];
@@ -300,7 +300,7 @@ t('TJAP: base de acordaos do TJAP, orgao da lista do TJAP, mais recentes pela pu
   assert.strictEqual(r.codigo, 200, JSON.stringify(r.corpo));
   const { query, params } = c.neon[0].corpo;
   assert(query.includes('a.url_inteiro_teor'), query);
-  assert(query.includes('ORDER BY a.data_publicacao DESC'), query);
+  assert(query.includes('a.data_publicacao AS d') && query.includes('ORDER BY d DESC'), query);
   assert.deepStrictEqual(params.slice(0, 3), ['TJAP', 'consignado', 'Câmara Única']);
   const a = r.corpo.resultados[0];
   assert.strictEqual(r.corpo.tribunal, 'TJAP');
@@ -362,7 +362,7 @@ t('TNU: base de acordaos da TNU, sem filtro de orgao, mais recentes pelo julgame
   await handler(req({ base: 'acordaos', tribunal: 'TNU', q: 'auxílio-acidente', orgao: 'Câmara Única' }), r);
   assert.strictEqual(r.codigo, 200, JSON.stringify(r.corpo));
   const { query, params } = c.neon[0].corpo;
-  assert(query.includes('ORDER BY a.data_julgamento DESC'), query);
+  assert(query.includes('a.data_julgamento AS d') && query.includes('ORDER BY d DESC'), query);
   assert(!query.includes('orgao_julgador ='), query);
   assert.deepStrictEqual(params.slice(0, 2), ['TNU', 'auxílio-acidente']);
   const a = r.corpo.resultados[0];
@@ -491,6 +491,124 @@ t('tela: cartao de verbete do TST escapa o texto e a citacao traz titulo, texto,
     'TST, Súmula nº 331 (CONTRATO <i>X</i>. LEGALIDADE). Texto: "I - texto <img src=x> II - outro". ' +
     'Situação: Vigente com itens cancelados (último ato em 02/07/2025). ' +
     'Disponível em: https://www.tst.jus.br/livro-de-sumulas-ojs-e-pns. Acesso em: 06/12/2026.');
+});
+
+// ---------- Filtros de periodo e relator, ordem e destaque (09/12/2026) ----------
+t('filtros: periodo so com data valida, destroca se invertido, e vira parametro (nunca texto no SQL)', async () => {
+  interno.limparCache();
+  assert.deepStrictEqual(interno.periodo({ de: '2026-05-01', ate: '2025-01-31' }), { de: '2025-01-31', ate: '2026-05-01' });
+  assert.strictEqual(interno.dataValida('2026-02-30'), null);
+  assert.strictEqual(interno.dataValida("2026-01-01' OR 1=1"), null);
+  const c = falsoFetch({ linhas: [ACORDAO] });
+  const r = res();
+  await handler(req({ base: 'acordaos', tribunal: 'STJ', q: 'juros', de: '2026-06-30', ate: '2026-01-01' }), r);
+  assert.strictEqual(r.codigo, 200, JSON.stringify(r.corpo));
+  const { query, params } = c.neon[0].corpo;
+  assert(query.includes('a.data_julgamento >= $3::date') && query.includes('a.data_julgamento <= $4::date'), query);
+  assert.deepStrictEqual(params.slice(0, 4), ['STJ', 'juros', '2026-01-01', '2026-06-30']);
+  assert.strictEqual(r.corpo.de, '2026-01-01');
+});
+
+t('filtros: no TJAP o periodo conta pela publicacao no DJEN; na TNU, pelo julgamento', async () => {
+  interno.limparCache();
+  let c = falsoFetch({ linhas: [ACORDAO] });
+  await handler(req({ base: 'acordaos', tribunal: 'TJAP', de: '2026-08-01' }), res());
+  assert(c.neon[0].corpo.query.includes('a.data_publicacao >= $2::date'), c.neon[0].corpo.query);
+  c = falsoFetch({ linhas: [ACORDAO] });
+  await handler(req({ base: 'acordaos', tribunal: 'TNU', ate: '2020-12-31' }), res());
+  assert(c.neon[0].corpo.query.includes('a.data_julgamento <= $2::date'), c.neon[0].corpo.query);
+});
+
+t('filtros: relator vira chave sem acento, pega a TNU "para o acordao" e junta os dois nomes do mesmo ministro', async () => {
+  interno.limparCache();
+  assert.deepStrictEqual(interno.relatoresDoTexto('NAGIBE DE MELO JORGE NETO (para o acórdão: JOÃO CARLOS CABRELON DE OLIVEIRA)'),
+    ['NAGIBE DE MELO JORGE NETO', 'JOÃO CARLOS CABRELON DE OLIVEIRA']);
+  assert.strictEqual(interno.relatorPedido('Rogério Schietti Cruz'), 'ROGERIO SCHIETTI');
+  assert.strictEqual(interno.relatorPedido("X'; DROP TABLE acordao; --"), null);
+  assert.strictEqual(interno.relatorPedido('100%'), null);
+  const c = falsoFetch({ linhas: [ACORDAO] });
+  await handler(req({ base: 'acordaos', tribunal: 'STJ', relator: 'ROGERIO SCHIETTI' }), res());
+  const { query, params } = c.neon[0].corpo;
+  assert(query.includes('upper(public.f_unaccent(a.relator))'), query);
+  assert(query.includes("r.chave LIKE '%: ' || $2 || ')'"), query);
+  assert.deepStrictEqual(params.slice(0, 3), ['STJ', 'ROGERIO SCHIETTI', 'ROGERIO SCHIETTI CRUZ']);
+  // relator invalido e ignorado, sem erro
+  const c2 = falsoFetch({ linhas: [ACORDAO] });
+  await handler(req({ base: 'acordaos', tribunal: 'STJ', relator: '%' }), res());
+  assert(!c2.neon[0].corpo.query.includes('f_unaccent(a.relator)'), c2.neon[0].corpo.query);
+});
+
+t('ordem: acordaos por relevancia so com palavras, entre os 2.000 mais recentes; sem palavras volta para recentes', async () => {
+  interno.limparCache();
+  let c = falsoFetch({ linhas: [Object.assign({}, ACORDAO, { total: '70829' })] });
+  let r = res();
+  await handler(req({ base: 'acordaos', tribunal: 'STJ', q: 'recurso especial', ordem: 'relevancia', orgao: 'TERCEIRA TURMA' }), r);
+  let q = c.neon[0].corpo.query;
+  assert(q.includes('LIMIT 2000') && q.includes('ORDER BY ts_rank_cd(') && q.includes('public.f_unaccent($2)))'), q);
+  assert.strictEqual(r.corpo.ordem, 'relevancia');
+  assert.strictEqual(r.corpo.relevancia_parcial, true);
+  c = falsoFetch({ linhas: [ACORDAO] });
+  r = res();
+  await handler(req({ base: 'acordaos', tribunal: 'TJAP', q: '6000001-00.2026.8.03.0001', ordem: 'relevancia' }), r);
+  q = c.neon[0].corpo.query;
+  assert(!q.includes('ts_rank_cd') && q.includes('ORDER BY d DESC'), q);
+  assert.strictEqual(r.corpo.ordem, 'recentes');
+  c = falsoFetch({ linhas: [ACORDAO] });
+  await handler(req({ base: 'acordaos', tribunal: 'STJ', q: 'juros', ordem: 'antigos' }), res());
+  assert(c.neon[0].corpo.query.includes('ORDER BY d ASC NULLS LAST, a.id_fonte ASC'), c.neon[0].corpo.query);
+  c = falsoFetch({ linhas: [ACORDAO] });
+  await handler(req({ base: 'acordaos', tribunal: 'STJ', q: 'juros', ordem: 'qualquer; DROP' }), res());
+  assert(c.neon[0].corpo.query.includes('ORDER BY d DESC') && !c.neon[0].corpo.query.includes('DROP'), c.neon[0].corpo.query);
+});
+
+t('ordem: precedentes por relevancia (padrao), mais recentes ou mais antigos pela data', async () => {
+  interno.limparCache();
+  let c = falsoFetch();
+  await handler(req({ q: 'juros' }), res());
+  assert(c.neon[0].corpo.query.includes('ORDER BY ts_rank_cd(p.busca, q) DESC'), c.neon[0].corpo.query);
+  c = falsoFetch();
+  const r = res();
+  await handler(req({ q: 'juros', ordem: 'recentes' }), r);
+  assert(c.neon[0].corpo.query.includes('ORDER BY coalesce(p.data_julgamento, p.atualizado_em) DESC NULLS LAST'), c.neon[0].corpo.query);
+  assert.strictEqual(r.corpo.ordem, 'recentes');
+  c = falsoFetch();
+  await handler(req({ q: 'juros', ordem: 'antigos' }), res());
+  assert(c.neon[0].corpo.query.includes('coalesce(p.data_julgamento, p.atualizado_em) ASC NULLS LAST'), c.neon[0].corpo.query);
+});
+
+t('opcoes: relatores por tribunal, com contagem, nome legivel e desde quando a fonte informa', async () => {
+  const r = interno.agruparRelatores([
+    { tribunal: 'STJ', relator: 'ROGERIO SCHIETTI', n: '10', desde: '2025-11-01' },
+    { tribunal: 'STJ', relator: 'ROGERIO SCHIETTI CRUZ', n: '5', desde: '2025-12-01' },
+    { tribunal: 'TNU', relator: 'ANDRE DIAS FERNANDES', n: '3', desde: '2026-08-14' },
+    { tribunal: 'TNU', relator: 'ANDRÉ DIAS FERNANDES', n: '51', desde: '2026-09-30' },
+    { tribunal: 'TNU', relator: 'NAGIBE DE MELO JORGE NETO (para o acórdão: ANDRE DIAS FERNANDES)', n: '1', desde: '2026-08-06' },
+    { tribunal: 'TJAP', relator: null, n: '9168', desde: '2025-03-10' },
+    { tribunal: 'TJAP', relator: 'Desembargadora Stella Ramos', n: '553', desde: '2026-08-03' },
+  ]);
+  assert.deepStrictEqual(r.relatores.STJ, [{ codigo: 'ROGERIO SCHIETTI', nome: 'Rogerio Schietti', total: 15 }]);
+  assert.deepStrictEqual(r.relatores.TNU, [
+    { codigo: 'ANDRE DIAS FERNANDES', nome: 'André Dias Fernandes', total: 55 },
+    { codigo: 'NAGIBE DE MELO JORGE NETO', nome: 'Nagibe de Melo Jorge Neto', total: 1 },
+  ]);
+  assert.strictEqual(r.relatores.TJAP[0].nome, 'Desembargadora Stella Ramos');
+  assert.strictEqual(r.sem_relator.TJAP, 9168);
+  assert.strictEqual(r.relator_desde.TJAP, '2026-08-03');
+});
+
+t('tela: destaca as palavras pesquisadas (plural, acento, maiuscula), ignora as excluidas e escapa o resto', async () => {
+  const ctx = { window: {}, document: {}, sessionStorage: { getItem: () => '' } };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'jurisprudencia-ui.js'), 'utf8'), ctx);
+  const ui = ctx.window.JurisprudenciaUI._interno;
+  ui.definirDestaque('dano moral -estético indenização "juros capitalizados" de');
+  const html = ui.destacar('DANOS MORAIS. Indenizações <img src=x>. Juro capitalizado; mora; dano estético de dez.\nFim');
+  assert.strictEqual(html,
+    '<mark class="juris-destaque">DANOS</mark> <mark class="juris-destaque">MORAIS</mark>. ' +
+    '<mark class="juris-destaque">Indenizações</mark> &lt;img src=x&gt;. <mark class="juris-destaque">Juro</mark> ' +
+    '<mark class="juris-destaque">capitalizado</mark>; mora; <mark class="juris-destaque">dano</mark> estético de dez.<br>Fim');
+  ui.definirDestaque('Tema 1474');
+  assert.strictEqual(ui.destacar('Tema 1474 <b>'), 'Tema 1474 &lt;b&gt;');
 });
 
 (async () => {

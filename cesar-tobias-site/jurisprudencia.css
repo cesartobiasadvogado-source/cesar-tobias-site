@@ -40,3 +40,9 @@
 .juris-oficial:hover { border-color: var(--accent); }
 @media (max-width: 640px) { .juris-oficiais { padding: 14px; } }
 .juris-verbete-titulo { margin: 6px 0 4px; font-weight: 600; font-size: 13px; letter-spacing: .01em; color: var(--ink-soft); }
+/* Filtros de periodo, relator e ordem; destaque das palavras pesquisadas (legivel no claro e no escuro). */
+.juris-filtros input[type="date"] { font: inherit; margin-left: 6px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+.juris-limpar { font: inherit; font-size: 13px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink-soft); cursor: pointer; }
+.juris-limpar[hidden], .juris-filtros label[hidden] { display: none; }
+#juris-aviso-filtros { margin-top: 8px; }
+.juris-destaque { background: rgba(255, 196, 0, .38); color: inherit; border-radius: 2px; padding: 0 1px; }
