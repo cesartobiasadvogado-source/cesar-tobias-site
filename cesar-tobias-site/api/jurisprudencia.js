@@ -308,6 +308,14 @@ const AREA_ORGAO = {
   'CORTE ESPECIAL': 'divergências entre as Seções',
 };
 const BUSCA_ACORDAO = 'public.acordao_busca(a.ementa, a.tese_juridica, a.informacoes_complementares)';
+// Resultado do julgamento: coluna gerada pelo proprio banco (jurisprudencia/sql/007 no repositorio do Lambda), lida
+// por regra de texto no fim da ementa (STJ, TJAP) ou na "Decisao" (TNU). E estimativa: a tela avisa para conferir no
+// inteiro teor. NULL no banco = nao identificado (ementa cortada, sobrestamento, anulacao, dois resultados).
+const RESULTADOS = {
+  provido: 'Provido', parcialmente_provido: 'Parcialmente provido', nao_provido: 'Não provido',
+  nao_conhecido: 'Não conhecido', nao_identificado: 'Não identificado',
+};
+function resultadoPedido(v) { return Object.prototype.hasOwnProperty.call(RESULTADOS, String(v || '')) ? String(v) : null; }
 
 function nomeOrgao(o) {
   return String(o || '').toLowerCase().replace(/(^|\s)(\S)/g, (m, e, l) => e + l.toUpperCase())
@@ -354,6 +362,8 @@ function montarAcordao(a) {
     link: teor ? linkSeguro(a.url_inteiro_teor) : linkAcordaoStj(a.numero_registro),
     link_nome: teor ? 'Abrir inteiro teor' : 'Abrir no STJ',
     fonte_data: tjap ? 'DJEN' : null,
+    resultado: resultadoPedido(a.resultado) || 'nao_identificado',
+    resultado_nome: RESULTADOS[resultadoPedido(a.resultado) || 'nao_identificado'],
   };
 }
 
@@ -411,7 +421,11 @@ function condicoesAcordaos(query, tribunal, params, semOrgaoRelator) {
     });
     condicoes.push('EXISTS (SELECT 1 FROM (SELECT upper(public.f_unaccent(a.relator)) AS chave) r WHERE ' + ou.join(' OR ') + ')');
   }
-  return { condicoes, indiceTermo, colunaData, de, ate, relator };
+  // Resultado do julgamento (indice em tribunal + resultado). Na busca unica nao vale, como orgao e relator.
+  const resultado = semOrgaoRelator ? null : resultadoPedido(query.resultado);
+  if (resultado === 'nao_identificado') condicoes.push('a.resultado IS NULL');
+  else if (resultado) { params.push(resultado); condicoes.push('a.resultado = $' + params.length); }
+  return { condicoes, indiceTermo, colunaData, de, ate, relator, resultado };
 }
 
 async function buscarAcordaos(query) {
@@ -420,7 +434,7 @@ async function buscarAcordaos(query) {
   if (!isFinite(pagina) || pagina < 1) pagina = 1;
   if (pagina > MAX_PAGINA) pagina = MAX_PAGINA;
   const params = [];
-  const { condicoes, indiceTermo, colunaData, de, ate, relator } = condicoesAcordaos(query, tribunal, params, false);
+  const { condicoes, indiceTermo, colunaData, de, ate, relator, resultado } = condicoesAcordaos(query, tribunal, params, false);
   const termoTexto = indiceTermo > 0;
   let ordem = ordemPedida(query) || 'recentes';
   if (ordem === 'relevancia' && !termoTexto) ordem = 'recentes'; // sem palavras nao ha o que pesar
@@ -433,7 +447,7 @@ async function buscarAcordaos(query) {
   // pesquisa acha dezenas de milhares); a ementa so e lida para as linhas da pagina.
   const colunas =
     'a.tribunal, a.id_fonte, a.classe, a.numero_processo, a.numero_registro, a.orgao_julgador, a.relator, ' +
-    'a.data_julgamento, a.data_publicacao, a.ementa, a.tese_juridica, a.tema, a.informacoes_complementares, a.url_inteiro_teor';
+    'a.data_julgamento, a.data_publicacao, a.ementa, a.tese_juridica, a.tema, a.informacoes_complementares, a.url_inteiro_teor, a.resultado';
   const sentido = ordem === 'antigos' ? ' ASC NULLS LAST' : ' DESC NULLS LAST';
   const desempate = ordem === 'antigos' ? ' ASC' : ' DESC';
   const filtrados = 'SELECT a.tribunal, a.id_fonte, ' + colunaData + ' AS d, count(*) OVER () AS total FROM acordao a WHERE ' +
@@ -455,7 +469,7 @@ async function buscarAcordaos(query) {
   const linhas = await consultar(sql, params);
   const total = linhas.length ? parseInt(linhas[0].total, 10) : 0;
   return {
-    base: 'acordaos', tribunal, total, pagina, por_pagina: POR_PAGINA, ordem, de, ate, relator,
+    base: 'acordaos', tribunal, total, pagina, por_pagina: POR_PAGINA, ordem, de, ate, relator, resultado,
     relevancia_parcial: ordem === 'relevancia' && total > LIMITE_RELEVANCIA, limite_relevancia: LIMITE_RELEVANCIA,
     resultados: linhas.map(montarAcordao),
   };
@@ -612,6 +626,25 @@ async function opcoesRelatores() {
   return agruparRelatores(linhas);
 }
 
+// Quantos acordaos de cada resultado em cada base, para o filtro (le so o indice de tribunal + resultado).
+async function opcoesResultados() {
+  const linhas = await consultar(
+    "SELECT tribunal, coalesce(resultado, 'nao_identificado') AS resultado, count(*) AS n " +
+    'FROM acordao WHERE tribunal = ANY($1::text[]) GROUP BY 1, 2',
+    ['{' + TRIBUNAIS_ACORDAO.join(',') + '}']
+  );
+  const porTribunal = {};
+  linhas.forEach((l) => {
+    if (!resultadoPedido(l.resultado)) return;
+    (porTribunal[l.tribunal] || (porTribunal[l.tribunal] = {}))[l.resultado] = parseInt(l.n, 10) || 0;
+  });
+  const lista = {};
+  Object.keys(porTribunal).forEach((t) => {
+    lista[t] = Object.keys(RESULTADOS).filter((c) => porTribunal[t][c]).map((c) => ({ codigo: c, nome: RESULTADOS[c], total: porTribunal[t][c] }));
+  });
+  return lista;
+}
+
 let opcoesEmCache = null;
 async function opcoesAcordaosTnu() {
   const linhas = await consultar(
@@ -659,6 +692,12 @@ async function opcoes() {
       base.relator_desde = r.relator_desde[t] || null;
     });
   } catch (e) { /* sem a lista, a tela so esconde o filtro de relator */ }
+  try {
+    const r = await opcoesResultados();
+    [['STJ', dados.acordaos], ['TJAP', dados.acordaos_tjap], ['TNU', dados.acordaos_tnu]].forEach(([t, base]) => {
+      if (base) base.resultados = r[t] || [];
+    });
+  } catch (e) { /* sem a contagem, a tela mostra o filtro sem os numeros */ }
   opcoesEmCache = { dados, validade: Date.now() + 60 * 60 * 1000 };
   return dados;
 }
@@ -688,4 +727,4 @@ const handler = async (req, res) => {
 };
 
 module.exports = handler;
-module.exports._interno = { contarTodas, dataValida, periodo, chaveRelator, relatoresDoTexto, relatorPedido, agruparRelatores, nomeLegivel, formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, classeCurta, linkAcordaoStj, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };
+module.exports._interno = { resultadoPedido, RESULTADOS, contarTodas, dataValida, periodo, chaveRelator, relatoresDoTexto, relatorPedido, agruparRelatores, nomeLegivel, formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, classeCurta, linkAcordaoStj, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };

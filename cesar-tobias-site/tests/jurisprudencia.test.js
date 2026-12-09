@@ -691,6 +691,63 @@ t('tela: contagem da busca unica escapa o termo, desliga base sem resultado e ma
   assert.ok(caixa.innerHTML.indexOf('acórdãos desde 01/01/2026') !== -1);
 });
 
+t('resultado: filtro vira parametro (nunca texto no SQL); "nao identificado" busca resultado vazio; valor estranho e ignorado', async () => {
+  interno.limparCache();
+  let c = falsoFetch({ linhas: [Object.assign({}, ACORDAO_TJAP, { resultado: 'parcialmente_provido' })] });
+  let r = res();
+  await handler(req({ base: 'acordaos', tribunal: 'TJAP', q: 'consignado', resultado: 'parcialmente_provido' }), r);
+  assert.strictEqual(r.codigo, 200, JSON.stringify(r.corpo));
+  let corpo = c.neon[0].corpo;
+  assert.ok(/a\.resultado = \$\d+/.test(corpo.query), corpo.query);
+  assert.ok(corpo.params.indexOf('parcialmente_provido') !== -1);
+  assert.ok(corpo.query.indexOf('parcialmente_provido') === -1, 'o valor nao entra no texto do SQL');
+  assert.strictEqual(r.corpo.resultado, 'parcialmente_provido');
+  assert.strictEqual(r.corpo.resultados[0].resultado, 'parcialmente_provido');
+  assert.strictEqual(r.corpo.resultados[0].resultado_nome, 'Parcialmente provido');
+
+  c = falsoFetch({ linhas: [ACORDAO_TJAP] });
+  r = res();
+  await handler(req({ base: 'acordaos', tribunal: 'STJ', q: 'juros', resultado: 'nao_identificado' }), r);
+  assert.ok(c.neon[0].corpo.query.indexOf('a.resultado IS NULL') !== -1);
+  assert.strictEqual(r.corpo.resultados[0].resultado, 'nao_identificado', 'sem resultado no banco = nao identificado');
+
+  c = falsoFetch({ linhas: [ACORDAO_TJAP] });
+  r = res();
+  await handler(req({ base: 'acordaos', tribunal: 'TNU', q: 'juros', resultado: "provido' OR 1=1 --" }), r);
+  assert.strictEqual(r.codigo, 200);
+  assert.ok(!/a\.resultado (=|IS NULL)/.test(c.neon[0].corpo.query), 'valor fora da lista nao vira filtro');
+  assert.strictEqual(r.corpo.resultado, null);
+});
+
+t('resultado: busca unica nao filtra por resultado (como orgao e relator)', async () => {
+  interno.limparCache();
+  const c = falsoFetch({ linhas: [{ base: 'acordao', tribunal: 'STJ', n: '5' }] });
+  const r = res();
+  await handler(req({ acao: 'contagem', q: 'juros', resultado: 'provido' }), r);
+  assert.strictEqual(r.codigo, 200);
+  assert.ok(!/a\.resultado (=|IS NULL)/.test(c.neon[0].corpo.query));
+});
+
+t('tela: cartao de acordao mostra o resultado estimado; nao identificado nao aparece; codigo estranho e escapado', async () => {
+  const ctx = { window: {}, document: {}, sessionStorage: { getItem: () => '' } };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'jurisprudencia-ui.js'), 'utf8'), ctx);
+  const ui = ctx.window.JurisprudenciaUI._interno;
+  const base = { id: 'TNU:1', tribunal: 'TNU', classe: 'PUIL', numero: '1', ementa: 'X', tese: '', informacoes_complementares: '', link: null };
+  const html = ui.cartaoAcordao(Object.assign({}, base, { resultado: 'nao_provido', resultado_nome: 'Não provido' }));
+  assert.ok(html.indexOf('juris-resultado-nao_provido') !== -1 && html.indexOf('Não provido') !== -1, html);
+  assert.ok(html.indexOf('confira no inteiro teor') !== -1);
+  const semResultado = ui.cartaoAcordao(Object.assign({}, base, { resultado: 'nao_identificado', resultado_nome: 'Não identificado' }));
+  assert.ok(semResultado.indexOf('juris-resultado') === -1);
+  const estranho = ui.cartaoAcordao(Object.assign({}, base, { resultado: '"><img>', resultado_nome: '<b>' }));
+  assert.ok(estranho.indexOf('<img>') === -1 && estranho.indexOf('<b>') === -1, estranho);
+  assert.ok(ui.citacaoAcordao(Object.assign({}, base, { resultado: 'provido' }), '09/12/2026').indexOf('rovido') === -1, 'a citacao nao leva a estimativa');
+});
+
+t('resultado: so aceita os codigos da lista (nem herdados do objeto)', async () => {
+  assert.ok(interno.resultadoPedido('nao_conhecido') === 'nao_conhecido' && interno.resultadoPedido('x') === null && interno.resultadoPedido('toString') === null);
+});
+
 (async () => {
   let falhas = 0;
   for (const { nome, fn } of fila) {
