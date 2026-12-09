@@ -1,5 +1,5 @@
 // Pesquisa de jurisprudencia do painel: precedentes qualificados (STF, STJ, TST, TNU, TRF1, TRT8, TJAP) e,
-// com base=acordaos, acordaos recentes do STJ (espelhos dos dados abertos do STJ, ultimos 12 meses).
+// com base=acordaos, acordaos do STJ (dados abertos, ultimos 12 meses), do TJAP (DJEN) e da TNU (eproc do CJF).
 // Os dados ficam num banco Neon proprio ("VERO Jurisprudencia"), separado do banco da VERO, e sao lidos
 // aqui mesmo, pela Vercel, com um usuario SO DE LEITURA (variavel JURIS_LEITURA_URL). O Lambda so e
 // chamado para conferir a sessao do painel (ver sessaoValida): nenhum dado passa por ele e o banco da
@@ -236,10 +236,11 @@ async function buscar(query) {
   return { total, pagina, por_pagina: POR_PAGINA, resultados: linhas.map(montarPrecedente) };
 }
 
-// ---------- Acordaos (base=acordaos): STJ (ultimos 12 meses) e TJAP (DJEN, desde mar/2025) ----------
+// ---------- Acordaos (base=acordaos): STJ (ultimos 12 meses), TJAP (DJEN, desde mar/2025) e TNU (desde 2017) ----------
 // TJAP: acordaos do 2o grau e das Turmas Recursais publicados no Diario de Justica Eletronico Nacional (CNJ).
+// TNU: acordaos da Turma Nacional de Uniformizacao, da pesquisa de jurisprudencia da TNU (eproc do CJF).
 // O banco guarda ementa e o link do inteiro teor (url_inteiro_teor); a data e a da publicacao no DJEN.
-const TRIBUNAIS_ACORDAO = ['STJ', 'TJAP'];
+const TRIBUNAIS_ACORDAO = ['STJ', 'TJAP', 'TNU'];
 const ORGAOS_TJAP = ['Câmara Única', 'Turma Recursal', 'Secção Única', 'Tribunal Pleno'];
 const ORGAOS_ACORDAO = [
   'CORTE ESPECIAL', 'PRIMEIRA SEÇÃO', 'SEGUNDA SEÇÃO', 'TERCEIRA SEÇÃO',
@@ -272,15 +273,23 @@ function processoCnj(termo) {
   return d.slice(0, 7) + '-' + d.slice(7, 9) + '.' + d.slice(9, 13) + '.' + d.slice(13, 14) + '.' + d.slice(14, 16) + '.' + d.slice(16);
 }
 
+// "PUIL - Pedido de Uniformização de Interpretação de Lei (Turma)" -> "PUIL": a TNU grava a sigla e o nome da classe.
+function classeCurta(classe) {
+  const m = /^\s*([A-Za-zÀ-ú]{2,10}(?:\s+[A-Za-zÀ-ú]{2,10}){0,2})\s+-\s+\S/.exec(String(classe || ''));
+  return m ? m[1] : String(classe || '');
+}
+
 function montarAcordao(a) {
   const tjap = a.tribunal === 'TJAP';
+  const tnu = a.tribunal === 'TNU';
+  const teor = tjap || tnu;
   return {
     id: a.tribunal + ':' + a.id_fonte,
     tribunal: a.tribunal,
-    classe: a.classe || '',
+    classe: tnu ? classeCurta(a.classe) : (a.classe || ''),
     numero: a.numero_processo || '',
     registro: a.numero_registro || '',
-    orgao_julgador: a.orgao_julgador ? (tjap ? a.orgao_julgador : nomeOrgao(a.orgao_julgador)) : null,
+    orgao_julgador: a.orgao_julgador ? (teor ? a.orgao_julgador : nomeOrgao(a.orgao_julgador)) : null,
     relator: a.relator || null,
     data_julgamento: a.data_julgamento || null,
     data_publicacao: a.data_publicacao || null,
@@ -288,8 +297,8 @@ function montarAcordao(a) {
     tese: semConteudo(textoPuro(a.tese_juridica)),
     tema: a.tema || null,
     informacoes_complementares: textoPuro(a.informacoes_complementares),
-    link: tjap ? linkSeguro(a.url_inteiro_teor) : linkAcordaoStj(a.numero_registro),
-    link_nome: tjap ? 'Abrir inteiro teor' : 'Abrir no STJ',
+    link: teor ? linkSeguro(a.url_inteiro_teor) : linkAcordaoStj(a.numero_registro),
+    link_nome: teor ? 'Abrir inteiro teor' : 'Abrir no STJ',
     fonte_data: tjap ? 'DJEN' : null,
   };
 }
@@ -305,13 +314,14 @@ function processoPesquisado(termo) {
 async function buscarAcordaos(query) {
   const termo = String(query.q || '').trim().slice(0, MAX_TERMO);
   const tribunal = TRIBUNAIS_ACORDAO.indexOf(String(query.tribunal || '')) !== -1 ? String(query.tribunal) : 'STJ';
-  const listaOrgaos = tribunal === 'TJAP' ? ORGAOS_TJAP : ORGAOS_ACORDAO;
+  // A TNU e um orgao so: nao tem filtro de orgao julgador.
+  const listaOrgaos = tribunal === 'TJAP' ? ORGAOS_TJAP : tribunal === 'TNU' ? [] : ORGAOS_ACORDAO;
   const orgao = listaOrgaos.indexOf(String(query.orgao || '')) !== -1 ? String(query.orgao) : null;
   let pagina = parseInt(query.pagina, 10);
   if (!isFinite(pagina) || pagina < 1) pagina = 1;
   if (pagina > MAX_PAGINA) pagina = MAX_PAGINA;
   const tema = tribunal === 'STJ' ? /^\s*tema\s*(?:n[ºo°.]*)?\s*(\d{1,6})\s*$/i.exec(termo) : null;
-  const cnj = tribunal === 'TJAP' ? processoCnj(termo) : null;
+  const cnj = tribunal === 'TJAP' || tribunal === 'TNU' ? processoCnj(termo) : null;
   const numero = termo && !tema && tribunal === 'STJ' ? processoPesquisado(termo) : null;
 
   const params = [tribunal];
@@ -397,6 +407,16 @@ async function opcoesAcordaosTjap() {
 }
 
 let opcoesEmCache = null;
+async function opcoesAcordaosTnu() {
+  const linhas = await consultar(
+    "SELECT count(*) AS n, min(data_julgamento) AS de, max(data_julgamento) AS ate, " +
+    "(SELECT max(fim) FROM coleta_execucao WHERE erro IS NULL AND fonte = 'tnu_eproc_acordaos') AS ultima_coleta " +
+    "FROM acordao WHERE tribunal = 'TNU'", []
+  );
+  const l = linhas[0] || {};
+  return { total: parseInt(l.n, 10) || 0, de: l.de || null, ate: l.ate || null, ultima_coleta: l.ultima_coleta || null, orgaos: [] };
+}
+
 async function opcoes() {
   if (opcoesEmCache && opcoesEmCache.validade > Date.now()) return opcoesEmCache.dados;
   const linhas = await consultar(
@@ -419,9 +439,11 @@ async function opcoes() {
     especies: Object.keys(ESPECIES).filter((c) => especies[c]).map((c) => ({ codigo: c, nome: ESPECIES[c], total: especies[c] })),
     acordaos: null,
     acordaos_tjap: null,
+    acordaos_tnu: null,
   };
   try { dados.acordaos = await opcoesAcordaos(); } catch (e) { dados.acordaos = null; }
   try { dados.acordaos_tjap = await opcoesAcordaosTjap(); } catch (e) { dados.acordaos_tjap = null; }
+  try { dados.acordaos_tnu = await opcoesAcordaosTnu(); } catch (e) { dados.acordaos_tnu = null; }
   opcoesEmCache = { dados, validade: Date.now() + 60 * 60 * 1000 };
   return dados;
 }
@@ -450,4 +472,4 @@ const handler = async (req, res) => {
 };
 
 module.exports = handler;
-module.exports._interno = { formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, linkAcordaoStj, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };
+module.exports._interno = { formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, classeCurta, linkAcordaoStj, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };

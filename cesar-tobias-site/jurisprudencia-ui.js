@@ -1,5 +1,5 @@
 /* Aba "Jurisprudência": pesquisa nos precedentes qualificados (STF, STJ, TST, TNU, TRF1, TRT8, TJAP) e nos
-   acordaos recentes do STJ, guardados no banco proprio da jurisprudencia; e atalhos para a pesquisa oficial
+   acordaos do STJ (12 meses), do TJAP e da TNU, guardados no banco proprio da jurisprudencia; e atalhos para a pesquisa oficial
    de cada tribunal (abre no navegador do advogado, sem robo). Fala so com /api/jurisprudencia (token da sessao no
    cabecalho, mesmo padrao do painel-app.js). */
 (function () {
@@ -65,6 +65,7 @@
               '<label class="juris-check"><input type="radio" name="juris-base" value="" checked> Precedentes obrigatórios</label>' +
               '<label class="juris-check"><input type="radio" name="juris-base" value="acordaos"> Acórdãos do STJ (últimos 12 meses)</label>' +
               '<label class="juris-check"><input type="radio" name="juris-base" value="tjap"> Acórdãos do TJAP (2º grau e Turmas Recursais)</label>' +
+              '<label class="juris-check"><input type="radio" name="juris-base" value="tnu"> Acórdãos da TNU (desde 2017)</label>' +
             '</div>' +
             '<div class="juris-filtros" id="juris-filtros-precedentes">' +
               '<label>Tribunal <select id="juris-tribunal"><option value="">Todos</option></select></label>' +
@@ -98,14 +99,14 @@
     atualizarInfo();
   }
 
-  function ehAcordaos() { return estado.base === 'acordaos' || estado.base === 'tjap'; }
+  function ehAcordaos() { return estado.base === 'acordaos' || estado.base === 'tjap' || estado.base === 'tnu'; }
 
   // Os orgaos julgadores mudam com a base: Turmas e Secoes do STJ, ou Camara Unica e Turma Recursal do TJAP.
   function preencherOrgaos() {
     var selO = raiz.querySelector('#juris-orgao');
     var dados = estado.opcoes;
     selO.innerHTML = '<option value="">Todos</option>';
-    var base = dados && (estado.base === 'tjap' ? dados.acordaos_tjap : dados.acordaos);
+    var base = dados && (estado.base === 'tjap' ? dados.acordaos_tjap : estado.base === 'tnu' ? dados.acordaos_tnu : dados.acordaos);
     ((base && base.orgaos) || []).forEach(function (o) {
       selO.insertAdjacentHTML('beforeend', '<option value="' + esc(o.codigo) + '">' + esc(o.nome) + (o.area ? ' – ' + esc(o.area) : '') + ' (' + fmtNumero(o.total) + ')</option>');
     });
@@ -118,7 +119,14 @@
     var alvo = raiz.querySelector('#juris-info');
     if (!dados) return;
     var info;
-    if (estado.base === 'tjap') {
+    if (estado.base === 'tnu') {
+      var u = dados.acordaos_tnu;
+      if (!u || !u.total) { alvo.textContent = 'Os acórdãos da TNU ainda estão sendo carregados.'; return; }
+      info = fmtNumero(u.total) + ' acórdãos da TNU';
+      if (u.de && u.ate) info += ' julgados de ' + fmtData(u.de) + ' a ' + fmtData(u.ate);
+      if (u.ultima_coleta) info += ' · base atualizada em ' + fmtData(u.ultima_coleta);
+      info += '. Fonte: pesquisa de jurisprudência da TNU (CJF). Guardamos a ementa; o inteiro teor abre em "Abrir inteiro teor".';
+    } else if (estado.base === 'tjap') {
       var j = dados.acordaos_tjap;
       if (!j || !j.total) { alvo.textContent = 'Os acórdãos do TJAP ainda estão sendo carregados.'; return; }
       info = fmtNumero(j.total) + ' acórdãos do TJAP';
@@ -142,7 +150,8 @@
 
   function mostrarBase() {
     raiz.querySelector('#juris-filtros-precedentes').hidden = ehAcordaos();
-    raiz.querySelector('#juris-filtros-acordaos').hidden = !ehAcordaos();
+    // A TNU e um orgao so: sem filtro de orgao julgador.
+    raiz.querySelector('#juris-filtros-acordaos').hidden = !ehAcordaos() || estado.base === 'tnu';
     if (estado.opcoes) preencherOrgaos();
     Array.prototype.forEach.call(raiz.querySelectorAll('input[name="juris-base"]'), function (r) { r.checked = r.value === estado.base; });
     atualizarInfo();
@@ -339,7 +348,7 @@
       window.history.replaceState(null, '', url.toString());
     } catch (e) { /* navegador antigo: so nao guarda a pesquisa no endereco */ }
     var pedido = ehAcordaos()
-      ? { base: 'acordaos', tribunal: estado.base === 'tjap' ? 'TJAP' : 'STJ', q: estado.q, orgao: estado.orgao, pagina: estado.pagina }
+      ? { base: 'acordaos', tribunal: estado.base === 'tjap' ? 'TJAP' : estado.base === 'tnu' ? 'TNU' : 'STJ', q: estado.q, orgao: estado.base === 'tnu' ? '' : estado.orgao, pagina: estado.pagina }
       : { q: estado.q, tribunal: estado.tribunal, especie: estado.especie, com_tese: estado.com_tese, vigentes: estado.vigentes, pagina: estado.pagina };
     apiGet(pedido)
       .then(mostrarResultados)
@@ -407,7 +416,7 @@
       estado.especie = p.get('especie') || '';
       estado.com_tese = p.get('com_tese') === '1' ? '1' : '';
       estado.vigentes = p.get('cancelados') === '1' ? '' : '1';
-      estado.base = p.get('base') === 'acordaos' || p.get('base') === 'tjap' ? p.get('base') : '';
+      estado.base = ['acordaos', 'tjap', 'tnu'].indexOf(p.get('base')) !== -1 ? p.get('base') : '';
       estado.orgao = (p.get('orgao') || '').slice(0, 40);
       estado.pagina = parseInt(p.get('pagina'), 10) || 1;
     } catch (e) { /* sem parametros */ }

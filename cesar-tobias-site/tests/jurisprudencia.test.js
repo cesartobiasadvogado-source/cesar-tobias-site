@@ -345,6 +345,89 @@ t('TJAP tela: botao "Abrir inteiro teor" e citacao com relator e data do DJEN', 
     'Ementa: "CONSUMIDOR. X.". Disponível em: https://exemplo.jus.br/doc. Acesso em: 08/12/2026.');
 });
 
+const ACORDAO_TNU = {
+  tribunal: 'TNU', id_fonte: '5025142-11.2020.4.04.7100:2026-11-24:abc', classe: 'PUIL - Pedido de Uniformização de Interpretação de Lei (Turma)',
+  numero_processo: '5025142-11.2020.4.04.7100', numero_registro: null, orgao_julgador: 'Turma Nacional de Uniformização (origem: RS)',
+  relator: 'IVANIR CESAR IRENO JUNIOR', data_julgamento: '2026-11-24', data_publicacao: '2026-11-25',
+  ementa: 'DIREITO PREVIDENCIÁRIO. PEDIDO DE UNIFORMIZAÇÃO.', tese_juridica: null, tema: null,
+  informacoes_complementares: 'Decisão: A Turma Nacional de Uniformização decidiu, por unanimidade, NÃO ADMITIR.',
+  url_inteiro_teor: 'https://eproctnu-jur.cjf.jus.br/eproc/externo_controlador.php?acao=jurisprudencia@jurisprudencia/download_inteiro_teor&id_jurisprudencia=1',
+  total: '1',
+};
+
+t('TNU: base de acordaos da TNU, sem filtro de orgao, mais recentes pelo julgamento, classe em sigla e link do inteiro teor', async () => {
+  interno.limparCache();
+  const c = falsoFetch({ linhas: [ACORDAO_TNU] });
+  const r = res();
+  await handler(req({ base: 'acordaos', tribunal: 'TNU', q: 'auxílio-acidente', orgao: 'Câmara Única' }), r);
+  assert.strictEqual(r.codigo, 200, JSON.stringify(r.corpo));
+  const { query, params } = c.neon[0].corpo;
+  assert(query.includes('ORDER BY a.data_julgamento DESC'), query);
+  assert(!query.includes('orgao_julgador ='), query);
+  assert.deepStrictEqual(params.slice(0, 2), ['TNU', 'auxílio-acidente']);
+  const a = r.corpo.resultados[0];
+  assert.strictEqual(r.corpo.tribunal, 'TNU');
+  assert.strictEqual(a.classe, 'PUIL');
+  assert.strictEqual(a.orgao_julgador, 'Turma Nacional de Uniformização (origem: RS)');
+  assert.strictEqual(a.link, ACORDAO_TNU.url_inteiro_teor);
+  assert.strictEqual(a.link_nome, 'Abrir inteiro teor');
+  assert.strictEqual(a.fonte_data, null);
+  assert(a.informacoes_complementares.startsWith('Decisão:'));
+});
+
+t('TNU: numero CNJ pesquisa o processo; classe sem sigla fica como veio', async () => {
+  interno.limparCache();
+  const c = falsoFetch({ linhas: [ACORDAO_TNU] });
+  await handler(req({ base: 'acordaos', tribunal: 'TNU', q: '5025142-11.2020.4.04.7100' }), res());
+  const { query, params } = c.neon[0].corpo;
+  assert(query.includes('a.numero_processo = $2'), query);
+  assert.strictEqual(params[1], '5025142-11.2020.4.04.7100');
+  assert.strictEqual(interno.classeCurta('PEDILEF - Pedido de Uniformização'), 'PEDILEF');
+  assert.strictEqual(interno.classeCurta('Agravo'), 'Agravo');
+  assert.strictEqual(interno.classeCurta(null), '');
+});
+
+t('TNU opcoes: total, periodo e ultima coleta da TNU', async () => {
+  interno.limparCache();
+  let n = 0;
+  global.fetch = async (url, opc) => {
+    if (url.indexOf('lambda-url') !== -1) return { status: 400, json: async () => ({ erro: 'Envie um arquivo.' }) };
+    n++;
+    const q = JSON.parse(opc.body).query;
+    if (q.includes("tribunal = 'TNU'")) {
+      return { ok: true, status: 200, json: async () => ({ fields: [{ name: 'n' }, { name: 'de' }, { name: 'ate' }, { name: 'ultima_coleta' }], rows: [['12553', '2017-08-30', '2026-11-24', '2026-12-09T05:14:00Z']] }) };
+    }
+    if (n === 1) return { ok: true, status: 200, json: async () => ({ fields: [{ name: 'tribunal' }, { name: 'especie' }, { name: 'n' }, { name: 'ultima_coleta' }], rows: [['STJ', 'SUM', '676', null]] }) };
+    return { ok: false, status: 500, json: async () => ({}) };
+  };
+  const r = res();
+  await handler(req({ acao: 'opcoes' }), r);
+  assert.strictEqual(r.codigo, 200);
+  assert.strictEqual(r.corpo.acordaos_tnu.total, 12553);
+  assert.strictEqual(r.corpo.acordaos_tnu.de, '2017-08-30');
+  assert.strictEqual(r.corpo.acordaos_tnu.ultima_coleta, '2026-12-09T05:14:00Z');
+  assert.strictEqual(r.corpo.acordaos_tjap, null);
+});
+
+t('TNU tela: botao "Abrir inteiro teor" e citacao com relator, julgamento e publicacao', async () => {
+  const ctx = { window: {}, document: {}, sessionStorage: { getItem: () => '' } };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'jurisprudencia-ui.js'), 'utf8'), ctx);
+  const ui = ctx.window.JurisprudenciaUI._interno;
+  const a = { id: 'TNU:1', tribunal: 'TNU', classe: 'PUIL', numero: '5025142-11.2020.4.04.7100',
+    orgao_julgador: 'Turma Nacional de Uniformização (origem: RS)', relator: 'IVANIR CESAR IRENO JUNIOR',
+    data_julgamento: '2026-11-24', data_publicacao: '2026-11-25', ementa: 'DIREITO PREVIDENCIÁRIO. X.',
+    tese: '', informacoes_complementares: 'Decisão: NÃO ADMITIR.', link: 'https://eproctnu-jur.cjf.jus.br/doc', link_nome: 'Abrir inteiro teor', fonte_data: null };
+  const html = ui.cartaoAcordao(a);
+  assert(html.includes('Abrir inteiro teor'), html);
+  assert(html.includes('TNU · PUIL 5025142-11.2020.4.04.7100'), html);
+  assert(html.includes('Rel. IVANIR CESAR IRENO JUNIOR'), html);
+  assert.strictEqual(ui.citacaoAcordao(a, '09/12/2026'),
+    'TNU, PUIL 5025142-11.2020.4.04.7100, Rel. IVANIR CESAR IRENO JUNIOR, Turma Nacional de Uniformização (origem: RS), ' +
+    'julgado em 24/11/2026, publicado em 25/11/2026. Ementa: "DIREITO PREVIDENCIÁRIO. X.". ' +
+    'Disponível em: https://eproctnu-jur.cjf.jus.br/doc. Acesso em: 09/12/2026.');
+});
+
 const VERBETE_TST = {
   id: '20001', tribunal: 'TST', especie: 'OJ-SDI1', numero: '394', questao: 'REPOUSO SEMANAL REMUNERADO. INTEGRAÇÃO DAS HORAS EXTRAS.',
   tese: 'I - A majoração <b>x</b>\nII - O item I será aplicado...', situacao: 'Vigente', orgao_julgador: 'SBDI-I',
