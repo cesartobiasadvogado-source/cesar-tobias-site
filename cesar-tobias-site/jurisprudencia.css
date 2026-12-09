@@ -77,3 +77,22 @@
 .juris-selecao-lista li { margin: 3px 0; color: var(--ink); }
 .juris-tirar { font: inherit; font-size: 12px; padding: 2px 8px; margin-left: 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink-soft); cursor: pointer; }
 @media (max-width: 640px) { .juris-selecao { padding: 12px 14px; } .juris-selecao-conta { width: 100%; } .juris-marcar-pagina { margin: 6px 0 0; } }
+/* Pesquisas salvas (guardadas no navegador): lista de botoes que repetem a pesquisa com um clique. */
+.juris-salvas { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.juris-salvas-topo { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; }
+.juris-salvas-topo .juris-bloco-rotulo { margin: 0; }
+.juris-limpar[disabled] { opacity: .5; cursor: default; }
+.juris-salvar-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.juris-salvar-rotulo { width: 100%; font-size: 13px; color: var(--ink-soft); }
+.juris-salvar-nome { font-size: 15px; padding: 8px 10px; }
+.juris-salvar-form .juris-botao { padding: 9px 16px; }
+.juris-salvar-resumo { width: 100%; margin-top: 2px; }
+.juris-salvas-lista { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 0; }
+.juris-salva { display: inline-flex; align-items: stretch; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); overflow: hidden; max-width: 100%; }
+.juris-salva:hover { border-color: var(--accent); }
+.juris-salva-atual { border-color: var(--accent); background: var(--accent-soft); }
+.juris-salva-abrir { font: inherit; font-size: 14px; padding: 6px 4px 6px 12px; border: 0; background: none; color: var(--ink); cursor: pointer; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 320px; }
+.juris-salva-apagar { font: inherit; font-size: 16px; line-height: 1; padding: 0 10px 0 8px; border: 0; background: none; color: var(--ink-faint); cursor: pointer; }
+.juris-salva-apagar:hover { color: var(--ink); }
+.juris-salvas-vazio, .juris-salvas-aviso { margin-top: 8px; }
+@media (max-width: 640px) { .juris-salva-abrir { max-width: 220px; } }

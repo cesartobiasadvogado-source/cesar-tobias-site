@@ -774,6 +774,69 @@ t('selecao: varias citacoes na ordem marcada, uma por paragrafo; limite, repetic
   assert.ok(ui.caixaMarcar('a', 'STJ:9').indexOf(' checked') !== -1 && ui.caixaMarcar('a', 'STJ:nao').indexOf(' checked') === -1);
 });
 
+t('pesquisas salvas: guarda base e filtros, repete igual, nao duplica, limite e armazenamento adulterado', async () => {
+  const guardado = {};
+  const localStorage = { getItem: (k) => (k in guardado ? guardado[k] : null), setItem: (k, v) => { guardado[k] = String(v); } };
+  const ctx = { window: {}, document: {}, sessionStorage: { getItem: () => '' }, localStorage, URLSearchParams };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'jurisprudencia-ui.js'), 'utf8'), ctx);
+  const ui = ctx.window.JurisprudenciaUI._interno;
+  const e = ui.estado;
+  // sem pesquisa nao salva
+  assert.strictEqual(ui.salvarPesquisa('x').ok, false);
+  Object.assign(e, { base: 'tjap', q: 'dano moral', orgao: 'TR', relator: 'FULANO', resultado: 'provido', de: '2026-01-01', ate: '2026-06-30', ordem: 'antigos', vigentes: '1', pagina: 3 });
+  const params = ui.paramsDaPesquisa();
+  assert.ok(params.indexOf('pagina') === -1, 'a pagina nao entra na pesquisa salva');
+  const r = ui.salvarPesquisa('  Dano moral   TR  ');
+  assert.ok(r.ok, r.aviso);
+  assert.strictEqual(ui.lerSalvas()[0].nome, 'Dano moral TR');
+  assert.strictEqual(ui.salvarPesquisa('de novo').ok, false, 'a mesma pesquisa nao entra duas vezes');
+  // outra pesquisa e depois volta a salva: tudo igual
+  Object.assign(e, { base: 'todas', q: 'outra', orgao: '', relator: '', resultado: '', de: '', ate: '', ordem: '' });
+  ui.aplicarParametros(ui.lerSalvas()[0].params);
+  assert.deepStrictEqual([e.base, e.q, e.orgao, e.relator, e.resultado, e.de, e.ate, e.ordem, e.vigentes],
+    ['tjap', 'dano moral', 'TR', 'FULANO', 'provido', '2026-01-01', '2026-06-30', 'antigos', '1']);
+  assert.strictEqual(ui.paramsDaPesquisa(), params);
+  // resumo nao mexe no estado atual
+  Object.assign(e, { base: '', q: 'Súmula 331', tribunal: 'TST', vigentes: '' });
+  const antes = ui.paramsDaPesquisa();
+  const resumo = ui.resumoPesquisa(params);
+  assert.ok(resumo.indexOf('dano moral') !== -1 && resumo.indexOf('TJAP') !== -1 && resumo.indexOf('Provido') !== -1, resumo);
+  assert.strictEqual(ui.paramsDaPesquisa(), antes);
+  assert.ok(antes.indexOf('base=precedentes') !== -1 && antes.indexOf('cancelados=1') !== -1, antes);
+  // valores estranhos na pesquisa salva voltam ao padrao
+  ui.aplicarParametros('base=xyz&resultado=toString&ordem=__proto__&de=2026-99&pagina=999');
+  assert.deepStrictEqual([e.base, e.resultado, e.ordem, e.de, e.pagina], ['todas', '', '', '', 50]);
+  // apagar
+  ui.apagarSalva(ui.lerSalvas()[0].id);
+  assert.strictEqual(ui.lerSalvas().length, 0);
+  // limite
+  for (let i = 0; i < ui.MAX_SALVAS; i++) { Object.assign(e, { base: 'acordaos', q: 'tema ' + i }); assert.ok(ui.salvarPesquisa('').ok); }
+  Object.assign(e, { q: 'uma a mais' });
+  assert.strictEqual(ui.salvarPesquisa('').ok, false);
+  assert.strictEqual(ui.lerSalvas().length, ui.MAX_SALVAS);
+  assert.strictEqual(ui.lerSalvas()[0].nome, 'tema ' + (ui.MAX_SALVAS - 1) + ' (acórdãos do STJ)', 'nome sugerido e a mais nova primeiro');
+  // armazenamento adulterado
+  guardado.juris_pesquisas_salvas = JSON.stringify([{ id: 1, nome: 'x', params: '' }, null, { id: 'a', nome: '<img src=x onerror=1>', params: 'q=x' }]);
+  assert.strictEqual(ui.lerSalvas().length, 1);
+  guardado.juris_pesquisas_salvas = '{quebrado';
+  assert.strictEqual(ui.lerSalvas().length, 0);
+});
+
+t('pesquisas salvas: nome escapado na tela', async () => {
+  const guardado = { juris_pesquisas_salvas: JSON.stringify([{ id: 'a"><b>', nome: '<img src=x onerror=1>', params: 'q=%3Cscript%3E' }]) };
+  const localStorage = { getItem: (k) => guardado[k] || null, setItem: (k, v) => { guardado[k] = v; } };
+  const alvo = { innerHTML: '' };
+  const ctx = { window: {}, document: {}, sessionStorage: { getItem: () => '' }, localStorage, URLSearchParams };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'jurisprudencia-ui.js'), 'utf8'), ctx);
+  const ui = ctx.window.JurisprudenciaUI._interno;
+  ui._raiz({ querySelector: (s) => (s === '#juris-salvas' ? alvo : null) });
+  ui.mostrarSalvas();
+  assert.ok(alvo.innerHTML.indexOf('<img') === -1 && alvo.innerHTML.indexOf('<b>') === -1 && alvo.innerHTML.indexOf('<script') === -1, alvo.innerHTML);
+  assert.ok(alvo.innerHTML.indexOf('&lt;img src=x onerror=1&gt;') !== -1);
+});
+
 (async () => {
   let falhas = 0;
   for (const { nome, fn } of fila) {

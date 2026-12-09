@@ -143,6 +143,7 @@
             '<p class="juris-info" id="juris-aviso-filtros"></p>' +
           '</form>' +
           '<p class="juris-info" id="juris-info">Carregando a base…</p>' +
+          '<div class="juris-salvas" id="juris-salvas"></div>' +
         '</div>' +
         '<div id="juris-todas" aria-live="polite"></div>' +
         '<div id="juris-resultados" aria-live="polite"></div>' +
@@ -573,6 +574,7 @@
     var alvo = raiz.querySelector('#juris-resultados');
     mostrarOficiais();
     guardarNoEndereco();
+    mostrarSalvas();
     atualizarContagem();
     var meu = ++pedidoBusca;
     if (ehTodas()) {
@@ -600,17 +602,174 @@
       });
   }
 
-  // Guarda a pesquisa no endereco (recarregar ou mandar o link abre a mesma pesquisa). Sem "base" = todas as bases.
+  // A pesquisa atual (palavras, base e filtros, sem a pagina) no mesmo formato do endereco. Sem "base" = todas
+  // as bases; cancelados ficam escondidos por padrao e so entram quando o advogado pede para ve-los.
+  var CAMPOS_PESQUISA = ['q', 'tribunal', 'especie', 'com_tese', 'orgao', 'relator', 'resultado', 'de', 'ate', 'ordem'];
+  function paramsDaPesquisa() {
+    var lista = [];
+    if (!ehTodas()) lista.push(['base', estado.base || 'precedentes']);
+    CAMPOS_PESQUISA.forEach(function (k) { if (estado[k]) lista.push([k, estado[k]]); });
+    if (estado.vigentes !== '1') lista.push(['cancelados', '1']);
+    return lista.map(function (kv) { return encodeURIComponent(kv[0]) + '=' + encodeURIComponent(kv[1]); }).join('&');
+  }
+
+  // Guarda a pesquisa no endereco (recarregar ou mandar o link abre a mesma pesquisa).
   function guardarNoEndereco() {
     try {
       var url = new URL(window.location.href);
-      ['q', 'tribunal', 'especie', 'com_tese', 'orgao', 'relator', 'resultado', 'de', 'ate', 'ordem'].forEach(function (k) { if (estado[k]) url.searchParams.set(k, estado[k]); else url.searchParams.delete(k); });
-      if (ehTodas()) url.searchParams.delete('base'); else url.searchParams.set('base', estado.base || 'precedentes');
-      // Cancelados ficam escondidos por padrao; o endereco so guarda quando o advogado pede para ve-los.
-      if (estado.vigentes === '1') url.searchParams.delete('cancelados'); else url.searchParams.set('cancelados', '1');
-      if (estado.pagina > 1 && !ehTodas()) url.searchParams.set('pagina', estado.pagina); else url.searchParams.delete('pagina');
+      // So mexe nos campos da pesquisa: outro parametro que estiver no endereco fica como esta.
+      CAMPOS_PESQUISA.concat(['base', 'cancelados', 'pagina']).forEach(function (k) { url.searchParams.delete(k); });
+      new URLSearchParams(paramsDaPesquisa()).forEach(function (v, k) { url.searchParams.set(k, v); });
+      if (estado.pagina > 1 && !ehTodas()) url.searchParams.set('pagina', estado.pagina);
       window.history.replaceState(null, '', url.toString());
     } catch (e) { /* navegador antigo: so nao guarda a pesquisa no endereco */ }
+  }
+
+  // Le uma pesquisa no formato do endereco (o proprio endereco ou uma pesquisa salva). Tudo que nao for
+  // reconhecido fica no padrao: o servidor confere de novo cada filtro.
+  function aplicarParametros(texto) {
+    var p;
+    try { p = new URLSearchParams(texto || ''); } catch (e) { return; }
+    estado.q = (p.get('q') || '').slice(0, 200);
+    estado.tribunal = (p.get('tribunal') || '').slice(0, 20);
+    estado.especie = (p.get('especie') || '').slice(0, 20);
+    estado.com_tese = p.get('com_tese') === '1' ? '1' : '';
+    estado.vigentes = p.get('cancelados') === '1' ? '' : '1';
+    // Sem "base" = todas as bases; "precedentes" = so os precedentes obrigatorios.
+    var b = p.get('base');
+    estado.base = ['acordaos', 'tjap', 'tnu'].indexOf(b) !== -1 ? b : b === 'precedentes' ? '' : 'todas';
+    estado.orgao = (p.get('orgao') || '').slice(0, 40);
+    estado.relator = (p.get('relator') || '').slice(0, 120);
+    estado.resultado = Object.prototype.hasOwnProperty.call(NOMES_RESULTADO, p.get('resultado')) ? p.get('resultado') : '';
+    estado.de = dataOk(p.get('de'));
+    estado.ate = dataOk(p.get('ate'));
+    estado.ordem = Object.prototype.hasOwnProperty.call(NOMES_ORDEM, p.get('ordem')) ? p.get('ordem') : '';
+    estado.pagina = Math.min(Math.max(parseInt(p.get('pagina'), 10) || 1, 1), 50);
+  }
+
+  // ---------- Pesquisas salvas: o advogado guarda a pesquisa (palavras, base e filtros) e repete com um clique ----------
+  // Ficam neste navegador (localStorage): nao mexem no banco. Outro computador ou o celular tem a sua propria lista.
+  var MAX_SALVAS = 30;
+  var CHAVE_SALVAS = 'juris_pesquisas_salvas';
+  var salvando = false;   // o campo do nome esta aberto
+  var avisoSalvas = '';
+  function lerSalvas() {
+    try {
+      var l = JSON.parse(localStorage.getItem(CHAVE_SALVAS) || '[]');
+      if (!Array.isArray(l)) return [];
+      return l.filter(function (s) { return s && typeof s.id === 'string' && typeof s.nome === 'string' && typeof s.params === 'string'; })
+        .map(function (s) { return { id: s.id.slice(0, 40), nome: s.nome.slice(0, 80), params: s.params.slice(0, 1200), criada: typeof s.criada === 'string' ? s.criada.slice(0, 30) : '' }; })
+        .slice(0, MAX_SALVAS);
+    } catch (e) { return []; }
+  }
+  function gravarSalvas(lista) {
+    try { localStorage.setItem(CHAVE_SALVAS, JSON.stringify(lista)); return true; } catch (e) { return false; }
+  }
+  function nomeDaBase(base) {
+    return base === 'todas' ? 'todas as bases' : base === 'acordaos' ? 'acórdãos do STJ' : base === 'tjap' ? 'acórdãos do TJAP' : base === 'tnu' ? 'acórdãos da TNU' : 'precedentes';
+  }
+  // Resumo legivel de uma pesquisa: "dano moral · acórdãos do TJAP · Turma Recursal · Provido · de 01/01/2026".
+  function resumoPesquisa(params) {
+    var guardado = {};
+    CAMPOS_PESQUISA.concat(['base', 'vigentes', 'pagina']).forEach(function (k) { guardado[k] = estado[k]; });
+    aplicarParametros(params);
+    var partes = [estado.q ? '“' + estado.q + '”' : 'sem palavras', nomeDaBase(estado.base)];
+    if (estado.tribunal) partes.push('tribunal ' + estado.tribunal);
+    if (estado.especie) partes.push('tipo ' + estado.especie);
+    if (estado.com_tese) partes.push('só com tese');
+    if (estado.vigentes !== '1') partes.push('com cancelados');
+    if (estado.orgao) partes.push('órgão ' + estado.orgao);
+    if (estado.relator) partes.push('relator ' + estado.relator);
+    if (estado.resultado) partes.push(NOMES_RESULTADO[estado.resultado]);
+    if (estado.de) partes.push('de ' + fmtData(estado.de));
+    if (estado.ate) partes.push('até ' + fmtData(estado.ate));
+    if (estado.ordem) partes.push(NOMES_ORDEM[estado.ordem].toLowerCase());
+    Object.keys(guardado).forEach(function (k) { estado[k] = guardado[k]; });
+    return partes.join(' · ');
+  }
+  // Nome sugerido: as palavras pesquisadas e, fora de "todas as bases", a base.
+  function nomeSugerido() {
+    var n = estado.q || 'Pesquisa sem palavras';
+    if (!ehTodas()) n += ' (' + nomeDaBase(estado.base) + ')';
+    return n.slice(0, 80);
+  }
+  function temPesquisa() {
+    return !!(estado.q || estado.tribunal || estado.especie || estado.orgao || estado.relator || estado.resultado || estado.de || estado.ate);
+  }
+  // Devolve { ok, aviso }.
+  function salvarPesquisa(nome) {
+    var params = paramsDaPesquisa();
+    if (!temPesquisa()) return { ok: false, aviso: 'Faça uma pesquisa antes de salvar.' };
+    var lista = lerSalvas();
+    var igual = lista.filter(function (s) { return s.params === params; })[0];
+    if (igual) return { ok: false, aviso: 'Esta pesquisa já está salva como “' + igual.nome + '”.' };
+    if (lista.length >= MAX_SALVAS) return { ok: false, aviso: 'Limite de ' + MAX_SALVAS + ' pesquisas salvas: apague alguma para salvar outra.' };
+    var limpo = String(nome || '').replace(/\s+/g, ' ').trim().slice(0, 80) || nomeSugerido();
+    var id = 's' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+    lista.unshift({ id: id, nome: limpo, params: params, criada: new Date().toISOString() });
+    if (!gravarSalvas(lista)) return { ok: false, aviso: 'Este navegador não deixou guardar a pesquisa (armazenamento cheio ou bloqueado).' };
+    return { ok: true, aviso: 'Pesquisa salva como “' + limpo + '”.' };
+  }
+  function apagarSalva(id) {
+    gravarSalvas(lerSalvas().filter(function (s) { return s.id !== id; }));
+  }
+  function mostrarSalvas() {
+    if (!raiz) return;
+    var alvo = raiz.querySelector('#juris-salvas');
+    if (!alvo) return;
+    var lista = lerSalvas();
+    var atual = paramsDaPesquisa();
+    var jaSalva = lista.some(function (s) { return s.params === atual; });
+    var html = '<div class="juris-salvas-topo">' +
+      '<span class="juris-bloco-rotulo">Pesquisas salvas' + (lista.length ? ' (' + lista.length + ')' : '') + '</span>' +
+      (salvando ? '' : '<button type="button" class="juris-limpar juris-salvar-abrir"' + (temPesquisa() && !jaSalva ? '' : ' disabled') +
+        ' title="' + (jaSalva ? 'Esta pesquisa já está salva' : 'Guarda as palavras, a base e os filtros desta pesquisa') + '">' + (jaSalva ? 'Pesquisa já salva' : 'Salvar esta pesquisa') + '</button>') +
+    '</div>';
+    if (salvando) {
+      html += '<form class="juris-salvar-form" id="juris-salvar-form">' +
+        '<label class="juris-salvar-rotulo" for="juris-salvar-nome">Nome da pesquisa</label>' +
+        '<input id="juris-salvar-nome" class="juris-campo juris-salvar-nome" type="text" maxlength="80" value="' + esc(nomeSugerido()) + '">' +
+        '<button type="submit" class="juris-botao">Salvar</button>' +
+        '<button type="button" class="juris-limpar juris-salvar-cancelar">Cancelar</button>' +
+        '<p class="juris-info juris-salvar-resumo">' + esc(resumoPesquisa(atual)) + '</p>' +
+      '</form>';
+    }
+    if (lista.length) {
+      html += '<ul class="juris-salvas-lista">' + lista.map(function (s) {
+        return '<li class="juris-salva' + (s.params === atual ? ' juris-salva-atual' : '') + '">' +
+          '<button type="button" class="juris-salva-abrir" data-id="' + esc(s.id) + '" title="' + esc(resumoPesquisa(s.params)) + '">' + esc(s.nome) + '</button>' +
+          '<button type="button" class="juris-salva-apagar" data-id="' + esc(s.id) + '" aria-label="Apagar a pesquisa salva ' + esc(s.nome) + '" title="Apagar esta pesquisa salva">×</button>' +
+        '</li>';
+      }).join('') + '</ul>';
+    } else if (!salvando) {
+      html += '<p class="juris-info juris-salvas-vazio">Faça uma pesquisa e clique em “Salvar esta pesquisa” para repeti-la depois com um clique. Fica guardada neste navegador.</p>';
+    }
+    if (avisoSalvas) html += '<p class="juris-info juris-salvas-aviso" role="status">' + esc(avisoSalvas) + '</p>';
+    alvo.innerHTML = html;
+  }
+  // Clique numa pesquisa salva: volta a base e os filtros guardados e pesquisa de novo (os dados sao os de hoje).
+  function abrirSalva(id) {
+    var s = lerSalvas().filter(function (x) { return x.id === id; })[0];
+    if (!s) { avisoSalvas = 'Esta pesquisa não está mais salva.'; mostrarSalvas(); return; }
+    aplicarParametros(s.params);
+    estado.pagina = 1;
+    salvando = false;
+    avisoSalvas = '';
+    sincronizarCampos();
+    mostrarBase();
+    pesquisar(1);
+  }
+  // Leva o estado para os campos do formulario (os da base e do periodo ficam com mostrarBase).
+  function sincronizarCampos() {
+    raiz.querySelector('#juris-q').value = estado.q;
+    raiz.querySelector('#juris-com-tese').checked = estado.com_tese === '1';
+    raiz.querySelector('#juris-vigentes').checked = estado.vigentes === '1';
+    var selT = raiz.querySelector('#juris-tribunal');
+    var selE = raiz.querySelector('#juris-especie');
+    selT.value = estado.tribunal;
+    selE.value = estado.especie;
+    // Com a lista ja carregada, tribunal ou tipo que nao existe mais volta para "Todos".
+    if (estado.opcoes) { estado.tribunal = selT.value; estado.especie = selE.value; }
   }
 
   // ---------- Busca unica: quantos julgados a pesquisa acha em cada base ----------
@@ -787,6 +946,41 @@
       gravarMarcados();
       mostrarSelecao(aviso);
     });
+    var salvas = raiz.querySelector('#juris-salvas');
+    salvas.addEventListener('click', function (ev) {
+      if (ev.target.closest('.juris-salvar-abrir')) {
+        salvando = true; avisoSalvas = '';
+        mostrarSalvas();
+        var campo = raiz.querySelector('#juris-salvar-nome');
+        if (campo) { campo.focus(); campo.select(); }
+        return;
+      }
+      if (ev.target.closest('.juris-salvar-cancelar')) { salvando = false; avisoSalvas = ''; mostrarSalvas(); return; }
+      var abrir = ev.target.closest('.juris-salva-abrir');
+      if (abrir) { abrirSalva(abrir.getAttribute('data-id')); return; }
+      var apagar = ev.target.closest('.juris-salva-apagar');
+      if (apagar) {
+        var id = apagar.getAttribute('data-id');
+        var s = lerSalvas().filter(function (x) { return x.id === id; })[0];
+        if (s && window.confirm('Apagar a pesquisa salva “' + s.nome + '”?')) {
+          apagarSalva(id);
+          avisoSalvas = 'Pesquisa “' + s.nome + '” apagada.';
+          mostrarSalvas();
+        }
+      }
+    });
+    salvas.addEventListener('submit', function (ev) {
+      if (!ev.target.closest('#juris-salvar-form')) return;
+      ev.preventDefault();
+      var r = salvarPesquisa(raiz.querySelector('#juris-salvar-nome').value);
+      if (r.ok || !temPesquisa()) salvando = false;
+      avisoSalvas = r.aviso;
+      mostrarSalvas();
+    });
+    salvas.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape' && salvando) { salvando = false; avisoSalvas = ''; mostrarSalvas(); }
+    });
+
     var selecao = raiz.querySelector('#juris-selecao');
     selecao.addEventListener('toggle', function (ev) {
       if (ev.target.classList && ev.target.classList.contains('juris-selecao-lista')) estado.listaAberta = ev.target.open;
@@ -823,24 +1017,7 @@
     if (!elemento) return;
     raiz = elemento;
     raiz.innerHTML = htmlBase();
-    try {
-      var p = new URLSearchParams(window.location.search);
-      estado.q = (p.get('q') || '').slice(0, 200);
-      estado.tribunal = p.get('tribunal') || '';
-      estado.especie = p.get('especie') || '';
-      estado.com_tese = p.get('com_tese') === '1' ? '1' : '';
-      estado.vigentes = p.get('cancelados') === '1' ? '' : '1';
-      // Sem "base" no endereco = todas as bases; "precedentes" = so os precedentes obrigatorios.
-      var b = p.get('base');
-      estado.base = ['acordaos', 'tjap', 'tnu'].indexOf(b) !== -1 ? b : b === 'precedentes' ? '' : 'todas';
-      estado.orgao = (p.get('orgao') || '').slice(0, 40);
-      estado.relator = (p.get('relator') || '').slice(0, 120);
-      estado.resultado = NOMES_RESULTADO[p.get('resultado')] ? p.get('resultado') : '';
-      estado.de = dataOk(p.get('de'));
-      estado.ate = dataOk(p.get('ate'));
-      estado.ordem = NOMES_ORDEM[p.get('ordem')] ? p.get('ordem') : '';
-      estado.pagina = parseInt(p.get('pagina'), 10) || 1;
-    } catch (e) { /* sem parametros */ }
+    try { aplicarParametros(window.location.search); } catch (e) { /* sem parametros */ }
     estado.marcados = lerMarcados();
     raiz.querySelector('#juris-q').value = estado.q;
     raiz.querySelector('#juris-com-tese').checked = estado.com_tese === '1';
@@ -855,5 +1032,5 @@
     raiz.querySelector('#juris-q').focus();
   }
 
-  window.JurisprudenciaUI = { montar: montar, _interno: { termosParaDestacar: termosParaDestacar, radical: radical, destacar: destacar, definirDestaque: function (q) { termosAtuais = termosParaDestacar(q); }, fmtData: fmtData, textoParaCopiar: textoParaCopiar, cartao: cartao, cartaoAcordao: cartaoAcordao, citacaoAcordao: citacaoAcordao, textoMarcados: textoMarcados, marcar: marcar, desmarcar: desmarcar, lerMarcados: lerMarcados, caixaMarcar: caixaMarcar, MAX_MARCADOS: MAX_MARCADOS, mostrarContagem: mostrarContagem, estado: estado, _raiz: function (r) { raiz = r; }, SITES_OFICIAIS: SITES_OFICIAIS } };
+  window.JurisprudenciaUI = { montar: montar, _interno: { termosParaDestacar: termosParaDestacar, radical: radical, destacar: destacar, definirDestaque: function (q) { termosAtuais = termosParaDestacar(q); }, fmtData: fmtData, textoParaCopiar: textoParaCopiar, cartao: cartao, cartaoAcordao: cartaoAcordao, citacaoAcordao: citacaoAcordao, textoMarcados: textoMarcados, marcar: marcar, desmarcar: desmarcar, lerMarcados: lerMarcados, caixaMarcar: caixaMarcar, MAX_MARCADOS: MAX_MARCADOS, mostrarContagem: mostrarContagem, paramsDaPesquisa: paramsDaPesquisa, aplicarParametros: aplicarParametros, salvarPesquisa: salvarPesquisa, lerSalvas: lerSalvas, apagarSalva: apagarSalva, resumoPesquisa: resumoPesquisa, mostrarSalvas: mostrarSalvas, MAX_SALVAS: MAX_SALVAS, estado: estado, _raiz: function (r) { raiz = r; }, SITES_OFICIAIS: SITES_OFICIAIS } };
 })();
