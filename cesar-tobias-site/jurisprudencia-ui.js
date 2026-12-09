@@ -82,7 +82,7 @@
     return saida.replace(/\n+/g, '<br>');
   }
 
-  var estado = { base: '', q: '', tribunal: '', especie: '', com_tese: '', vigentes: '1', orgao: '', relator: '', de: '', ate: '', ordem: '', pagina: 1, ultimo: null, opcoes: null };
+  var estado = { base: 'todas', q: '', tribunal: '', especie: '', com_tese: '', vigentes: '1', orgao: '', relator: '', de: '', ate: '', ordem: '', pagina: 1, ultimo: null, opcoes: null, contagem: null, contagemChave: '' };
   var NOMES_ORDEM = { relevancia: 'Mais relevantes', recentes: 'Mais recentes', antigos: 'Mais antigos' };
   // Sem escolha do advogado: precedentes por relevancia; acordaos dos mais recentes aos mais antigos.
   function ordemPadrao() { return ehAcordaos() ? 'recentes' : 'relevancia'; }
@@ -112,7 +112,8 @@
               '<button type="submit" class="juris-botao">Pesquisar</button>' +
             '</div>' +
             '<div class="juris-bases" role="radiogroup" aria-label="Onde pesquisar">' +
-              '<label class="juris-check"><input type="radio" name="juris-base" value="" checked> Precedentes obrigatórios</label>' +
+              '<label class="juris-check"><input type="radio" name="juris-base" value="todas" checked> Todas as bases</label>' +
+              '<label class="juris-check"><input type="radio" name="juris-base" value=""> Precedentes obrigatórios</label>' +
               '<label class="juris-check"><input type="radio" name="juris-base" value="acordaos"> Acórdãos do STJ (últimos 12 meses)</label>' +
               '<label class="juris-check"><input type="radio" name="juris-base" value="tjap"> Acórdãos do TJAP (2º grau e Turmas Recursais)</label>' +
               '<label class="juris-check"><input type="radio" name="juris-base" value="tnu"> Acórdãos da TNU (desde 2017)</label>' +
@@ -133,7 +134,7 @@
               '<label>até <input type="date" id="juris-ate" min="1900-01-01" max="2100-12-31"></label>' +
               '<button type="button" class="juris-limpar" id="juris-limpar-periodo" hidden>Limpar período</button>' +
             '</div>' +
-            '<div class="juris-filtros">' +
+            '<div class="juris-filtros" id="juris-filtros-ordem">' +
               '<label>Ordem <select id="juris-ordem">' +
                 '<option value="relevancia">Mais relevantes</option><option value="recentes">Mais recentes</option><option value="antigos">Mais antigos</option>' +
               '</select></label>' +
@@ -142,6 +143,7 @@
           '</form>' +
           '<p class="juris-info" id="juris-info">Carregando a base…</p>' +
         '</div>' +
+        '<div id="juris-todas" aria-live="polite"></div>' +
         '<div id="juris-resultados" aria-live="polite"></div>' +
         '<div id="juris-oficiais"></div>' +
       '</div>';
@@ -164,6 +166,7 @@
   }
 
   function ehAcordaos() { return estado.base === 'acordaos' || estado.base === 'tjap' || estado.base === 'tnu'; }
+  function ehTodas() { return estado.base === 'todas'; }
 
   // Os orgaos julgadores mudam com a base: Turmas e Secoes do STJ, ou Camara Unica e Turma Recursal do TJAP.
   function preencherOrgaos() {
@@ -207,7 +210,10 @@
     var alvo = raiz.querySelector('#juris-aviso-filtros');
     var base = baseAcordaosAtual();
     var aviso = '';
-    if (!ehAcordaos()) {
+    if (ehTodas()) {
+      aviso = 'A pesquisa procura em todas as bases ao mesmo tempo e mostra quantos julgados cada uma tem; clique numa delas para ver os julgados. ' +
+        'O período vale para os acórdãos (STJ e TNU pela data do julgamento; TJAP pela publicação no DJEN). Órgão julgador, relator e tipo ficam dentro de cada base.';
+    } else if (!ehAcordaos()) {
       aviso = 'Período e relator ficam nas bases de acórdãos: nos precedentes, a fonte quase nunca informa a data do julgamento e o relator. "Mais recentes" usa a data do julgamento quando existe e, se não, a da última atualização.';
     } else if (estado.base === 'tjap') {
       aviso = 'No TJAP, o período conta pela data de publicação no DJEN (a fonte não traz a data da sessão).';
@@ -225,6 +231,13 @@
     var alvo = raiz.querySelector('#juris-info');
     if (!dados) return;
     var info;
+    if (ehTodas()) {
+      var nAc = ['acordaos', 'acordaos_tjap', 'acordaos_tnu'].reduce(function (s, k) { return s + ((dados[k] && dados[k].total) || 0); }, 0);
+      info = 'Pesquisa ao mesmo tempo em ' + fmtNumero(dados.total || 0) + ' precedentes, súmulas e OJs e em ' + fmtNumero(nAc) +
+        ' acórdãos do STJ, do TJAP (2º grau e Turmas Recursais) e da TNU.';
+      alvo.textContent = info;
+      return;
+    }
     if (estado.base === 'tnu') {
       var u = dados.acordaos_tnu;
       if (!u || !u.total) { alvo.textContent = 'Os acórdãos da TNU ainda estão sendo carregados.'; return; }
@@ -255,12 +268,14 @@
   }
 
   function mostrarBase() {
-    raiz.querySelector('#juris-filtros-precedentes').hidden = ehAcordaos();
+    raiz.querySelector('#juris-filtros-precedentes').hidden = ehAcordaos() || ehTodas();
     raiz.querySelector('#juris-filtros-acordaos').hidden = !ehAcordaos();
-    raiz.querySelector('#juris-filtros-periodo').hidden = !ehAcordaos();
+    raiz.querySelector('#juris-filtros-periodo').hidden = !ehAcordaos() && !ehTodas();
+    // A ordem vale para a lista de cada base; a busca unica so conta.
+    raiz.querySelector('#juris-filtros-ordem').hidden = ehTodas();
     // A TNU e um orgao so: sem filtro de orgao julgador.
     raiz.querySelector('#juris-orgao-rotulo').hidden = estado.base === 'tnu';
-    raiz.querySelector('#juris-periodo-nome').textContent = estado.base === 'tjap' ? 'Publicados no DJEN' : 'Julgados';
+    raiz.querySelector('#juris-periodo-nome').textContent = estado.base === 'tjap' ? 'Publicados no DJEN' : ehTodas() ? 'Acórdãos do período' : 'Julgados';
     raiz.querySelector('#juris-ordem').value = ordemEscolhida();
     raiz.querySelector('#juris-de').value = estado.de;
     raiz.querySelector('#juris-ate').value = estado.ate;
@@ -460,6 +475,14 @@
     estado.pagina = pagina || 1;
     var alvo = raiz.querySelector('#juris-resultados');
     mostrarOficiais();
+    guardarNoEndereco();
+    atualizarContagem();
+    var meu = ++pedidoBusca;
+    if (ehTodas()) {
+      estado.ultimo = null;
+      alvo.innerHTML = estado.q ? '' : '<div class="empty-state"><div class="msg">Digite um assunto ou um número (tema, súmula, processo) e clique em Pesquisar: a pesquisa procura em todas as bases ao mesmo tempo.</div></div>';
+      return;
+    }
     var semFiltro = ehAcordaos() ? (!estado.orgao && !estado.relator && !estado.de && !estado.ate) : (!estado.tribunal && !estado.especie);
     if (!estado.q && semFiltro) {
       alvo.innerHTML = '<div class="empty-state"><div class="msg">' + (ehAcordaos()
@@ -468,23 +491,96 @@
       return;
     }
     alvo.innerHTML = '<div class="empty-state"><div class="msg">Pesquisando…</div></div>';
-    try {
-      var url = new URL(window.location.href);
-      ['base', 'q', 'tribunal', 'especie', 'com_tese', 'orgao', 'relator', 'de', 'ate', 'ordem'].forEach(function (k) { if (estado[k]) url.searchParams.set(k, estado[k]); else url.searchParams.delete(k); });
-      // Cancelados ficam escondidos por padrao; o endereco so guarda quando o advogado pede para ve-los.
-      if (estado.vigentes === '1') url.searchParams.delete('cancelados'); else url.searchParams.set('cancelados', '1');
-      if (estado.pagina > 1) url.searchParams.set('pagina', estado.pagina); else url.searchParams.delete('pagina');
-      window.history.replaceState(null, '', url.toString());
-    } catch (e) { /* navegador antigo: so nao guarda a pesquisa no endereco */ }
     var pedido = ehAcordaos()
       ? { base: 'acordaos', tribunal: estado.base === 'tjap' ? 'TJAP' : estado.base === 'tnu' ? 'TNU' : 'STJ', q: estado.q, orgao: estado.base === 'tnu' ? '' : estado.orgao,
           relator: estado.relator, de: estado.de, ate: estado.ate, ordem: estado.ordem, pagina: estado.pagina }
       : { q: estado.q, tribunal: estado.tribunal, especie: estado.especie, com_tese: estado.com_tese, vigentes: estado.vigentes, ordem: estado.ordem, pagina: estado.pagina };
     apiGet(pedido)
-      .then(mostrarResultados)
+      .then(function (dados) { if (meu === pedidoBusca) mostrarResultados(dados); })
       .catch(function (e) {
+        if (meu !== pedidoBusca) return;
         alvo.innerHTML = '<div class="empty-state"><div class="msg">' + esc(e.message || 'Não foi possível pesquisar agora.') + '</div></div>';
       });
+  }
+
+  // Guarda a pesquisa no endereco (recarregar ou mandar o link abre a mesma pesquisa). Sem "base" = todas as bases.
+  function guardarNoEndereco() {
+    try {
+      var url = new URL(window.location.href);
+      ['q', 'tribunal', 'especie', 'com_tese', 'orgao', 'relator', 'de', 'ate', 'ordem'].forEach(function (k) { if (estado[k]) url.searchParams.set(k, estado[k]); else url.searchParams.delete(k); });
+      if (ehTodas()) url.searchParams.delete('base'); else url.searchParams.set('base', estado.base || 'precedentes');
+      // Cancelados ficam escondidos por padrao; o endereco so guarda quando o advogado pede para ve-los.
+      if (estado.vigentes === '1') url.searchParams.delete('cancelados'); else url.searchParams.set('cancelados', '1');
+      if (estado.pagina > 1 && !ehTodas()) url.searchParams.set('pagina', estado.pagina); else url.searchParams.delete('pagina');
+      window.history.replaceState(null, '', url.toString());
+    } catch (e) { /* navegador antigo: so nao guarda a pesquisa no endereco */ }
+  }
+
+  // ---------- Busca unica: quantos julgados a pesquisa acha em cada base ----------
+  // A contagem fica no topo em todas as bases, para o advogado pular de um tribunal a outro com um clique.
+  // So vai ao banco quando as palavras, o periodo ou os filtros que mudam a contagem mudam.
+  var pedidoContagem = 0;
+  var pedidoBusca = 0; // so a resposta da ultima pesquisa aparece (troca rapida de base)
+  function chaveContagem() { return [estado.q, estado.de, estado.ate, estado.vigentes, estado.com_tese].join('|'); }
+  function atualizarContagem() {
+    var alvo = raiz.querySelector('#juris-todas');
+    if (!estado.q) { alvo.innerHTML = ''; estado.contagem = null; estado.contagemChave = ''; return; }
+    var chave = chaveContagem();
+    if (estado.contagem && estado.contagemChave === chave) { mostrarContagem(estado.contagem); return; }
+    var meu = ++pedidoContagem;
+    if (ehTodas()) alvo.innerHTML = '<div class="empty-state"><div class="msg">Pesquisando em todas as bases…</div></div>';
+    apiGet({ acao: 'contagem', q: estado.q, de: estado.de, ate: estado.ate, vigentes: estado.vigentes, com_tese: estado.com_tese })
+      .then(function (dados) {
+        if (meu !== pedidoContagem) return;
+        estado.contagem = dados; estado.contagemChave = chave;
+        mostrarContagem(dados);
+      })
+      .catch(function (e) {
+        if (meu !== pedidoContagem) return;
+        alvo.innerHTML = ehTodas() ? '<div class="empty-state"><div class="msg">' + esc(e.message || 'Não foi possível pesquisar agora.') + '</div></div>' : '';
+      });
+  }
+
+  function botaoBase(base, tribunal, rotulo, total) {
+    var atual = !ehTodas() && estado.base === base && (base !== '' || (estado.tribunal || '') === (tribunal || ''));
+    return '<button type="button" class="juris-base-chip' + (atual ? ' juris-base-atual' : '') + '" data-base="' + esc(base) + '"' +
+      (tribunal ? ' data-tribunal="' + esc(tribunal) + '"' : '') + (total ? '' : ' disabled') + (atual ? ' aria-current="true"' : '') + '>' +
+      esc(rotulo) + ' <strong>' + fmtNumero(total) + '</strong></button>';
+  }
+  var BASE_DO_TRIBUNAL = { STJ: 'acordaos', TJAP: 'tjap', TNU: 'tnu' };
+  var NOME_ACORDAOS = { STJ: 'STJ', TJAP: 'TJAP', TNU: 'TNU' };
+  function mostrarContagem(dados) {
+    var alvo = raiz.querySelector('#juris-todas');
+    var periodo = (dados.de || dados.ate) ? ' (acórdãos ' + (dados.de && dados.ate ? 'de ' + fmtData(dados.de) + ' a ' + fmtData(dados.ate) : dados.de ? 'desde ' + fmtData(dados.de) : 'até ' + fmtData(dados.ate)) + ')' : '';
+    var prec = dados.precedentes || { total: 0, tribunais: [] };
+    var linhaPrec = botaoBase('', '', 'Todos', prec.total) + (prec.tribunais || []).map(function (t) { return botaoBase('', t.codigo, t.nome, t.total); }).join('');
+    var linhaAc = (dados.acordaos || []).map(function (a) { return BASE_DO_TRIBUNAL[a.tribunal] ? botaoBase(BASE_DO_TRIBUNAL[a.tribunal], '', NOME_ACORDAOS[a.tribunal], a.total) : ''; }).join('');
+    var rodape = !dados.total
+      ? 'Nada encontrado em nenhuma base. Tente outras palavras, tire o período ou use os sites oficiais abaixo.'
+      : ehTodas() ? 'Clique numa base para ver os julgados.'
+      : 'Os números de cada base não contam os filtros de órgão julgador, relator e tipo.';
+    alvo.innerHTML = '<div class="panel juris-todas">' +
+      '<p class="juris-bloco-rotulo">' + fmtNumero(dados.total || 0) + (dados.total === 1 ? ' resultado' : ' resultados') + ' para “' + esc(dados.q || estado.q) + '” em todas as bases' + esc(periodo) + '</p>' +
+      '<div class="juris-todas-linha"><span class="juris-todas-nome">Precedentes obrigatórios e súmulas</span>' + linhaPrec + '</div>' +
+      '<div class="juris-todas-linha"><span class="juris-todas-nome">Acórdãos</span>' + linhaAc + '</div>' +
+      '<p class="juris-info">' + esc(rodape) + '</p>' +
+    '</div>';
+  }
+
+  // Clique numa contagem: abre aquela base com a mesma pesquisa (e, nos precedentes, so o tribunal clicado).
+  function irParaBase(base, tribunal) {
+    estado.base = base;
+    estado.orgao = '';
+    estado.relator = ''; // cada tribunal tem os seus relatores
+    if (base === '') {
+      estado.tribunal = tribunal || '';
+      estado.especie = '';
+      raiz.querySelector('#juris-tribunal').value = estado.tribunal;
+      raiz.querySelector('#juris-especie').value = '';
+    }
+    mostrarBase();
+    var form = raiz.querySelector('#juris-form');
+    form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit'));
   }
 
   // Datas do periodo: so AAAA-MM-DD validas; invertidas, destroca (o servidor confere de novo).
@@ -529,6 +625,12 @@
         navigator.clipboard.writeText(estado.q).catch(function () { /* sem area de transferencia: o site abre mesmo assim */ });
       }
     });
+    raiz.querySelector('#juris-todas').addEventListener('click', function (ev) {
+      var b = ev.target.closest('.juris-base-chip');
+      if (!b || b.disabled) return;
+      irParaBase(b.getAttribute('data-base') || '', b.getAttribute('data-tribunal') || '');
+      raiz.querySelector('#juris-resultados').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
     // A ordem escolhida pelo advogado vale para todas as bases, ate ele trocar de novo.
     raiz.querySelector('#juris-ordem').addEventListener('change', function () {
       estado.ordem = NOMES_ORDEM[this.value] ? this.value : '';
@@ -568,7 +670,9 @@
       estado.especie = p.get('especie') || '';
       estado.com_tese = p.get('com_tese') === '1' ? '1' : '';
       estado.vigentes = p.get('cancelados') === '1' ? '' : '1';
-      estado.base = ['acordaos', 'tjap', 'tnu'].indexOf(p.get('base')) !== -1 ? p.get('base') : '';
+      // Sem "base" no endereco = todas as bases; "precedentes" = so os precedentes obrigatorios.
+      var b = p.get('base');
+      estado.base = ['acordaos', 'tjap', 'tnu'].indexOf(b) !== -1 ? b : b === 'precedentes' ? '' : 'todas';
       estado.orgao = (p.get('orgao') || '').slice(0, 40);
       estado.relator = (p.get('relator') || '').slice(0, 120);
       estado.de = dataOk(p.get('de'));
@@ -588,5 +692,5 @@
     raiz.querySelector('#juris-q').focus();
   }
 
-  window.JurisprudenciaUI = { montar: montar, _interno: { termosParaDestacar: termosParaDestacar, radical: radical, destacar: destacar, definirDestaque: function (q) { termosAtuais = termosParaDestacar(q); }, fmtData: fmtData, textoParaCopiar: textoParaCopiar, cartao: cartao, cartaoAcordao: cartaoAcordao, citacaoAcordao: citacaoAcordao, SITES_OFICIAIS: SITES_OFICIAIS } };
+  window.JurisprudenciaUI = { montar: montar, _interno: { termosParaDestacar: termosParaDestacar, radical: radical, destacar: destacar, definirDestaque: function (q) { termosAtuais = termosParaDestacar(q); }, fmtData: fmtData, textoParaCopiar: textoParaCopiar, cartao: cartao, cartaoAcordao: cartaoAcordao, citacaoAcordao: citacaoAcordao, mostrarContagem: mostrarContagem, estado: estado, _raiz: function (r) { raiz = r; }, SITES_OFICIAIS: SITES_OFICIAIS } };
 })();

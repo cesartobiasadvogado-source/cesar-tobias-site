@@ -46,3 +46,14 @@
 .juris-limpar[hidden], .juris-filtros label[hidden] { display: none; }
 #juris-aviso-filtros { margin-top: 8px; }
 .juris-destaque { background: rgba(255, 196, 0, .38); color: inherit; border-radius: 2px; padding: 0 1px; }
+/* Busca unica: contagem de resultados por base, clicavel. */
+.juris-todas { padding: 14px 20px; }
+.juris-todas .juris-bloco-rotulo { margin: 0 0 10px; }
+.juris-todas-linha { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; }
+.juris-todas-nome { font-size: 13px; color: var(--ink-soft); min-width: 230px; }
+.juris-base-chip { font: inherit; font-size: 14px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); cursor: pointer; }
+.juris-base-chip strong { color: var(--accent); margin-left: 2px; }
+.juris-base-chip:hover:not([disabled]) { border-color: var(--accent); }
+.juris-base-chip[disabled] { opacity: .45; cursor: default; }
+.juris-base-atual { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+@media (max-width: 640px) { .juris-todas { padding: 14px; } .juris-todas-nome { min-width: 0; width: 100%; } }

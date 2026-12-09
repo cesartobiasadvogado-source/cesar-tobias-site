@@ -228,22 +228,18 @@ function numeroPesquisado(termo) {
   return { numero: String(parseInt(m[2], 10)), especie: ESPECIE_POR_PALAVRA[palavra] || null };
 }
 
-async function buscar(query) {
+// Condicoes da pesquisa nos precedentes (a lista e a contagem da busca unica usam exatamente as mesmas).
+// semFiltroTribunal: na busca unica, o tribunal e o tipo nao valem (a contagem ja vem separada por tribunal).
+function condicoesPrecedentes(query, params, semFiltroTribunal) {
   const termo = String(query.q || '').trim().slice(0, MAX_TERMO);
-  const tribunal = Object.prototype.hasOwnProperty.call(TRIBUNAIS, query.tribunal) ? query.tribunal : null;
-  let especie = Object.prototype.hasOwnProperty.call(ESPECIES, query.especie) ? query.especie : null;
+  const tribunal = !semFiltroTribunal && Object.prototype.hasOwnProperty.call(TRIBUNAIS, query.tribunal) ? query.tribunal : null;
+  let especie = !semFiltroTribunal && Object.prototype.hasOwnProperty.call(ESPECIES, query.especie) ? query.especie : null;
   const comTese = query.com_tese === '1';
-  // Precedentes: relevancia (padrao), ou pela data (julgamento quando a fonte traz; senao, a ultima atualizacao).
-  const ordem = ordemPedida(query) || 'relevancia';
   const soVigentes = query.vigentes === '1';
-  let pagina = parseInt(query.pagina, 10);
-  if (!isFinite(pagina) || pagina < 1) pagina = 1;
-  if (pagina > MAX_PAGINA) pagina = MAX_PAGINA;
   const pedidoNumero = termo ? numeroPesquisado(termo) : null;
   const numero = pedidoNumero ? pedidoNumero.numero : null;
   if (pedidoNumero && pedidoNumero.especie && !especie) especie = pedidoNumero.especie;
 
-  const params = [];
   const condicoes = [];
   let rank = '';
   let consulta = '';
@@ -261,6 +257,18 @@ async function buscar(query) {
   else if (especie) { params.push(especie); condicoes.push('p.especie = $' + params.length); }
   if (comTese) condicoes.push("coalesce(p.tese, '') <> ''");
   if (soVigentes) condicoes.push("coalesce(p.situacao, '') !~* '^cancelad'");
+  return { condicoes, consulta, rank };
+}
+
+async function buscar(query) {
+  // Precedentes: relevancia (padrao), ou pela data (julgamento quando a fonte traz; senao, a ultima atualizacao).
+  const ordem = ordemPedida(query) || 'relevancia';
+  let pagina = parseInt(query.pagina, 10);
+  if (!isFinite(pagina) || pagina < 1) pagina = 1;
+  if (pagina > MAX_PAGINA) pagina = MAX_PAGINA;
+
+  const params = [];
+  const { condicoes, consulta, rank } = condicoesPrecedentes(query, params, false);
   params.push(String(POR_PAGINA));
   const limite = '$' + params.length;
   params.push(String((pagina - 1) * POR_PAGINA));
@@ -357,21 +365,19 @@ function processoPesquisado(termo) {
   return n.length >= 1 && n.length <= 15 ? n : null;
 }
 
-async function buscarAcordaos(query) {
+// Condicoes da pesquisa nos acordaos de um tribunal (a lista e a contagem da busca unica usam exatamente as mesmas).
+// Na busca unica (semOrgaoRelator), orgao e relator nao valem: cada tribunal tem os seus.
+function condicoesAcordaos(query, tribunal, params, semOrgaoRelator) {
   const termo = String(query.q || '').trim().slice(0, MAX_TERMO);
-  const tribunal = TRIBUNAIS_ACORDAO.indexOf(String(query.tribunal || '')) !== -1 ? String(query.tribunal) : 'STJ';
   // A TNU e um orgao so: nao tem filtro de orgao julgador.
   const listaOrgaos = tribunal === 'TJAP' ? ORGAOS_TJAP : tribunal === 'TNU' ? [] : ORGAOS_ACORDAO;
-  const orgao = listaOrgaos.indexOf(String(query.orgao || '')) !== -1 ? String(query.orgao) : null;
-  let pagina = parseInt(query.pagina, 10);
-  if (!isFinite(pagina) || pagina < 1) pagina = 1;
-  if (pagina > MAX_PAGINA) pagina = MAX_PAGINA;
+  const orgao = !semOrgaoRelator && listaOrgaos.indexOf(String(query.orgao || '')) !== -1 ? String(query.orgao) : null;
   const tema = tribunal === 'STJ' ? /^\s*tema\s*(?:n[ºo°.]*)?\s*(\d{1,6})\s*$/i.exec(termo) : null;
   const cnj = tribunal === 'TJAP' || tribunal === 'TNU' ? processoCnj(termo) : null;
   const numero = termo && !tema && tribunal === 'STJ' ? processoPesquisado(termo) : null;
 
-  const params = [tribunal];
-  const condicoes = ['a.tribunal = $1'];
+  params.push(tribunal);
+  const condicoes = ['a.tribunal = $' + params.length];
   let indiceTermo = 0;
   if (cnj) {
     params.push(cnj);
@@ -393,7 +399,7 @@ async function buscarAcordaos(query) {
   const { de, ate } = periodo(query);
   if (de) { params.push(de); condicoes.push(colunaData + ' >= $' + params.length + '::date'); }
   if (ate) { params.push(ate); condicoes.push(colunaData + ' <= $' + params.length + '::date'); }
-  const relator = relatorPedido(query.relator);
+  const relator = semOrgaoRelator ? null : relatorPedido(query.relator);
   if (relator) {
     const nomes = [relator].concat(Object.keys(APELIDOS_RELATOR).filter((k) => APELIDOS_RELATOR[k] === relator));
     const ou = [];
@@ -405,6 +411,16 @@ async function buscarAcordaos(query) {
     });
     condicoes.push('EXISTS (SELECT 1 FROM (SELECT upper(public.f_unaccent(a.relator)) AS chave) r WHERE ' + ou.join(' OR ') + ')');
   }
+  return { condicoes, indiceTermo, colunaData, de, ate, relator };
+}
+
+async function buscarAcordaos(query) {
+  const tribunal = TRIBUNAIS_ACORDAO.indexOf(String(query.tribunal || '')) !== -1 ? String(query.tribunal) : 'STJ';
+  let pagina = parseInt(query.pagina, 10);
+  if (!isFinite(pagina) || pagina < 1) pagina = 1;
+  if (pagina > MAX_PAGINA) pagina = MAX_PAGINA;
+  const params = [];
+  const { condicoes, indiceTermo, colunaData, de, ate, relator } = condicoesAcordaos(query, tribunal, params, false);
   const termoTexto = indiceTermo > 0;
   let ordem = ordemPedida(query) || 'recentes';
   if (ordem === 'relevancia' && !termoTexto) ordem = 'recentes'; // sem palavras nao ha o que pesar
@@ -442,6 +458,63 @@ async function buscarAcordaos(query) {
     base: 'acordaos', tribunal, total, pagina, por_pagina: POR_PAGINA, ordem, de, ate, relator,
     relevancia_parcial: ordem === 'relevancia' && total > LIMITE_RELEVANCIA, limite_relevancia: LIMITE_RELEVANCIA,
     resultados: linhas.map(montarAcordao),
+  };
+}
+
+// ---------- Busca unica (acao=contagem): quantos resultados a pesquisa acha em cada base ----------
+// Uma so ida ao banco (UNION ALL), com as mesmas condicoes que cada base usa ao listar, para o numero da contagem
+// bater com o que o advogado ve ao clicar. Medido em 09/12/2026: "dano moral" 6 ms; "recurso" (93 mil acordaos) ~85 ms.
+// Sem palavras nao ha contagem (seria contar o banco inteiro a cada abertura da tela).
+async function contarTodas(query) {
+  const termo = String(query.q || '').trim().slice(0, MAX_TERMO);
+  const { de, ate } = periodo(query);
+  const vazio = {
+    base: 'todas', q: termo, de, ate, total: 0,
+    precedentes: { total: 0, tribunais: [] },
+    acordaos: TRIBUNAIS_ACORDAO.map((t) => ({ tribunal: t, total: 0 })),
+  };
+  if (!termo) return vazio;
+  const params = [];
+  const partes = [];
+  const p = condicoesPrecedentes(query, params, true);
+  partes.push("SELECT 'precedente' AS base, p.tribunal, count(*) AS n FROM precedente p" + p.consulta +
+    (p.condicoes.length ? ' WHERE ' + p.condicoes.join(' AND ') : '') + ' GROUP BY p.tribunal');
+  // Tribunais em que a pesquisa e por palavras: uma consulta so, agrupada, para o banco usar o indice de busca.
+  // (Separada por tribunal, o banco escolheu ler a TNU inteira recalculando o texto: "recurso" levou 1,8 s.)
+  // Tribunais em que o termo e um numero (tema do STJ, processo): a mesma condicao da lista daquele tribunal.
+  const porPalavras = TRIBUNAIS_ACORDAO.filter((t) => condicoesAcordaos(query, t, [], true).indiceTermo > 0);
+  TRIBUNAIS_ACORDAO.filter((t) => porPalavras.indexOf(t) === -1).forEach((t) => {
+    const c = condicoesAcordaos(query, t, params, true);
+    partes.push("SELECT 'acordao' AS base, a.tribunal, count(*) AS n FROM acordao a WHERE " + c.condicoes.join(' AND ') + ' GROUP BY a.tribunal');
+  });
+  if (porPalavras.length) {
+    params.push('{' + porPalavras.join(',') + '}');
+    const cond = ['a.tribunal = ANY($' + params.length + '::text[])'];
+    params.push(termo);
+    cond.push(BUSCA_ACORDAO + " @@ websearch_to_tsquery('portuguese', public.f_unaccent($" + params.length + '))');
+    // Mesma data de cada base que a lista usa: TJAP pela publicacao no DJEN; STJ e TNU pelo julgamento.
+    const data = "(CASE WHEN a.tribunal = 'TJAP' THEN a.data_publicacao ELSE a.data_julgamento END)";
+    if (de) { params.push(de); cond.push(data + ' >= $' + params.length + '::date'); }
+    if (ate) { params.push(ate); cond.push(data + ' <= $' + params.length + '::date'); }
+    partes.push("SELECT 'acordao' AS base, a.tribunal, count(*) AS n FROM acordao a WHERE " + cond.join(' AND ') + ' GROUP BY a.tribunal');
+  }
+  const linhas = await consultar(partes.join(' UNION ALL '), params);
+  const porTribunal = {};
+  const acordaos = {};
+  linhas.forEach((l) => {
+    const n = parseInt(l.n, 10) || 0;
+    if (l.base === 'precedente') porTribunal[l.tribunal] = (porTribunal[l.tribunal] || 0) + n;
+    else if (l.base === 'acordao') acordaos[l.tribunal] = (acordaos[l.tribunal] || 0) + n;
+  });
+  // Tribunais na ordem do painel (STF, STJ, TST...), so os que acharam algo.
+  const tribunais = Object.keys(TRIBUNAIS).filter((c) => porTribunal[c]).map((c) => ({ codigo: c, nome: TRIBUNAIS[c], total: porTribunal[c] }));
+  const totalPrecedentes = tribunais.reduce((s, x) => s + x.total, 0);
+  const listaAcordaos = TRIBUNAIS_ACORDAO.map((t) => ({ tribunal: t, total: acordaos[t] || 0 }));
+  return {
+    base: 'todas', q: termo, de, ate,
+    total: totalPrecedentes + listaAcordaos.reduce((s, x) => s + x.total, 0),
+    precedentes: { total: totalPrecedentes, tribunais },
+    acordaos: listaAcordaos,
   };
 }
 
@@ -607,6 +680,7 @@ const handler = async (req, res) => {
   const query = req.query || {};
   try {
     if (query.acao === 'opcoes') { res.status(200).json(await opcoes()); return; }
+    if (query.acao === 'contagem') { res.status(200).json(await contarTodas(query)); return; }
     res.status(200).json(query.base === 'acordaos' ? await buscarAcordaos(query) : await buscar(query));
   } catch (e) {
     res.status(502).json({ erro: 'Não foi possível consultar a jurisprudência agora. Tente de novo.' });
@@ -614,4 +688,4 @@ const handler = async (req, res) => {
 };
 
 module.exports = handler;
-module.exports._interno = { dataValida, periodo, chaveRelator, relatoresDoTexto, relatorPedido, agruparRelatores, nomeLegivel, formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, classeCurta, linkAcordaoStj, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };
+module.exports._interno = { contarTodas, dataValida, periodo, chaveRelator, relatoresDoTexto, relatorPedido, agruparRelatores, nomeLegivel, formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, classeCurta, linkAcordaoStj, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };

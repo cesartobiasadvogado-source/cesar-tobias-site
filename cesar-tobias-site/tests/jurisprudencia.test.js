@@ -611,6 +611,86 @@ t('tela: destaca as palavras pesquisadas (plural, acento, maiuscula), ignora as 
   assert.strictEqual(ui.destacar('Tema 1474 <b>'), 'Tema 1474 &lt;b&gt;');
 });
 
+t('busca unica: uma ida ao banco, mesmas condicoes de cada base, contagem por tribunal', async () => {
+  interno.limparCache();
+  const linhas = [
+    { base: 'precedente', tribunal: 'STJ', n: '36' }, { base: 'precedente', tribunal: 'STF', n: '5' },
+    { base: 'precedente', tribunal: 'TRT08', n: '1' }, { base: 'acordao', tribunal: 'STJ', n: '2230' },
+    { base: 'acordao', tribunal: 'TJAP', n: '1651' },
+  ];
+  const c = falsoFetch({ linhas });
+  const r = res();
+  await handler(req({ acao: 'contagem', q: 'dano moral', vigentes: '1', de: '2026-12-31', ate: '2026-01-01', tribunal: 'STF', especie: 'SUM', orgao: 'TERCEIRA TURMA', relator: 'NANCY ANDRIGHI' }), r);
+  assert.strictEqual(r.codigo, 200);
+  assert.strictEqual(c.neon.length, 1);
+  const { query, params } = c.neon[0].corpo;
+  // duas partes: precedentes + acordaos dos tres tribunais numa consulta agrupada (o banco usa o indice de busca)
+  assert.strictEqual(query.split(' UNION ALL ').length, 2);
+  assert.ok(params.indexOf('{STJ,TJAP,TNU}') !== -1);
+  assert.ok(query.indexOf("!~* '^cancelad'") !== -1, 'cancelados fora, como na lista');
+  // tribunal/tipo dos precedentes, orgao e relator dos acordaos nao entram na contagem
+  assert.ok(params.indexOf('SUM') === -1 && params.indexOf('TERCEIRA TURMA') === -1 && params.indexOf('NANCY ANDRIGHI') === -1);
+  assert.ok(query.indexOf('a.orgao_julgador =') === -1 && query.indexOf('r.chave') === -1);
+  // periodo destrocado e aplicado com a data de cada base (TJAP = publicacao no DJEN)
+  assert.ok(query.indexOf("(CASE WHEN a.tribunal = 'TJAP' THEN a.data_publicacao ELSE a.data_julgamento END) >=") !== -1);
+  assert.ok(params.indexOf('2026-01-01') !== -1 && params.indexOf('2026-12-31') !== -1);
+  assert.ok(query.indexOf('dano moral') === -1, 'o termo vai como parametro, nunca no SQL');
+  const d = r.corpo;
+  assert.strictEqual(d.base, 'todas');
+  assert.strictEqual(d.de, '2026-01-01');
+  assert.strictEqual(d.precedentes.total, 42);
+  assert.deepStrictEqual(d.precedentes.tribunais.map((x) => x.nome + ':' + x.total), ['STF:5', 'STJ:36', 'TRT8:1']);
+  assert.deepStrictEqual(d.acordaos.map((x) => x.tribunal + ':' + x.total), ['STJ:2230', 'TJAP:1651', 'TNU:0']);
+  assert.strictEqual(d.total, 42 + 2230 + 1651);
+});
+
+t('busca unica: numero de tema vai para o numero do precedente e o tema do STJ; numero CNJ para TJAP e TNU (igual a lista de cada base)', async () => {
+  interno.limparCache();
+  let c = falsoFetch({ linhas: [] });
+  let r = res();
+  await handler(req({ acao: 'contagem', q: 'Tema 1474' }), r);
+  let q = c.neon[0].corpo.query;
+  assert.ok(q.indexOf('p.numero =') !== -1 && q.indexOf('a.tema =') !== -1);
+  assert.ok(c.neon[0].corpo.params.indexOf('{TJAP,TNU}') !== -1, 'TJAP e TNU seguem por palavras, juntos');
+  interno.limparCache();
+  c = falsoFetch({ linhas: [] });
+  r = res();
+  await handler(req({ acao: 'contagem', q: '6000001-00.2026.8.03.0001' }), r);
+  q = c.neon[0].corpo.query;
+  assert.strictEqual(q.split('a.numero_processo = ').length - 1, 2, 'TJAP e TNU pelo CNJ (no STJ, como na lista, vira pesquisa por palavras)');
+  assert.ok(c.neon[0].corpo.params.indexOf('6000001-00.2026.8.03.0001') !== -1);
+});
+
+t('busca unica: sem palavras nao consulta o banco', async () => {
+  interno.limparCache();
+  const c = falsoFetch({ linhas: [] });
+  const r = res();
+  await handler(req({ acao: 'contagem', q: '   ', de: '2026-01-01' }), r);
+  assert.strictEqual(r.codigo, 200);
+  assert.strictEqual(c.neon.length, 0);
+  assert.strictEqual(r.corpo.total, 0);
+});
+
+t('tela: contagem da busca unica escapa o termo, desliga base sem resultado e marca a base aberta', async () => {
+  const ctx = { window: {}, document: {}, sessionStorage: { getItem: () => '' } };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'jurisprudencia-ui.js'), 'utf8'), ctx);
+  const ui = ctx.window.JurisprudenciaUI._interno;
+  const caixa = { innerHTML: '' };
+  const raizFalsa = { querySelector: (sel) => (sel === '#juris-todas' ? caixa : null) };
+  const dados = { q: '<b>x</b>', total: 3, de: '2026-01-01', ate: null,
+    precedentes: { total: 3, tribunais: [{ codigo: 'TRT08', nome: 'TRT8', total: 3 }] },
+    acordaos: [{ tribunal: 'STJ', total: 0 }, { tribunal: 'TJAP', total: 0 }, { tribunal: 'TNU', total: 0 }] };
+  ui._raiz(raizFalsa);
+  ui.estado.base = '';
+  ui.estado.tribunal = 'TRT08';
+  ui.mostrarContagem(dados);
+  assert.ok(caixa.innerHTML.indexOf('&lt;b&gt;x&lt;/b&gt;') !== -1 && caixa.innerHTML.indexOf('<b>x') === -1);
+  assert.ok(/data-base="tjap" disabled/.test(caixa.innerHTML), 'base sem resultado fica desligada');
+  assert.ok(/juris-base-atual" data-base="" data-tribunal="TRT08"/.test(caixa.innerHTML), 'tribunal aberto fica marcado');
+  assert.ok(caixa.innerHTML.indexOf('acórdãos desde 01/01/2026') !== -1);
+});
+
 (async () => {
   let falhas = 0;
   for (const { nome, fn } of fila) {
