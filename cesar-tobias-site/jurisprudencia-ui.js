@@ -1,5 +1,5 @@
 /* Aba "Jurisprudência": pesquisa nos precedentes qualificados (STF, STJ, TST, TNU, TRF1, TRT8, TJAP) e nos
-   acordaos do STJ (12 meses), do TJAP e da TNU, guardados no banco proprio da jurisprudencia; e atalhos para a pesquisa oficial
+   acordaos do STJ (12 meses), do TJAP, da TNU e do TRT8, guardados no banco proprio da jurisprudencia; e atalhos para a pesquisa oficial
    de cada tribunal (abre no navegador do advogado, sem robo). Fala so com /api/jurisprudencia (token da sessao no
    cabecalho, mesmo padrao do painel-app.js). */
 (function () {
@@ -117,6 +117,7 @@
               '<label class="juris-check"><input type="radio" name="juris-base" value="acordaos"> Acórdãos do STJ (últimos 12 meses)</label>' +
               '<label class="juris-check"><input type="radio" name="juris-base" value="tjap"> Acórdãos do TJAP (2º grau e Turmas Recursais)</label>' +
               '<label class="juris-check"><input type="radio" name="juris-base" value="tnu"> Acórdãos da TNU (desde 2017)</label>' +
+              '<label class="juris-check"><input type="radio" name="juris-base" value="trt8"> Acórdãos do TRT8 (desde jan/2025)</label>' +
             '</div>' +
             '<div class="juris-filtros" id="juris-filtros-precedentes">' +
               '<label>Tribunal <select id="juris-tribunal"><option value="">Todos</option></select></label>' +
@@ -168,15 +169,21 @@
     atualizarInfo();
   }
 
-  function ehAcordaos() { return estado.base === 'acordaos' || estado.base === 'tjap' || estado.base === 'tnu'; }
+  // Bases de acordaos: valor do botao na tela -> tribunal no banco e chave das opcoes que o servidor manda.
+  var BASES_ACORDAOS = {
+    acordaos: { tribunal: 'STJ', opcoes: 'acordaos', nome: 'acórdãos do STJ' },
+    tjap: { tribunal: 'TJAP', opcoes: 'acordaos_tjap', nome: 'acórdãos do TJAP' },
+    tnu: { tribunal: 'TNU', opcoes: 'acordaos_tnu', nome: 'acórdãos da TNU' },
+    trt8: { tribunal: 'TRT8', opcoes: 'acordaos_trt8', nome: 'acórdãos do TRT8' },
+  };
+  function ehAcordaos() { return Object.prototype.hasOwnProperty.call(BASES_ACORDAOS, estado.base); }
   function ehTodas() { return estado.base === 'todas'; }
 
   // Os orgaos julgadores mudam com a base: Turmas e Secoes do STJ, ou Camara Unica e Turma Recursal do TJAP.
   function preencherOrgaos() {
     var selO = raiz.querySelector('#juris-orgao');
-    var dados = estado.opcoes;
     selO.innerHTML = '<option value="">Todos</option>';
-    var base = dados && (estado.base === 'tjap' ? dados.acordaos_tjap : estado.base === 'tnu' ? dados.acordaos_tnu : dados.acordaos);
+    var base = baseAcordaosAtual();
     ((base && base.orgaos) || []).forEach(function (o) {
       selO.insertAdjacentHTML('beforeend', '<option value="' + esc(o.codigo) + '">' + esc(o.nome) + (o.area ? ' – ' + esc(o.area) : '') + ' (' + fmtNumero(o.total) + ')</option>');
     });
@@ -204,7 +211,7 @@
   function baseAcordaosAtual() {
     var dados = estado.opcoes;
     if (!dados) return null;
-    return estado.base === 'tjap' ? dados.acordaos_tjap : estado.base === 'tnu' ? dados.acordaos_tnu : dados.acordaos;
+    return dados[(BASES_ACORDAOS[estado.base] || BASES_ACORDAOS.acordaos).opcoes];
   }
 
   // Relatores da base escolhida, em ordem alfabetica; o valor e a chave que a pesquisa usa.
@@ -231,12 +238,14 @@
     var aviso = '';
     if (ehTodas()) {
       aviso = 'A pesquisa procura em todas as bases ao mesmo tempo e mostra quantos julgados cada uma tem; clique numa delas para ver os julgados. ' +
-        'O período vale para os acórdãos (STJ e TNU pela data do julgamento; TJAP pela publicação no DJEN). Órgão julgador, relator e tipo ficam dentro de cada base.';
+        'O período vale para os acórdãos (STJ e TNU pela data do julgamento; TJAP pela publicação no DJEN; TRT8 pela assinatura do acórdão). Órgão julgador, relator e tipo ficam dentro de cada base.';
     } else if (!ehAcordaos()) {
       aviso = 'Período e relator ficam nas bases de acórdãos: nos precedentes, a fonte quase nunca informa a data do julgamento e o relator. "Mais recentes" usa a data do julgamento quando existe e, se não, a da última atualização.';
     } else if (estado.base === 'tjap') {
       aviso = 'No TJAP, o período conta pela data de publicação no DJEN (a fonte não traz a data da sessão).';
       if (base && base.relator_desde) aviso += ' O DJEN só informa o relator desde ' + mmaaaa(base.relator_desde) + ': ao escolher um relator, os acórdãos anteriores ficam de fora.';
+    } else if (estado.base === 'trt8') {
+      aviso = 'No TRT8, o período conta pela data de assinatura do acórdão (a fonte não traz a data da sessão).';
     } else if (estado.base === 'tnu') {
       aviso = 'Na TNU, o período conta pela data do julgamento, e o filtro de relator inclui os acórdãos em que ele foi o relator para o acórdão.';
     } else {
@@ -255,13 +264,20 @@
     if (!dados) return;
     var info;
     if (ehTodas()) {
-      var nAc = ['acordaos', 'acordaos_tjap', 'acordaos_tnu'].reduce(function (s, k) { return s + ((dados[k] && dados[k].total) || 0); }, 0);
+      var nAc = ['acordaos', 'acordaos_tjap', 'acordaos_tnu', 'acordaos_trt8'].reduce(function (s, k) { return s + ((dados[k] && dados[k].total) || 0); }, 0);
       info = 'Pesquisa ao mesmo tempo em ' + fmtNumero(dados.total || 0) + ' precedentes, súmulas e OJs e em ' + fmtNumero(nAc) +
-        ' acórdãos do STJ, do TJAP (2º grau e Turmas Recursais) e da TNU.';
+        ' acórdãos do STJ, do TJAP (2º grau e Turmas Recursais), da TNU e do TRT8.';
       alvo.textContent = info;
       return;
     }
-    if (estado.base === 'tnu') {
+    if (estado.base === 'trt8') {
+      var r8 = dados.acordaos_trt8;
+      if (!r8 || !r8.total) { alvo.textContent = 'Os acórdãos do TRT8 ainda estão sendo carregados.'; return; }
+      info = fmtNumero(r8.total) + ' acórdãos do TRT8';
+      if (r8.de && r8.ate) info += ' assinados de ' + fmtData(r8.de) + ' a ' + fmtData(r8.ate);
+      if (r8.ultima_coleta) info += ' · base atualizada em ' + fmtData(r8.ultima_coleta);
+      info += '. Fonte: pesquisa de jurisprudência do PJe do TRT8, que publica os acórdãos com cerca de 3 meses de atraso. Guardamos a ementa; o acórdão inteiro fica no processo, em "Abrir o processo no PJe do TRT8".';
+    } else if (estado.base === 'tnu') {
       var u = dados.acordaos_tnu;
       if (!u || !u.total) { alvo.textContent = 'Os acórdãos da TNU ainda estão sendo carregados.'; return; }
       info = fmtNumero(u.total) + ' acórdãos da TNU';
@@ -298,7 +314,7 @@
     raiz.querySelector('#juris-filtros-ordem').hidden = ehTodas();
     // A TNU e um orgao so: sem filtro de orgao julgador.
     raiz.querySelector('#juris-orgao-rotulo').hidden = estado.base === 'tnu';
-    raiz.querySelector('#juris-periodo-nome').textContent = estado.base === 'tjap' ? 'Publicados no DJEN' : ehTodas() ? 'Acórdãos do período' : 'Julgados';
+    raiz.querySelector('#juris-periodo-nome').textContent = estado.base === 'tjap' ? 'Publicados no DJEN' : estado.base === 'trt8' ? 'Assinados' : ehTodas() ? 'Acórdãos do período' : 'Julgados';
     raiz.querySelector('#juris-ordem').value = ordemEscolhida();
     raiz.querySelector('#juris-resultado').value = estado.resultado;
     raiz.querySelector('#juris-de').value = estado.de;
@@ -316,7 +332,7 @@
     if (a.orgao_julgador) meta.push(esc(a.orgao_julgador));
     if (a.relator) meta.push((a.tribunal === 'STJ' ? 'Rel. Min. ' : 'Rel. ') + esc(a.relator));
     if (a.data_julgamento) meta.push('Julgado em ' + esc(fmtData(a.data_julgamento)));
-    if (a.data_publicacao) meta.push('Publicado ' + (a.fonte_data ? 'no ' + esc(a.fonte_data) + ' ' : '') + 'em ' + esc(fmtData(a.data_publicacao)));
+    if (a.data_publicacao) meta.push((a.data_assinatura ? 'Assinado ' : 'Publicado ' + (a.fonte_data ? 'no ' + esc(a.fonte_data) + ' ' : '')) + 'em ' + esc(fmtData(a.data_publicacao)));
     var corpo = '';
     if (a.tese) corpo += '<div class="juris-bloco"><span class="juris-bloco-rotulo">Tese' + (a.tema ? ' (Tema ' + esc(a.tema) + ')' : '') + '</span><p>' + destacar(a.tese) + '</p></div>';
     if (a.ementa) corpo += '<div class="juris-bloco"><span class="juris-bloco-rotulo">Ementa</span><p>' + destacar(a.ementa) + '</p></div>';
@@ -345,7 +361,7 @@
     if (a.relator) cab += (a.tribunal === 'STJ' ? ', Rel. Min. ' : ', Rel. ') + a.relator;
     if (a.orgao_julgador) cab += ', ' + a.orgao_julgador;
     if (a.data_julgamento) cab += ', julgado em ' + fmtData(a.data_julgamento);
-    if (a.data_publicacao) cab += ', publicado ' + (a.fonte_data ? 'no ' + a.fonte_data + ' ' : '') + 'em ' + fmtData(a.data_publicacao);
+    if (a.data_publicacao) cab += (a.data_assinatura ? ', assinado ' : ', publicado ' + (a.fonte_data ? 'no ' + a.fonte_data + ' ' : '')) + 'em ' + fmtData(a.data_publicacao);
     var partes = [cab + '.', 'Ementa: "' + String(a.ementa || '').replace(/\s*\n+\s*/g, ' ') + '".'];
     if (a.link) partes.push('Disponível em: ' + a.link + '. Acesso em: ' + (hoje || hojeBelem()) + '.');
     return partes.join(' ');
@@ -591,7 +607,7 @@
     }
     alvo.innerHTML = '<div class="empty-state"><div class="msg">Pesquisando…</div></div>';
     var pedido = ehAcordaos()
-      ? { base: 'acordaos', tribunal: estado.base === 'tjap' ? 'TJAP' : estado.base === 'tnu' ? 'TNU' : 'STJ', q: estado.q, orgao: estado.base === 'tnu' ? '' : estado.orgao,
+      ? { base: 'acordaos', tribunal: BASES_ACORDAOS[estado.base].tribunal, q: estado.q, orgao: estado.base === 'tnu' ? '' : estado.orgao,
           relator: estado.relator, resultado: estado.resultado, de: estado.de, ate: estado.ate, ordem: estado.ordem, pagina: estado.pagina }
       : { q: estado.q, tribunal: estado.tribunal, especie: estado.especie, com_tese: estado.com_tese, vigentes: estado.vigentes, ordem: estado.ordem, pagina: estado.pagina };
     apiGet(pedido)
@@ -637,7 +653,7 @@
     estado.vigentes = p.get('cancelados') === '1' ? '' : '1';
     // Sem "base" = todas as bases; "precedentes" = so os precedentes obrigatorios.
     var b = p.get('base');
-    estado.base = ['acordaos', 'tjap', 'tnu'].indexOf(b) !== -1 ? b : b === 'precedentes' ? '' : 'todas';
+    estado.base = Object.prototype.hasOwnProperty.call(BASES_ACORDAOS, b) ? b : b === 'precedentes' ? '' : 'todas';
     estado.orgao = (p.get('orgao') || '').slice(0, 40);
     estado.relator = (p.get('relator') || '').slice(0, 120);
     estado.resultado = Object.prototype.hasOwnProperty.call(NOMES_RESULTADO, p.get('resultado')) ? p.get('resultado') : '';
@@ -666,7 +682,7 @@
     try { localStorage.setItem(CHAVE_SALVAS, JSON.stringify(lista)); return true; } catch (e) { return false; }
   }
   function nomeDaBase(base) {
-    return base === 'todas' ? 'todas as bases' : base === 'acordaos' ? 'acórdãos do STJ' : base === 'tjap' ? 'acórdãos do TJAP' : base === 'tnu' ? 'acórdãos da TNU' : 'precedentes';
+    return base === 'todas' ? 'todas as bases' : BASES_ACORDAOS[base] ? BASES_ACORDAOS[base].nome : 'precedentes';
   }
   // Resumo legivel de uma pesquisa: "dano moral · acórdãos do TJAP · Turma Recursal · Provido · de 01/01/2026".
   function resumoPesquisa(params) {
@@ -803,8 +819,8 @@
       (tribunal ? ' data-tribunal="' + esc(tribunal) + '"' : '') + (total ? '' : ' disabled') + (atual ? ' aria-current="true"' : '') + '>' +
       esc(rotulo) + ' <strong>' + fmtNumero(total) + '</strong></button>';
   }
-  var BASE_DO_TRIBUNAL = { STJ: 'acordaos', TJAP: 'tjap', TNU: 'tnu' };
-  var NOME_ACORDAOS = { STJ: 'STJ', TJAP: 'TJAP', TNU: 'TNU' };
+  var BASE_DO_TRIBUNAL = { STJ: 'acordaos', TJAP: 'tjap', TNU: 'tnu', TRT8: 'trt8' };
+  var NOME_ACORDAOS = { STJ: 'STJ', TJAP: 'TJAP', TNU: 'TNU', TRT8: 'TRT8' };
   function mostrarContagem(dados) {
     var alvo = raiz.querySelector('#juris-todas');
     var periodo = (dados.de || dados.ate) ? ' (acórdãos ' + (dados.de && dados.ate ? 'de ' + fmtData(dados.de) + ' a ' + fmtData(dados.ate) : dados.de ? 'desde ' + fmtData(dados.de) : 'até ' + fmtData(dados.ate)) + ')' : '';

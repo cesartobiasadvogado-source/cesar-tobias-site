@@ -428,6 +428,28 @@ t('TNU tela: botao "Abrir inteiro teor" e citacao com relator, julgamento e publ
     'Disponível em: https://eproctnu-jur.cjf.jus.br/doc. Acesso em: 09/12/2026.');
 });
 
+t('TRT8 tela: base trt8 no endereco, data de assinatura no cartao e na citacao, link do processo', async () => {
+  const ctx = { window: {}, document: {}, sessionStorage: { getItem: () => '' }, URLSearchParams };
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'jurisprudencia-ui.js'), 'utf8'), ctx);
+  const ui = ctx.window.JurisprudenciaUI._interno;
+  const a = { id: 'TRT8:pje2_1', tribunal: 'TRT8', classe: '', numero: '0000720-14.2024.5.08.0119', orgao_julgador: '3ª Turma',
+    relator: 'ANTONIO OLDEMAR COELHO DOS SANTOS', data_julgamento: null, data_publicacao: '2025-06-27', data_assinatura: true,
+    ementa: 'RECURSO ORDINÁRIO. X.', tese: '', informacoes_complementares: '', fonte_data: null,
+    link: 'https://pje.trt8.jus.br/consultaprocessual/detalhe-processo/0000720-14.2024.5.08.0119/2', link_nome: 'Abrir o processo no PJe do TRT8' };
+  const html = ui.cartaoAcordao(a);
+  assert(html.includes('TRT8 · 0000720-14.2024.5.08.0119'), html);
+  assert(html.includes('Assinado em 27/06/2025') && !html.includes('Publicado'), html);
+  assert(html.includes('Abrir o processo no PJe do TRT8'), html);
+  assert.strictEqual(ui.citacaoAcordao(a, '11/12/2026'),
+    'TRT8, 0000720-14.2024.5.08.0119, Rel. ANTONIO OLDEMAR COELHO DOS SANTOS, 3ª Turma, assinado em 27/06/2025. ' +
+    'Ementa: "RECURSO ORDINÁRIO. X.". Disponível em: https://pje.trt8.jus.br/consultaprocessual/detalhe-processo/0000720-14.2024.5.08.0119/2. Acesso em: 11/12/2026.');
+  ui.aplicarParametros('base=trt8&q=horas%20extras&orgao=1%C2%AA%20Turma');
+  assert.strictEqual(ui.estado.base, 'trt8');
+  assert.strictEqual(ui.paramsDaPesquisa(), 'base=trt8&q=horas%20extras&orgao=1%C2%AA%20Turma');
+  assert(ui.resumoPesquisa('base=trt8&q=x').includes('acórdãos do TRT8'));
+});
+
 const VERBETE_TST = {
   id: '20001', tribunal: 'TST', especie: 'OJ-SDI1', numero: '394', questao: 'REPOUSO SEMANAL REMUNERADO. INTEGRAÇÃO DAS HORAS EXTRAS.',
   tese: 'I - A majoração <b>x</b>\nII - O item I será aplicado...', situacao: 'Vigente', orgao_julgador: 'SBDI-I',
@@ -624,15 +646,15 @@ t('busca unica: uma ida ao banco, mesmas condicoes de cada base, contagem por tr
   assert.strictEqual(r.codigo, 200);
   assert.strictEqual(c.neon.length, 1);
   const { query, params } = c.neon[0].corpo;
-  // duas partes: precedentes + acordaos dos tres tribunais numa consulta agrupada (o banco usa o indice de busca)
+  // duas partes: precedentes + acordaos dos quatro tribunais numa consulta agrupada (o banco usa o indice de busca)
   assert.strictEqual(query.split(' UNION ALL ').length, 2);
-  assert.ok(params.indexOf('{STJ,TJAP,TNU}') !== -1);
+  assert.ok(params.indexOf('{STJ,TJAP,TNU,TRT8}') !== -1);
   assert.ok(query.indexOf("!~* '^cancelad'") !== -1, 'cancelados fora, como na lista');
   // tribunal/tipo dos precedentes, orgao e relator dos acordaos nao entram na contagem
   assert.ok(params.indexOf('SUM') === -1 && params.indexOf('TERCEIRA TURMA') === -1 && params.indexOf('NANCY ANDRIGHI') === -1);
   assert.ok(query.indexOf('a.orgao_julgador =') === -1 && query.indexOf('r.chave') === -1);
-  // periodo destrocado e aplicado com a data de cada base (TJAP = publicacao no DJEN)
-  assert.ok(query.indexOf("(CASE WHEN a.tribunal = 'TJAP' THEN a.data_publicacao ELSE a.data_julgamento END) >=") !== -1);
+  // periodo destrocado e aplicado com a data de cada base (TJAP = publicacao no DJEN; TRT8 = assinatura)
+  assert.ok(query.indexOf("(CASE WHEN a.tribunal IN ('TJAP', 'TRT8') THEN a.data_publicacao ELSE a.data_julgamento END) >=") !== -1);
   assert.ok(params.indexOf('2026-01-01') !== -1 && params.indexOf('2026-12-31') !== -1);
   assert.ok(query.indexOf('dano moral') === -1, 'o termo vai como parametro, nunca no SQL');
   const d = r.corpo;
@@ -640,25 +662,94 @@ t('busca unica: uma ida ao banco, mesmas condicoes de cada base, contagem por tr
   assert.strictEqual(d.de, '2026-01-01');
   assert.strictEqual(d.precedentes.total, 42);
   assert.deepStrictEqual(d.precedentes.tribunais.map((x) => x.nome + ':' + x.total), ['STF:5', 'STJ:36', 'TRT8:1']);
-  assert.deepStrictEqual(d.acordaos.map((x) => x.tribunal + ':' + x.total), ['STJ:2230', 'TJAP:1651', 'TNU:0']);
+  assert.deepStrictEqual(d.acordaos.map((x) => x.tribunal + ':' + x.total), ['STJ:2230', 'TJAP:1651', 'TNU:0', 'TRT8:0']);
   assert.strictEqual(d.total, 42 + 2230 + 1651);
 });
 
-t('busca unica: numero de tema vai para o numero do precedente e o tema do STJ; numero CNJ para TJAP e TNU (igual a lista de cada base)', async () => {
+t('busca unica: numero de tema vai para o numero do precedente e o tema do STJ; numero CNJ para TJAP, TNU e TRT8 (igual a lista de cada base)', async () => {
   interno.limparCache();
   let c = falsoFetch({ linhas: [] });
   let r = res();
   await handler(req({ acao: 'contagem', q: 'Tema 1474' }), r);
   let q = c.neon[0].corpo.query;
   assert.ok(q.indexOf('p.numero =') !== -1 && q.indexOf('a.tema =') !== -1);
-  assert.ok(c.neon[0].corpo.params.indexOf('{TJAP,TNU}') !== -1, 'TJAP e TNU seguem por palavras, juntos');
+  assert.ok(c.neon[0].corpo.params.indexOf('{TJAP,TNU,TRT8}') !== -1, 'TJAP, TNU e TRT8 seguem por palavras, juntos');
   interno.limparCache();
   c = falsoFetch({ linhas: [] });
   r = res();
   await handler(req({ acao: 'contagem', q: '6000001-00.2026.8.03.0001' }), r);
   q = c.neon[0].corpo.query;
-  assert.strictEqual(q.split('a.numero_processo = ').length - 1, 2, 'TJAP e TNU pelo CNJ (no STJ, como na lista, vira pesquisa por palavras)');
+  assert.strictEqual(q.split('a.numero_processo = ').length - 1, 3, 'TJAP, TNU e TRT8 pelo CNJ (no STJ, como na lista, vira pesquisa por palavras)');
   assert.ok(c.neon[0].corpo.params.indexOf('6000001-00.2026.8.03.0001') !== -1);
+});
+
+t('TRT8: lista pela data de assinatura, filtro de turma por lista, link da consulta do processo e ementa limpa', async () => {
+  interno.limparCache();
+  const linha = {
+    tribunal: 'TRT8', id_fonte: 'pje2_21112999', classe: null, numero_processo: '0000720-14.2024.5.08.0119', numero_registro: null,
+    orgao_julgador: '3ª Turma', relator: 'ANTONIO OLDEMAR COELHO DOS SANTOS', data_julgamento: null, data_publicacao: '2025-06-27',
+    ementa: 'Ementa: RECURSO ORDINÁRIO. REPOUSO SEMANAL. Recurso improvido.\nI.', tese_juridica: null, tema: null,
+    informacoes_complementares: 'DIREITO DO TRABALHO [864]', url_inteiro_teor: 'https://outro.site/x', resultado: 'nao_provido', total: '1',
+  };
+  const c = falsoFetch({ linhas: [linha] });
+  const r = res();
+  await handler(req({ base: 'acordaos', tribunal: 'TRT8', q: 'repouso', orgao: '3ª Turma', de: '2025-01-01' }), r);
+  assert.strictEqual(r.codigo, 200);
+  const { query, params } = c.neon[0].corpo;
+  assert.ok(params.indexOf('TRT8') !== -1 && params.indexOf('3ª Turma') !== -1);
+  assert.ok(query.indexOf('a.data_publicacao >= ') !== -1, 'periodo pela data de assinatura (gravada em data_publicacao)');
+  assert.ok(query.indexOf('a.data_publicacao AS d') !== -1, 'ordem pela data de assinatura');
+  const a = r.corpo.resultados[0];
+  assert.strictEqual(r.corpo.tribunal, 'TRT8');
+  assert.strictEqual(a.link, 'https://pje.trt8.jus.br/consultaprocessual/detalhe-processo/0000720-14.2024.5.08.0119/2', 'nunca o url gravado: o link e montado pelo numero');
+  assert.strictEqual(a.link_nome, 'Abrir o processo no PJe do TRT8');
+  assert.strictEqual(a.ementa, 'RECURSO ORDINÁRIO. REPOUSO SEMANAL. Recurso improvido.');
+  assert.strictEqual(a.data_assinatura, true);
+  assert.strictEqual(a.orgao_julgador, '3ª Turma');
+  assert.strictEqual(a.resultado, 'nao_provido');
+  // orgao fora da lista do TRT8 (ex.: turma do STJ) nao entra
+  const c2 = falsoFetch({ linhas: [] });
+  await handler(req({ base: 'acordaos', tribunal: 'TRT8', q: 'x', orgao: 'TERCEIRA TURMA' }), res());
+  assert.ok(c2.neon[0].corpo.params.indexOf('TERCEIRA TURMA') === -1);
+  // numero CNJ: pesquisa pelo processo
+  const c3 = falsoFetch({ linhas: [] });
+  await handler(req({ base: 'acordaos', tribunal: 'TRT8', q: '00007201420245080119' }), res());
+  assert.ok(c3.neon[0].corpo.params.indexOf('0000720-14.2024.5.08.0119') !== -1);
+  // link so para processo da 8a Regiao da Justica do Trabalho
+  assert.strictEqual(interno.linkProcessoTrt8('6000001-00.2026.8.03.0001'), null);
+  assert.strictEqual(interno.linkProcessoTrt8('0000720-14.2024.5.08.0119"><script>'), null);
+});
+
+t('TRT8: opcoes trazem a base com turmas, relatores e resultados', async () => {
+  interno.limparCache();
+  global.fetch = async (url, opc) => {
+    if (url.indexOf('lambda-url') !== -1) return { status: 400, json: async () => ({ erro: 'Envie um arquivo.' }) };
+    const { query } = JSON.parse(opc.body);
+    let rows = [];
+    let fields = [];
+    if (query.indexOf("tribunal = 'TRT8' GROUP BY 1") !== -1) {
+      fields = ['orgao_julgador', 'n', 'de', 'ate', 'ultima_coleta'];
+      rows = [['1ª Turma', '6815', '2025-01-06', '2026-09-17', '2026-12-11'], ['Vara do Trabalho', '9', '2025-02-01', '2025-03-01', '2026-12-11']];
+    } else if (query.indexOf('GROUP BY tribunal, relator') !== -1) {
+      fields = ['tribunal', 'relator', 'n', 'desde'];
+      rows = [['TRT8', 'SELMA LUCIA LOPES LEAO', '1874', '2025-01-06']];
+    } else if (query.indexOf('coalesce(resultado') !== -1) {
+      fields = ['tribunal', 'resultado', 'n'];
+      rows = [['TRT8', 'nao_provido', '10800'], ['TRT8', 'nao_identificado', '2695']];
+    } else if (query.indexOf('FROM precedente GROUP BY') !== -1) {
+      fields = ['tribunal', 'especie', 'n', 'ultima_coleta'];
+      rows = [['TST', 'SUM', '1', null]];
+    }
+    return { ok: true, status: 200, json: async () => ({ fields: fields.map((name) => ({ name })), rows }) };
+  };
+  const r = res();
+  await handler(req({ acao: 'opcoes' }), r);
+  const b = r.corpo.acordaos_trt8;
+  assert.strictEqual(b.total, 6824);
+  assert.deepStrictEqual(b.orgaos.map((o) => o.codigo), ['1ª Turma'], 'so os orgaos da lista viram filtro');
+  assert.strictEqual(b.de, '2025-01-06');
+  assert.deepStrictEqual(b.relatores.map((x) => x.nome), ['Selma Lucia Lopes Leao']);
+  assert.deepStrictEqual(b.resultados.map((x) => x.codigo + ':' + x.total), ['nao_provido:10800', 'nao_identificado:2695']);
 });
 
 t('busca unica: sem palavras nao consulta o banco', async () => {
