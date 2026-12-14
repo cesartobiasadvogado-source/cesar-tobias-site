@@ -453,6 +453,10 @@ function condicoesAcordaos(query, tribunal, params, semOrgaoRelator) {
   return { condicoes, indiceTermo, colunaData, de, ate, relator, resultado };
 }
 
+const COLUNAS_ACORDAO =
+  'a.tribunal, a.id_fonte, a.classe, a.numero_processo, a.numero_registro, a.orgao_julgador, a.relator, ' +
+  'a.data_julgamento, a.data_publicacao, a.ementa, a.tese_juridica, a.tema, a.informacoes_complementares, a.url_inteiro_teor, a.resultado';
+
 async function buscarAcordaos(query) {
   const tribunal = TRIBUNAIS_ACORDAO.indexOf(String(query.tribunal || '')) !== -1 ? String(query.tribunal) : 'STJ';
   let pagina = parseInt(query.pagina, 10);
@@ -470,9 +474,7 @@ async function buscarAcordaos(query) {
 
   // A contagem e a ordenacao correm so sobre a chave e a data (linhas estreitas: nao derrama em disco quando a
   // pesquisa acha dezenas de milhares); a ementa so e lida para as linhas da pagina.
-  const colunas =
-    'a.tribunal, a.id_fonte, a.classe, a.numero_processo, a.numero_registro, a.orgao_julgador, a.relator, ' +
-    'a.data_julgamento, a.data_publicacao, a.ementa, a.tese_juridica, a.tema, a.informacoes_complementares, a.url_inteiro_teor, a.resultado';
+  const colunas = COLUNAS_ACORDAO;
   const sentido = ordem === 'antigos' ? ' ASC NULLS LAST' : ' DESC NULLS LAST';
   const desempate = ordem === 'antigos' ? ' ASC' : ' DESC';
   const filtrados = 'SELECT a.tribunal, a.id_fonte, ' + colunaData + ' AS d, count(*) OVER () AS total FROM acordao a WHERE ' +
@@ -777,5 +779,26 @@ const handler = async (req, res) => {
   }
 };
 
+// Um julgado inteiro pelo id que a pesquisa devolve: acordao "STJ:123" (tribunal + id da fonte) ou precedente "PREC:10587".
+// Usado pelo conector da Claude (api/mcp.js) para ler a ementa completa depois de achar o julgado na lista.
+async function lerJulgado(id) {
+  const s = String(id || '').trim();
+  const a = /^(STJ|TJAP|TNU|TRT8):([A-Za-z0-9._\/:-]{1,80})$/.exec(s);
+  if (a) {
+    const linhas = await consultar('SELECT ' + COLUNAS_ACORDAO + ' FROM acordao a WHERE a.tribunal = $1 AND a.id_fonte = $2 LIMIT 1', [a[1], a[2]]);
+    return linhas.length ? { tipo: 'acordao', julgado: montarAcordao(linhas[0]) } : null;
+  }
+  const p = /^PREC:(\d{1,15})$/i.exec(s);
+  if (p) {
+    const linhas = await consultar(
+      'SELECT p.id, p.tribunal, p.especie, p.numero, p.questao, p.tese, p.situacao, p.orgao_julgador, ' +
+      'p.data_julgamento, p.atualizado_em, p.url_fonte, p.extras FROM precedente p WHERE p.id = $1 LIMIT 1', [p[1]]);
+    return linhas.length ? { tipo: 'precedente', julgado: montarPrecedente(linhas[0]) } : null;
+  }
+  return null;
+}
+
 module.exports = handler;
+// Pesquisa sem a conferencia da sessao do painel: so para quem ja conferiu o acesso de outro jeito (api/mcp.js, pela chave).
+module.exports.pesquisa = { buscar, buscarAcordaos, contarTodas, lerJulgado, TRIBUNAIS, ESPECIES, TRIBUNAIS_ACORDAO, RESULTADOS, ORGAOS_TJAP, ORGAOS_TRT8, ORGAOS_ACORDAO };
 module.exports._interno = { resultadoPedido, RESULTADOS, contarTodas, dataValida, periodo, chaveRelator, relatoresDoTexto, relatorPedido, agruparRelatores, nomeLegivel, formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, classeCurta, linkAcordaoStj, linkProcessoTrt8, ementaTrt8, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };
