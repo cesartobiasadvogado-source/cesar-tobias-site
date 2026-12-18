@@ -175,8 +175,8 @@ t('varredura completa de um elemento (textos + dicas dos descendentes)', () => {
 });
 
 // ---------------------------------------------------------------------------------------------------------------- ligacao no painel
-t('o botao do olho geral existe nas 25 paginas, ao lado do "+" (antes dele), com acessibilidade e o icone inicial', () => {
-  assert.strictEqual(htmls.length, 25);
+t('o botao do olho geral existe nas 26 paginas, ao lado do "+" (antes dele), com acessibilidade e o icone inicial', () => {
+  assert.strictEqual(htmls.length, 26);
   htmls.forEach((f) => {
     const h = fs.readFileSync(path.join(raiz, f), 'utf8').replace(/\r\n/g, '\n');
     const i = h.indexOf('id="hdr-btn-olho-geral"'), j = h.indexOf('<div class="hdr-add-wrap">');
@@ -194,7 +194,8 @@ t('o botao do olho geral existe nas 25 paginas, ao lado do "+" (antes dele), com
 t('as paginas carregam a versao nova dos arquivos (cache)', () => {
   htmls.forEach((f) => {
     const h = fs.readFileSync(path.join(raiz, f), 'utf8');
-    if (h.includes('painel-app.js?v=')) assert(h.includes('painel-app.js?v=20261031-mkt7') && h.includes('painel.css?v=20261031-mkt7'), f);
+    const js = h.match(/painel-app\.js\?v=([\w-]+)/), css = h.match(/painel\.css\?v=([\w-]+)/);
+    if (js) assert(css && css[1] === js[1], f + ': painel-app.js e painel.css com versoes de cache diferentes');
   });
 });
 
