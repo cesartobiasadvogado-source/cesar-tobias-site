@@ -4467,6 +4467,13 @@
       '<section id="sec-escritorios-plataforma"><p class="section-label">Escritórios da plataforma</p>' +
         '<div class="panel">' +
           '<div class="panel-header"><span class="panel-title">Escritórios cadastrados</span></div>' +
+          '<div id="convite-gerar" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:10px 14px;">' +
+            '<span style="font-size:13px;">Convidar advogado (OAB):</span>' +
+            '<input id="convite-oab-num" placeholder="Número" inputmode="numeric" style="width:110px; padding:5px 8px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--ink);">' +
+            '<input id="convite-oab-uf" placeholder="UF" maxlength="2" style="width:56px; padding:5px 8px; text-transform:uppercase; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--ink);">' +
+            '<button type="button" class="btn-conexao-secundario" id="convite-gerar-btn">Gerar convite</button>' +
+            '<span id="convite-resultado" style="font-size:13px;"></span>' +
+          '</div>' +
           '<div id="escritorios-plataforma-lista"><div class="empty-state"><div class="msg">Carregando…</div></div></div>' +
         '</div>' +
       '</section>';
@@ -5577,7 +5584,10 @@
     }
     if (PAGINA_ATUAL === 'admin' && dados.usuario_admin) {
       if (document.getElementById('sec-conexoes')) wireConexoes();
-      if (document.getElementById('sec-escritorios-plataforma')) carregarEscritoriosPlataforma();
+      if (document.getElementById('sec-escritorios-plataforma')) {
+        carregarEscritoriosPlataforma();
+        ligarGerarConvite();
+      }
     }
     if (PAGINA_ATUAL === 'configuracoes' && dados.usuario_admin) {
       wireConfiguracoes();
@@ -5878,6 +5888,30 @@
     });
   }
 
+  // Convite de uso unico, amarrado a uma OAB: o codigo so aparece aqui, uma vez (o servidor guarda so o hash).
+  function ligarGerarConvite() {
+    var botao = document.getElementById('convite-gerar-btn');
+    if (!botao || botao.getAttribute('data-ligado')) return;
+    botao.setAttribute('data-ligado', '1');
+    botao.addEventListener('click', function () {
+      var resultado = document.getElementById('convite-resultado');
+      var numero = document.getElementById('convite-oab-num').value.trim();
+      var uf = document.getElementById('convite-oab-uf').value.trim().toUpperCase();
+      if (!numero || !uf) { resultado.textContent = 'Informe o número e a UF da OAB.'; return; }
+      botao.disabled = true;
+      resultado.textContent = 'Gerando…';
+      apiPostJson('/api/painel?acao=plataforma_convite_criar', { oab_numero: numero, oab_uf: uf })
+        .then(function (d) {
+          var validade = d.expira_em ? ' (vale até ' + new Date(d.expira_em * 1000).toLocaleDateString('pt-BR') + ')' : '';
+          resultado.innerHTML = 'Código para OAB ' + esc(numero) + '/' + esc(uf) + ': <strong style="font-size:15px; letter-spacing:1px; user-select:all;">' +
+            esc(d.codigo_convite) + '</strong>' + esc(validade) + ' — anote agora, ele não aparece de novo.';
+          carregarEscritoriosPlataforma();
+        })
+        .catch(function (e) { resultado.textContent = e.message || 'Não foi possível gerar o convite.'; })
+        .finally(function () { botao.disabled = false; });
+    });
+  }
+
   function carregarEscritoriosPlataforma() {
     var container = document.getElementById('escritorios-plataforma-lista');
     if (!container) return;
@@ -5902,6 +5936,7 @@
               suspenso: '<span class="chip crit">Suspenso</span>',
               excluido: '<span class="chip neutral">Excluído' + (t.excluido_em ? ' em ' + fmtDataCurta(t.excluido_em) : '') + '</span>',
               aguardando_aprovacao: '<span class="chip warn">Aguardando aprovação</span>',
+              convidado: '<span class="chip neutral">Convite enviado</span>',
               cadastro_iniciado: '<span class="chip neutral">Cadastro em andamento</span>',
             };
             var chipStatus = chipsPorStatus[t.status] || chipsPorStatus.ativo;
@@ -5914,7 +5949,10 @@
               }).join('') + '</select>';
 
             var acoesHtml;
-            if (t.status === 'aguardando_aprovacao' || t.status === 'cadastro_iniciado') {
+            if (t.status === 'convidado') {
+              // Convite ainda nao usado: nao ha o que aprovar; gerar de novo troca o codigo.
+              acoesHtml = '<span style="font-size:12.5px; color:var(--muted);">Aguardando o cadastro do advogado</span>';
+            } else if (t.status === 'aguardando_aprovacao' || t.status === 'cadastro_iniciado') {
               // Confira a OAB no CNA antes de aprovar.
               acoesHtml =
                 '<button type="button" class="btn-editar" data-tenant-status="' + esc(t.tenant_id) + '" data-status-alvo="ativo">Aprovar</button> ' +

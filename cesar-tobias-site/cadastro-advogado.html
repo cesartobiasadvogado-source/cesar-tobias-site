@@ -255,6 +255,10 @@
       '</div>' +
       '<label for="in-cidade">Cidade/UF do escritório</label>' +
       '<input id="in-cidade" placeholder="Ex: São Paulo/SP" value="' + (d.cidade || '') + '">' +
+      (editando ? '' :
+        '<label for="in-convite">Código de convite</label>' +
+        '<input id="in-convite" placeholder="XXXX-XXXX-XXXX" autocomplete="off" maxlength="20" style="text-transform:uppercase">' +
+        '<p class="sub" style="margin:-4px 0 16px;">O código foi enviado pelo VERO Jurídico para a sua OAB. Sem ele não é possível criar o cadastro.</p>') +
       '<label for="in-escritorio">Nome do escritório (opcional)</label>' +
       '<input id="in-escritorio" placeholder="Nome do seu escritório" value="' + (d.escritorio || '') + '">' +
       (editando ? '<p class="sub" style="margin:-4px 0 16px;">O número e a UF da OAB não podem ser alterados aqui, porque são o identificador do seu cadastro.</p>' : '') +
@@ -270,10 +274,16 @@
       var rg = document.getElementById('in-rg').value.trim();
       var cidade = document.getElementById('in-cidade').value.trim();
       var escritorio = document.getElementById('in-escritorio').value.trim();
+      var campoConvite = document.getElementById('in-convite');
+      var codigoConvite = campoConvite ? campoConvite.value.trim() : '';
       var erroDiv = document.getElementById('erro-p1');
       erroDiv.innerHTML = '';
       if (!nome || !oabNum || !oabUf) {
         erroDiv.innerHTML = '<div class="aviso erro">Preencha nome, número e UF da OAB.</div>';
+        return;
+      }
+      if (!editando && !codigoConvite) {
+        erroDiv.innerHTML = '<div class="aviso erro">Informe o código de convite.</div>';
         return;
       }
       estado.dadosPasso1 = { nome: nome, oabNum: oabNum, oabUf: oabUf, cpf: cpf, rg: rg, cidade: cidade, escritorio: escritorio };
@@ -286,7 +296,7 @@
           })
         : await chamar('criar_tenant', {
             nome_advogado: nome, oab_numero: oabNum, oab_uf: oabUf, nome_escritorio: escritorio,
-            cpf: cpf, rg: rg, cidade_escritorio: cidade,
+            cpf: cpf, rg: rg, cidade_escritorio: cidade, codigo_convite: codigoConvite,
           });
       btn.disabled = false; btn.textContent = editando ? 'Salvar alterações' : 'Criar meu cadastro';
       if (!r.ok || !r.dados.ok) {

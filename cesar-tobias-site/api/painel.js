@@ -73,6 +73,7 @@ module.exports = async (req, res) => {
           nome_advogado: corpo.nome_advogado, oab_numero: corpo.oab_numero,
           oab_uf: corpo.oab_uf, nome_escritorio: corpo.nome_escritorio,
           cpf: corpo.cpf, rg: corpo.rg, cidade_escritorio: corpo.cidade_escritorio,
+          codigo_convite: corpo.codigo_convite,
         })
       });
       const dados = await resposta.json();
@@ -1093,6 +1094,7 @@ module.exports = async (req, res) => {
     plataforma_tenant_status: 'Erro de conexao ao atualizar o status do escritorio.',
     plataforma_tenant_excluir: 'Erro de conexao ao excluir o escritorio.',
     plataforma_tenant_plano: 'Erro de conexao ao trocar o plano do escritorio.',
+    plataforma_convite_criar: 'Erro de conexao ao gerar o convite.',
     triagem_criar: 'Erro de conexao ao criar a triagem.',
     triagem_atualizar: 'Erro de conexao ao salvar as alteracoes da triagem.',
     triagem_status: 'Erro de conexao ao atualizar o status da triagem.',
