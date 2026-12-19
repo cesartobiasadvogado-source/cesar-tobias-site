@@ -33,7 +33,9 @@ t('listar repassa os filtros codificados, o token e o segredo, por GET', async (
   await handler(req('calculo_listar', { query: { acao: 'calculo_listar', cliente_id: '5', processo_id: '8', q: 'a b&c=d', limite: '20', lixo: 'x' } }), r);
   assert.strictEqual(r.codigo, 200);
   assert.strictEqual(c.length, 1);
-  assert(c[0].url.includes('?action=calculo_listar&cliente_id=5&processo_id=8&q=a%20b%26c%3Dd&limite=20&token=tok123&secret=segredo-de-teste'), c[0].url);
+  assert(c[0].url.includes('?action=calculo_listar&cliente_id=5&processo_id=8&q=a%20b%26c%3Dd&limite=20&token=tok123'), c[0].url);
+  assert(!c[0].url.includes('secret'), 'o segredo nunca vai na URL');
+  assert.strictEqual(c[0].opc.headers['X-Dashboard-Secret'], 'segredo-de-teste');
   assert(!c[0].url.includes('lixo'), 'parametro fora da lista nao pode passar');
   assert(!c[0].opc || !c[0].opc.method || c[0].opc.method === 'GET');
 });
@@ -56,7 +58,9 @@ t('salvar, excluir e salvar indice: POST com o corpo em JSON; GET e recusado com
     assert.strictEqual(r.codigo, 200, acao);
     assert.strictEqual(c[0].opc.method, 'POST');
     assert.deepStrictEqual(JSON.parse(c[0].opc.body), { id: 3, nome: 'x' });
-    assert(c[0].url.includes('?action=' + acao + '&token=tok123&secret=segredo-de-teste'), c[0].url);
+    assert(c[0].url.includes('?action=' + acao + '&token=tok123'), c[0].url);
+    assert(!c[0].url.includes('secret'), 'o segredo nunca vai na URL');
+    assert.strictEqual(c[0].opc.headers['X-Dashboard-Secret'], 'segredo-de-teste');
 
     const c2 = falsoFetch({ status: 200, corpo: {} });
     const r2 = res();

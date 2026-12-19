@@ -100,9 +100,9 @@ async function sessaoValida(token) {
   const validade = sessoesValidas.get(token);
   if (validade && validade > agora) return true;
   const resposta = await fetch(
-    BASE_LAMBDA + '?action=painel_processo_administrativo_analisar&token=' + encodeURIComponent(token) +
-    '&secret=' + encodeURIComponent(process.env.DASHBOARD_SECRET || ''),
-    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }
+    BASE_LAMBDA + '?action=painel_processo_administrativo_analisar&token=' + encodeURIComponent(token),
+    // segredo no cabecalho, nunca na URL
+    { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Dashboard-Secret': process.env.DASHBOARD_SECRET || '' }, body: '{}' }
   );
   const dados = await resposta.json().catch(() => ({}));
   const ok = resposta.status === 400 && !!dados && dados.erro === MENSAGEM_SESSAO_OK;

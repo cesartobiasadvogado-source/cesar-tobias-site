@@ -1,3 +1,7 @@
+// O segredo da Lambda vai no cabecalho (api/_lambda.js), nunca na URL: este 'fetch' local acrescenta o cabecalho
+// so quando o destino e a Lambda.
+const fetch = require('./_lambda').fetchLambda;
+
 // Somente filtros de leitura conhecidos atravessam o proxy. Tenant/permissoes continuam na sessao.
 function urlComFiltrosListagem(url, query, campos) {
   campos.forEach(function (campo) {
@@ -28,7 +32,7 @@ module.exports = async (req, res) => {
   }
 
   const base = 'https://63quf5pqd4t5hgjuvi67r3juzq0mawnb.lambda-url.us-east-1.on.aws/';
-  const segredoQS = '&secret=' + encodeURIComponent(segredoLambda);
+  const segredoQS = ''; // o segredo vai no cabecalho X-Dashboard-Secret (ver o fetch no topo do arquivo)
   const ip = obterIp(req);
   const acao = (req.query && req.query.acao) || 'dados';
   const corpo = (req.body && typeof req.body === 'object') ? req.body : {};
@@ -42,12 +46,12 @@ module.exports = async (req, res) => {
     const senha = corpo.senha || '';
 
     try {
-      const resposta = await fetch(
-        base + '?action=painel_login' +
-        '&usuario=' + encodeURIComponent(usuario) +
-        '&senha=' + encodeURIComponent(senha) +
-        '&ip=' + encodeURIComponent(ip) + segredoQS
-      );
+      // Usuario e senha no corpo do POST, nunca na URL.
+      const resposta = await fetch(base + '?action=painel_login' + segredoQS, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ usuario: usuario, senha: senha, ip: ip })
+      });
       const dados = await resposta.json();
       res.status(resposta.status).json(dados);
     } catch (e) {
@@ -266,20 +270,29 @@ module.exports = async (req, res) => {
       return;
     }
     let url = base + '?action=painel_admin&op=' + op + '&token=' + encodeURIComponent(tokenSessao) + segredoQS;
+    let opcoes;
 
     if (op === 'criar') {
-      url += '&nome=' + encodeURIComponent(corpo.nome || '') +
-             '&login=' + encodeURIComponent(corpo.login || '') +
-             '&senha=' + encodeURIComponent(corpo.senha || '') +
-             '&admin=' + encodeURIComponent(corpo.admin || 'false') +
-             '&permissoes=' + encodeURIComponent(corpo.permissoes || '');
+      // Dados do novo usuario (inclusive a senha) no corpo do POST, nunca na URL.
+      opcoes = {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          op: op,
+          nome: corpo.nome || '',
+          login: corpo.login || '',
+          senha: corpo.senha || '',
+          admin: String(corpo.admin || 'false'),
+          permissoes: corpo.permissoes || ''
+        })
+      };
     }
     if (op === 'remover') {
       url += '&login=' + encodeURIComponent(corpo.login || '');
     }
 
     try {
-      const resposta = await fetch(url);
+      const resposta = await fetch(url, opcoes);
       const dados = await resposta.json();
       res.status(resposta.status).json(dados);
     } catch (e) {

@@ -60,7 +60,9 @@ t('sessao recusada pelo Lambda: 401 e o banco nao e consultado', async () => {
   await handler(req({ q: 'juros' }), r);
   assert.strictEqual(r.codigo, 401);
   assert.strictEqual(c.lambda.length, 1);
-  assert(c.lambda[0].url.includes('action=painel_processo_administrativo_analisar&token=tok123&secret=segredo-de-teste'), c.lambda[0].url);
+  assert(c.lambda[0].url.includes('action=painel_processo_administrativo_analisar&token=tok123'), c.lambda[0].url);
+  assert(!c.lambda[0].url.includes('secret'), 'o segredo nunca vai na URL');
+  assert.strictEqual(c.lambda[0].opc.headers['X-Dashboard-Secret'], 'segredo-de-teste');
   assert.strictEqual(c.lambda[0].opc.method, 'POST');
   assert.strictEqual(c.lambda[0].opc.body, '{}', 'corpo vazio: a rota para antes de ler Drive, banco ou IA');
   assert.strictEqual(c.neon.length, 0);

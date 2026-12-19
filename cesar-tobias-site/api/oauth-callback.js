@@ -1,3 +1,7 @@
+// O segredo da Lambda vai no cabecalho (api/_lambda.js), nunca na URL: este 'fetch' local acrescenta o cabecalho
+// so quando o destino e a Lambda.
+const fetch = require('./_lambda').fetchLambda;
+
 // Porta de entrada no nosso proprio dominio pro callback do "Conectar com Google" -- sem isso,
 // o redirect_uri usado no fluxo OAuth era a URL crua do Lambda (*.lambda-url.us-east-1.on.aws),
 // e e exatamente esse dominio que o Google mostra na tela "Prosseguir para..." antes do advogado
@@ -18,7 +22,6 @@ module.exports = async (req, res) => {
     if (q[campo] !== undefined) params.set(campo, q[campo]);
   });
   params.set('action', 'oauth_google_callback');
-  params.set('secret', segredoLambda);
 
   try {
     const resposta = await fetch(base + '?' + params.toString());

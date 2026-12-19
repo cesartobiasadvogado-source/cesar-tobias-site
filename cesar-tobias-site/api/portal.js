@@ -1,3 +1,7 @@
+// O segredo da Lambda vai no cabecalho (api/_lambda.js), nunca na URL: este 'fetch' local acrescenta o cabecalho
+// so quando o destino e a Lambda.
+const fetch = require('./_lambda').fetchLambda;
+
 function obterToken(req) {
   const auth = req.headers['authorization'] || '';
   if (auth.indexOf('Bearer ') === 0) return auth.slice(7).trim();
@@ -12,7 +16,7 @@ module.exports = async (req, res) => {
   }
 
   const base = 'https://63quf5pqd4t5hgjuvi67r3juzq0mawnb.lambda-url.us-east-1.on.aws/';
-  const segredoQS = '&secret=' + encodeURIComponent(segredoLambda);
+  const segredoQS = ''; // o segredo vai no cabecalho X-Dashboard-Secret (ver o fetch no topo do arquivo)
   const acao = (req.query && req.query.acao) || '';
   const corpo = (req.body && typeof req.body === 'object') ? req.body : {};
 
