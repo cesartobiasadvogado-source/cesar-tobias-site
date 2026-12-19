@@ -4480,10 +4480,18 @@
         '<div class="subtabs" style="margin-bottom:14px;">' +
           '<button type="button" class="subtab-btn ativo" data-aba-config="dados">Configuração</button>' +
           '<button type="button" class="subtab-btn" data-aba-config="usuarios">Usuários</button>' +
+          '<button type="button" class="subtab-btn" data-aba-config="seguranca">Segurança</button>' +
           '<button type="button" class="subtab-btn" data-aba-config="avisos">Avisos do escritório</button>' +
           '<button type="button" class="subtab-btn" data-aba-config="atualizacoes">Atualizações automáticas</button>' +
           '<button type="button" class="subtab-btn" data-aba-config="auditoria">Auditoria</button>' +
           '<button type="button" class="subtab-btn" data-aba-config="assinatura">Assinatura e Faturamento</button>' +
+        '</div>' +
+
+        '<div id="config-painel-seguranca" class="config-painel hidden">' +
+          '<div class="panel">' +
+            '<div class="panel-header"><span class="panel-title">Verificação em duas etapas</span></div>' +
+            '<div style="padding:16px 20px;" id="seg-2fa-corpo">Carregando...</div>' +
+          '</div>' +
         '</div>' +
 
         '<div id="config-painel-dados" class="config-painel">' +
@@ -5483,6 +5491,17 @@
       carregarDados();
     });
 
+    // Administrador sem verificacao em duas etapas: aviso no topo ate ligar (Configuracoes > Seguranca).
+    if (sessionStorage.getItem('painel_configurar_2fa') === '1' && PAGINA_ATUAL !== 'configuracoes') {
+      var aviso2fa = document.createElement('div');
+      aviso2fa.className = 'aviso-2fa';
+      aviso2fa.setAttribute('role', 'status');
+      aviso2fa.style.cssText = 'margin:0 0 14px; padding:10px 14px; border:1px solid var(--line); border-radius:10px; background:var(--surface, var(--bg)); font-size:13.5px;';
+      aviso2fa.innerHTML = 'Proteja sua conta com a verificação em duas etapas (código do celular). ' +
+        '<a href="/painel-configuracoes.html#seguranca">Ligar agora</a>';
+      conteudo.insertBefore(aviso2fa, conteudo.firstChild);
+    }
+
     var navAdminEl = document.getElementById('nav-admin');
     if (navAdminEl) {
       navAdminEl.classList.toggle('hidden', !dados.usuario_admin);
@@ -5594,6 +5613,68 @@
     });
   }
 
+  function chamar2fa(op, codigo) {
+    return apiPost('/api/painel?acao=seguranca_2fa', { op: op, codigo: codigo || '' })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (c) { return { status: r.status, corpo: c }; }); });
+  }
+
+  function wireSeguranca2fa() {
+    var corpo = document.getElementById('seg-2fa-corpo');
+    if (!corpo) return;
+    function mostrar(estado) {
+      if (estado.ativo) {
+        sessionStorage.removeItem('painel_configurar_2fa');
+        corpo.innerHTML =
+          '<p><span class="chip good">Ligada</span> Ao entrar, o painel pede o código de 6 dígitos do seu aplicativo autenticador.</p>' +
+          '<p style="margin-top:12px;">Para desligar, digite o código atual do aplicativo:</p>' +
+          '<div style="display:flex; gap:8px; align-items:center; margin-top:6px;">' +
+            '<input type="text" id="seg-2fa-codigo-off" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="width:120px;">' +
+            '<button type="button" class="btn-remover" id="seg-2fa-desligar">Desligar</button>' +
+          '</div><div id="seg-2fa-msg" style="margin-top:8px;" aria-live="polite"></div>';
+        document.getElementById('seg-2fa-desligar').addEventListener('click', function () {
+          chamar2fa('desativar', document.getElementById('seg-2fa-codigo-off').value.trim()).then(function (res) {
+            if (res.status !== 200) { document.getElementById('seg-2fa-msg').textContent = res.corpo.erro || 'Não foi possível desligar.'; return; }
+            mostrar({ ativo: false });
+          });
+        });
+        return;
+      }
+      corpo.innerHTML =
+        '<p><span class="chip crit">Desligada</span> Com ela ligada, além da senha, o login pede um código que muda a cada 30 segundos no seu celular. ' +
+        'Quem descobrir sua senha não entra sem o celular.</p>' +
+        '<button type="button" class="btn-editar" id="seg-2fa-iniciar" style="margin-top:10px;">Ligar a verificação em duas etapas</button>' +
+        '<div id="seg-2fa-passos" style="margin-top:12px;"></div><div id="seg-2fa-msg" style="margin-top:8px;" aria-live="polite"></div>';
+      document.getElementById('seg-2fa-iniciar').addEventListener('click', function () {
+        var msg = document.getElementById('seg-2fa-msg');
+        msg.textContent = '';
+        chamar2fa('iniciar').then(function (res) {
+          if (res.status !== 200) { msg.textContent = res.corpo.erro || 'Não foi possível começar.'; return; }
+          document.getElementById('seg-2fa-passos').innerHTML =
+            '<ol style="padding-left:18px; line-height:1.7;">' +
+              '<li>Instale um aplicativo autenticador no celular (Google Authenticator, Microsoft Authenticator ou Authy).</li>' +
+              '<li>No celular, <a href="' + esc(res.corpo.uri) + '">toque aqui para adicionar a conta</a>, ' +
+                'ou no aplicativo escolha "inserir chave" e digite: <code style="user-select:all; font-size:14px;">' + esc(res.corpo.segredo) + '</code></li>' +
+              '<li>Digite o código de 6 dígitos que o aplicativo mostrar:</li>' +
+            '</ol>' +
+            '<div style="display:flex; gap:8px; align-items:center;">' +
+              '<input type="text" id="seg-2fa-codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="width:120px;">' +
+              '<button type="button" class="btn-editar" id="seg-2fa-confirmar">Confirmar</button>' +
+            '</div>';
+          document.getElementById('seg-2fa-confirmar').addEventListener('click', function () {
+            chamar2fa('confirmar', document.getElementById('seg-2fa-codigo').value.trim()).then(function (r2) {
+              if (r2.status !== 200) { msg.textContent = r2.corpo.erro || 'Código incorreto.'; return; }
+              mostrar({ ativo: true });
+            });
+          });
+        });
+      });
+    }
+    chamar2fa('status').then(function (res) {
+      if (res.status !== 200) { corpo.textContent = 'Não foi possível carregar.'; return; }
+      mostrar(res.corpo);
+    });
+  }
+
   function wireConfiguracoes() {
     document.querySelectorAll('[data-aba-config]').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -5604,6 +5685,13 @@
         document.getElementById('config-painel-' + aba).classList.remove('hidden');
       });
     });
+
+    // aba Seguranca -- verificacao em duas etapas do proprio usuario. #seguranca abre direto nela.
+    wireSeguranca2fa();
+    if (location.hash === '#seguranca') {
+      var abaSeg = document.querySelector('[data-aba-config="seguranca"]');
+      if (abaSeg) abaSeg.click();
+    }
 
     // aba Usuarios -- reaproveita htmlAdmin/carregarListaUsuarios/criarUsuarioAdmin tal e qual.
     carregarListaUsuarios();
@@ -5813,6 +5901,8 @@
               ativo: '<span class="chip good">Ativo</span>',
               suspenso: '<span class="chip crit">Suspenso</span>',
               excluido: '<span class="chip neutral">Excluído' + (t.excluido_em ? ' em ' + fmtDataCurta(t.excluido_em) : '') + '</span>',
+              aguardando_aprovacao: '<span class="chip warn">Aguardando aprovação</span>',
+              cadastro_iniciado: '<span class="chip neutral">Cadastro em andamento</span>',
             };
             var chipStatus = chipsPorStatus[t.status] || chipsPorStatus.ativo;
             var nomeExibicao = t.nome_escritorio || t.tenant_id;
@@ -5824,7 +5914,12 @@
               }).join('') + '</select>';
 
             var acoesHtml;
-            if (t.status === 'excluido') {
+            if (t.status === 'aguardando_aprovacao' || t.status === 'cadastro_iniciado') {
+              // Confira a OAB no CNA antes de aprovar.
+              acoesHtml =
+                '<button type="button" class="btn-editar" data-tenant-status="' + esc(t.tenant_id) + '" data-status-alvo="ativo">Aprovar</button> ' +
+                '<button type="button" class="btn-remover" data-tenant-excluir="' + esc(t.tenant_id) + '" data-tenant-nome="' + esc(nomeExibicao) + '">Excluir</button>';
+            } else if (t.status === 'excluido') {
               acoesHtml =
                 '<button type="button" class="btn-editar" data-tenant-restaurar="' + esc(t.tenant_id) + '">Restaurar</button> ' +
                 '<button type="button" class="btn-remover" data-tenant-apagar="' + esc(t.tenant_id) + '" data-tenant-apagar-nome="' + esc(nomeExibicao) + '">Apagar definitivamente</button>';
@@ -5860,11 +5955,14 @@
         container.querySelectorAll('[data-tenant-status]').forEach(function (btn) {
           btn.addEventListener('click', function () {
             var statusAlvo = btn.getAttribute('data-status-alvo');
-            var acaoTexto = statusAlvo === 'suspenso' ? 'Suspender' : 'Reativar';
+            var ehAprovacao = btn.textContent.trim() === 'Aprovar';
+            var acaoTexto = statusAlvo === 'suspenso' ? 'Suspender' : (ehAprovacao ? 'Aprovar' : 'Reativar');
             confirmarModal(
               (statusAlvo === 'suspenso'
                 ? 'Suspender este escritório? Ele deixa de conseguir fazer login imediatamente, mas nenhum dado é apagado.'
-                : 'Reativar este escritório? Ele volta a conseguir fazer login normalmente.'),
+                : ehAprovacao
+                  ? 'Aprovar este escritório? Confira antes, no Cadastro Nacional dos Advogados (CNA) da OAB, que a OAB é de quem fez o cadastro. Depois de aprovado, ele já consegue fazer login.'
+                  : 'Reativar este escritório? Ele volta a conseguir fazer login normalmente.'),
               { perigo: statusAlvo === 'suspenso', textoOk: acaoTexto }
             ).then(function (ok) {
               if (!ok) return;
@@ -16854,8 +16952,11 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
             descPermissoes = u.permissoes.map(function (p) { return rotulos[p] || p; }).join(', ');
           }
           return '<tr><td>' + esc(u.nome) + '<div class="permissoes-usuario">' + esc(descPermissoes) + '</div></td><td>' + esc(u.usuario) + '</td>' +
-            '<td>' + (u.admin ? '<span class="chip good">Admin</span>' : '<span class="chip neutral">Padrão</span>') + '</td>' +
-            '<td style="text-align:right"><button class="btn-remover" data-login="' + esc(u.usuario) + '">Remover</button></td></tr>';
+            '<td>' + (u.admin ? '<span class="chip good">Admin</span>' : '<span class="chip neutral">Padrão</span>') +
+              (u.tem_2fa ? ' <span class="chip good" title="Verificação em duas etapas ligada">2 etapas</span>' : '') + '</td>' +
+            '<td style="text-align:right">' +
+              (u.tem_2fa ? '<button class="btn-editar" data-resetar-2fa="' + esc(u.usuario) + '">Desligar 2 etapas</button> ' : '') +
+              '<button class="btn-remover" data-login="' + esc(u.usuario) + '">Remover</button></td></tr>';
         }).join('');
         container.innerHTML =
           '<div class="table-scroll">' +
@@ -16868,6 +16969,19 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
             removerUsuarioAdmin(e.target.getAttribute('data-login'));
           });
         }
+        container.querySelectorAll('[data-resetar-2fa]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var login = btn.getAttribute('data-resetar-2fa');
+            if (!confirm('Desligar a verificação em duas etapas de ' + login + '? Use quando a pessoa trocou ou perdeu o celular.')) return;
+            var msg = document.getElementById('admin-msg');
+            apiPost('/api/painel?acao=usuarios_resetar_2fa', { login: login })
+              .then(function (r) { return r.json().catch(function () { return {}; }).then(function (c) { return { status: r.status, corpo: c }; }); })
+              .then(function (res) {
+                if (msg) msg.textContent = res.status === 200 ? 'Verificação em duas etapas desligada.' : (res.corpo.erro || 'Não foi possível desligar.');
+                carregarListaUsuarios();
+              });
+          });
+        });
       });
   }
 
@@ -16916,11 +17030,46 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
       });
   }
 
+  // Campo do codigo do aplicativo autenticador: so aparece quando o login pede (segundo fator ligado).
+  // Criado aqui para nao repetir o HTML nas 26 paginas do painel.
+  function campoCodigo2fa() {
+    var existente = document.getElementById('codigo-2fa-input');
+    if (existente) return existente;
+    var lembrar = document.querySelector('.gate-lembrar-row');
+    var rotulo = document.createElement('label');
+    rotulo.className = 'gate-field-label';
+    rotulo.setAttribute('for', 'codigo-2fa-input');
+    rotulo.textContent = 'Código do aplicativo autenticador';
+    var wrap = document.createElement('div');
+    wrap.className = 'gate-field-wrap';
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.id = 'codigo-2fa-input';
+    input.inputMode = 'numeric';
+    input.autocomplete = 'one-time-code';
+    input.maxLength = 6;
+    input.placeholder = '000000';
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') fazerLogin(usuarioInput.value, senhaInput.value);
+    });
+    wrap.appendChild(input);
+    if (lembrar && lembrar.parentNode) {
+      lembrar.parentNode.insertBefore(rotulo, lembrar);
+      lembrar.parentNode.insertBefore(wrap, lembrar);
+    } else {
+      gateError.parentNode.insertBefore(rotulo, gateError);
+      gateError.parentNode.insertBefore(wrap, gateError);
+    }
+    return input;
+  }
+
   function fazerLogin(usuario, senha) {
     gateError.textContent = '';
     var tenantId = tenantIdInput.value.trim();
     var acaoLogin = tenantId ? 'login_tenant' : 'login';
     var corpoLogin = tenantId ? { tenant_id: tenantId, usuario: usuario, senha: senha } : { usuario: usuario, senha: senha };
+    var campoCodigo = document.getElementById('codigo-2fa-input');
+    corpoLogin.codigo = campoCodigo ? campoCodigo.value.trim() : '';
     fetch('/api/painel?acao=' + acaoLogin, {
       method: 'POST',
       cache: 'no-store',
@@ -16935,10 +17084,29 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
           gateError.textContent = 'Muitas tentativas erradas. Tente novamente mais tarde.';
           return;
         }
+        if (resultado.corpo && resultado.corpo.precisa_codigo) {
+          var campo = campoCodigo2fa();
+          campo.value = '';
+          gateError.textContent = resultado.corpo.erro === 'codigo_2fa_invalido'
+            ? 'Código incorreto. Confira o aplicativo autenticador e tente de novo.'
+            : 'Digite o código de 6 dígitos do aplicativo autenticador.';
+          campo.focus();
+          return;
+        }
+        if (resultado.status === 403 && resultado.corpo && resultado.corpo.erro === 'aguardando_aprovacao') {
+          gateError.textContent = 'Seu escritório ainda está aguardando aprovação. Você será avisado quando o acesso for liberado.';
+          return;
+        }
+        if (resultado.status === 403 && resultado.corpo && resultado.corpo.erro === 'escritorio_suspenso') {
+          gateError.textContent = 'O acesso deste escritório está suspenso.';
+          return;
+        }
         if (resultado.status !== 200 || !resultado.corpo.token) {
           gateError.textContent = 'Usuário ou senha incorretos.';
           return;
         }
+        if (resultado.corpo.configurar_2fa) sessionStorage.setItem('painel_configurar_2fa', '1');
+        else sessionStorage.removeItem('painel_configurar_2fa');
         sessionStorage.setItem('painel_token', resultado.corpo.token);
         if (document.getElementById('gate-lembrar') && document.getElementById('gate-lembrar').checked) {
           localStorage.setItem('painel_usuario_lembrado', usuario);

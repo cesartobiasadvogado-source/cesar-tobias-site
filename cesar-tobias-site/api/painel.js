@@ -50,7 +50,7 @@ module.exports = async (req, res) => {
       const resposta = await fetch(base + '?action=painel_login' + segredoQS, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ usuario: usuario, senha: senha, ip: ip })
+        body: JSON.stringify({ usuario: usuario, senha: senha, ip: ip, codigo: String(corpo.codigo || '') })
       });
       const dados = await resposta.json();
       res.status(resposta.status).json(dados);
@@ -247,7 +247,7 @@ module.exports = async (req, res) => {
       const resposta = await fetch(base + '?action=painel_login_tenant&ip=' + encodeURIComponent(ip) + segredoQS, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tenant_id: corpo.tenant_id, usuario: corpo.usuario, senha: corpo.senha })
+        body: JSON.stringify({ tenant_id: corpo.tenant_id, usuario: corpo.usuario, senha: corpo.senha, codigo: String(corpo.codigo || '') })
       });
       const dados = await resposta.json();
       res.status(resposta.status).json(dados);
@@ -263,8 +263,28 @@ module.exports = async (req, res) => {
     return;
   }
 
-  if (acao === 'usuarios_listar' || acao === 'usuarios_criar' || acao === 'usuarios_remover') {
-    const op = acao === 'usuarios_listar' ? 'listar' : acao === 'usuarios_criar' ? 'criar' : 'remover';
+  // Verificacao em duas etapas do proprio usuario logado: status, iniciar, confirmar, desativar.
+  if (acao === 'seguranca_2fa') {
+    if (req.method !== 'POST') {
+      res.status(405).json({ erro: 'Metodo nao permitido.' });
+      return;
+    }
+    try {
+      const resposta = await fetch(base + '?action=painel_2fa&token=' + encodeURIComponent(tokenSessao) + segredoQS, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ op: String(corpo.op || 'status'), codigo: String(corpo.codigo || '') })
+      });
+      const dados = await resposta.json();
+      res.status(resposta.status).json(dados);
+    } catch (e) {
+      res.status(502).json({ erro: 'Erro de conexao.' });
+    }
+    return;
+  }
+
+  if (acao === 'usuarios_listar' || acao === 'usuarios_criar' || acao === 'usuarios_remover' || acao === 'usuarios_resetar_2fa') {
+    const op = acao === 'usuarios_listar' ? 'listar' : acao === 'usuarios_criar' ? 'criar' : acao === 'usuarios_resetar_2fa' ? 'resetar_2fa' : 'remover';
     if (op !== 'listar' && req.method !== 'POST') {
       res.status(405).json({ erro: 'Metodo nao permitido.' });
       return;
@@ -287,7 +307,7 @@ module.exports = async (req, res) => {
         })
       };
     }
-    if (op === 'remover') {
+    if (op === 'remover' || op === 'resetar_2fa') {
       url += '&login=' + encodeURIComponent(corpo.login || '');
     }
 

@@ -399,10 +399,14 @@
       // confirma que o login realmente funciona antes de dar como concluido
       var rLogin = await chamar('login_tenant', { tenant_id: estado.tenant_id, usuario: usuario, senha: senha });
       btn.disabled = false; btn.textContent = 'Criar login e finalizar';
-      if (!rLogin.ok || !rLogin.dados.ok) {
+      // Escritorio novo fica aguardando a aprovacao (conferencia da OAB): o login so funciona depois
+      // dela, entao "aguardando_aprovacao" aqui confirma que usuario e senha foram aceitos.
+      var aguardando = rLogin.dados && rLogin.dados.erro === 'aguardando_aprovacao';
+      if (!aguardando && (!rLogin.ok || !rLogin.dados.ok)) {
         erroDiv.innerHTML = '<div class="aviso erro">Login criado, mas o teste de entrada falhou. Tente novamente.</div>';
         return;
       }
+      estado.aguardando_aprovacao = aguardando || !!(r.dados && r.dados.aguardando_aprovacao);
       estado.usuario = usuario;
       // pre-preenche o usuario na tela de login (painel.html ja le esse mesmo item do
       // localStorage quando existe -- ver "usuarioLembrado" em painel-app.js), pra faltar
@@ -418,6 +422,9 @@
     card.innerHTML =
       '<div class="sucesso-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"></path></svg></div>' +
       '<h2>Cadastro concluído!</h2>' +
+      (estado.aguardando_aprovacao
+        ? '<p class="sub">Vamos conferir seus dados na OAB e liberar o acesso. Até lá, o login mostra que o escritório está aguardando aprovação.</p>'
+        : '') +
       '<p class="sub">Guarde essas informações — você vai precisar delas pra entrar.</p>' +
       '<div class="codigo-escritorio">' + estado.tenant_id + '</div>' +
       '<div class="resumo-final">' +
