@@ -323,9 +323,7 @@
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="16" height="16"><path d="M10 13a5 5 0 0 0 7.5.4l2-2a5 5 0 0 0-7-7l-1.1 1.1"></path><path d="M14 11a5 5 0 0 0-7.5-.4l-2 2a5 5 0 0 0 7 7l1.1-1.1"></path></svg>' +
       '<span>Conectar com o Google</span></button>' +
       '<button class="secundario" id="btn-verificar-google">Já conectei, verificar</button>' +
-      '<button class="secundario" id="btn-p2-pular">Pular por enquanto (conecto depois)</button>';
-
-    document.getElementById('btn-p2-pular').onclick = function () { avancar(); };
+      '<p class="sub" style="margin:10px 0 0;">A conexão com o Google é obrigatória: seu login e seus dados ficam guardados no seu próprio Drive.</p>';
 
     document.getElementById('btn-conectar-google').onclick = function () {
       window.open(
@@ -403,6 +401,11 @@
       });
       if (!r.ok || !r.dados.ok) {
         btn.disabled = false; btn.textContent = 'Criar login e finalizar';
+        if (r.dados && r.dados.erro === 'google_nao_conectado') {
+          // cadastro salvo no navegador antes de o Google ser obrigatorio: volta para o passo certo
+          estado.passo = 2; salvarEstado(); render();
+          return;
+        }
         erroDiv.innerHTML = '<div class="aviso erro">' + (r.dados.erro || 'Não foi possível criar o login.') + '</div>';
         return;
       }
