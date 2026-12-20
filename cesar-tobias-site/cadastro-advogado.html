@@ -261,6 +261,13 @@
         '<p class="sub" style="margin:-4px 0 16px;">O código foi enviado pelo VERO Jurídico para a sua OAB. Sem ele não é possível criar o cadastro.</p>') +
       '<label for="in-escritorio">Nome do escritório (opcional)</label>' +
       '<input id="in-escritorio" placeholder="Nome do seu escritório" value="' + (d.escritorio || '') + '">' +
+      (editando ? '' :
+        '<label style="display:flex; gap:8px; align-items:flex-start; margin:14px 0 6px; font-size:13.5px; font-weight:400;">' +
+          '<input type="checkbox" id="in-aceite" style="width:auto; margin-top:3px;">' +
+          '<span>Li e concordo com os <a href="/termos-de-uso.html" target="_blank" rel="noopener">Termos de Uso</a>, a ' +
+          '<a href="/privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a> e o ' +
+          '<a href="/dpa.html" target="_blank" rel="noopener">Contrato de Tratamento de Dados</a> (versão ' + VERSAO_TERMOS + ').</span>' +
+        '</label>') +
       (editando ? '<p class="sub" style="margin:-4px 0 16px;">O número e a UF da OAB não podem ser alterados aqui, porque são o identificador do seu cadastro.</p>' : '') +
       '<button class="principal" id="btn-p1"><span>' + (editando ? 'Salvar alterações' : 'Criar meu cadastro') + '</span>' +
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button>';
@@ -286,6 +293,11 @@
         erroDiv.innerHTML = '<div class="aviso erro">Informe o código de convite.</div>';
         return;
       }
+      var campoAceite = document.getElementById('in-aceite');
+      if (!editando && !(campoAceite && campoAceite.checked)) {
+        erroDiv.innerHTML = '<div class="aviso erro">Para criar o cadastro, é preciso aceitar os Termos de Uso, a Política de Privacidade e o Contrato de Tratamento de Dados.</div>';
+        return;
+      }
       estado.dadosPasso1 = { nome: nome, oabNum: oabNum, oabUf: oabUf, cpf: cpf, rg: rg, cidade: cidade, escritorio: escritorio };
       btn.disabled = true; btn.textContent = editando ? 'Salvando...' : 'Criando...';
       var r = editando
@@ -297,6 +309,7 @@
         : await chamar('criar_tenant', {
             nome_advogado: nome, oab_numero: oabNum, oab_uf: oabUf, nome_escritorio: escritorio,
             cpf: cpf, rg: rg, cidade_escritorio: cidade, codigo_convite: codigoConvite,
+            aceite_versao: VERSAO_TERMOS,
           });
       btn.disabled = false; btn.textContent = editando ? 'Salvar alterações' : 'Criar meu cadastro';
       if (!r.ok || !r.dados.ok) {
@@ -309,6 +322,10 @@
       avancar();
     };
   }
+
+  // Versao dos Termos/Privacidade/DPA que a pessoa ve e aceita (a Lambda confere e registra versao, data e IP).
+  // Ao mudar os textos, troque aqui e em tenants.VERSAO_TERMOS (Lambda) juntos.
+  var VERSAO_TERMOS = '2026-12-20';
 
   // --- Passo 2: Google ---
   function renderPasso2Google(card) {
