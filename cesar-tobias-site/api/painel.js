@@ -74,6 +74,7 @@ module.exports = async (req, res) => {
           oab_uf: corpo.oab_uf, nome_escritorio: corpo.nome_escritorio,
           cpf: corpo.cpf, rg: corpo.rg, cidade_escritorio: corpo.cidade_escritorio,
           codigo_convite: corpo.codigo_convite,
+          aceite_termos: corpo.aceite_termos === true, termos_versao: corpo.termos_versao,
         })
       });
       const dados = await resposta.json();

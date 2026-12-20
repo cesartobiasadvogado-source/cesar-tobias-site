@@ -4,13 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow, noarchive">
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-H7EPGJV7SS"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-  gtag('config', 'G-H7EPGJV7SS');
-</script>
+<script src="/cookies.js" defer></script>
 <title>Vero Jurídico — Cadastro do Escritório</title>
 <link rel="icon" type="image/png" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -138,6 +132,9 @@
 <script>
 (function () {
   var API = '/api/painel';
+  // Versao dos termos mostrados em /termos-de-uso.html. Igual a VERSAO_TERMOS na Lambda (tenants.py):
+  // mudou o texto, muda as duas.
+  var VERSAO_TERMOS = '2026-12-20';
   var TOTAL_PASSOS = 4;
   var estado = {
     passo: 1,
@@ -261,6 +258,13 @@
         '<p class="sub" style="margin:-4px 0 16px;">O código foi enviado pelo VERO Jurídico para a sua OAB. Sem ele não é possível criar o cadastro.</p>') +
       '<label for="in-escritorio">Nome do escritório (opcional)</label>' +
       '<input id="in-escritorio" placeholder="Nome do seu escritório" value="' + (d.escritorio || '') + '">' +
+      (editando ? '' :
+        '<label class="aceite-termos" style="display:flex;gap:10px;align-items:flex-start;font-weight:400;margin:4px 0 18px;">' +
+        '<input type="checkbox" id="in-aceite-termos" style="width:auto;margin-top:4px;">' +
+        '<span>Li e aceito os <a href="/termos-de-uso.html" target="_blank" rel="noopener">termos de uso</a>, ' +
+        'o <a href="/termos-de-uso.html#acordo-de-tratamento" target="_blank" rel="noopener">acordo de tratamento de dados</a> ' +
+        'e a <a href="/privacidade.html" target="_blank" rel="noopener">política de privacidade</a> da VERO JURÍDICO.</span>' +
+        '</label>') +
       (editando ? '<p class="sub" style="margin:-4px 0 16px;">O número e a UF da OAB não podem ser alterados aqui, porque são o identificador do seu cadastro.</p>' : '') +
       '<button class="principal" id="btn-p1"><span>' + (editando ? 'Salvar alterações' : 'Criar meu cadastro') + '</span>' +
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button>';
@@ -276,6 +280,8 @@
       var escritorio = document.getElementById('in-escritorio').value.trim();
       var campoConvite = document.getElementById('in-convite');
       var codigoConvite = campoConvite ? campoConvite.value.trim() : '';
+      var campoAceite = document.getElementById('in-aceite-termos');
+      var aceitouTermos = !!(campoAceite && campoAceite.checked);
       var erroDiv = document.getElementById('erro-p1');
       erroDiv.innerHTML = '';
       if (!nome || !oabNum || !oabUf) {
@@ -284,6 +290,10 @@
       }
       if (!editando && !codigoConvite) {
         erroDiv.innerHTML = '<div class="aviso erro">Informe o código de convite.</div>';
+        return;
+      }
+      if (!editando && !aceitouTermos) {
+        erroDiv.innerHTML = '<div class="aviso erro">Para criar o cadastro, leia e aceite os termos de uso.</div>';
         return;
       }
       estado.dadosPasso1 = { nome: nome, oabNum: oabNum, oabUf: oabUf, cpf: cpf, rg: rg, cidade: cidade, escritorio: escritorio };
@@ -297,10 +307,14 @@
         : await chamar('criar_tenant', {
             nome_advogado: nome, oab_numero: oabNum, oab_uf: oabUf, nome_escritorio: escritorio,
             cpf: cpf, rg: rg, cidade_escritorio: cidade, codigo_convite: codigoConvite,
+            aceite_termos: aceitouTermos, termos_versao: VERSAO_TERMOS,
           });
       btn.disabled = false; btn.textContent = editando ? 'Salvar alterações' : 'Criar meu cadastro';
       if (!r.ok || !r.dados.ok) {
-        erroDiv.innerHTML = '<div class="aviso erro">' + (r.dados.erro || 'Não foi possível salvar.') + '</div>';
+        var msgErro = r.dados.erro === 'aceite_termos_necessario'
+          ? 'Os termos de uso foram atualizados. Recarregue a página, leia a versão nova e marque o aceite.'
+          : (r.dados.erro || 'Não foi possível salvar.');
+        erroDiv.innerHTML = '<div class="aviso erro">' + msgErro + '</div>';
         return;
       }
       if (!editando) { estado.tenant_id = r.dados.tenant_id; estado.signup_token = r.dados.signup_token; }
