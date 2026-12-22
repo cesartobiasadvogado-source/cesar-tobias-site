@@ -3528,32 +3528,23 @@
     var painelPrazosHtml = '';
     var htmlAvisosSection = '';
     if (p) {
-      var htmlPrazos;
-      if (p.prazos_semana.length === 0) {
-        htmlPrazos =
-          '<div class="empty-state"><div class="glyph">—</div>' +
-          '<div class="msg">Nenhum prazo com vencimento nos próximos 14 dias.</div></div>';
-      } else {
-        htmlPrazos = p.prazos_semana.map(function (item) {
-          var linkHtml = item.link
-            ? '<a href="' + esc(item.link) + '" target="_blank" rel="noopener" class="link-original">Ver comunicação original</a>'
-            : '';
-          return '<div class="prazo-card">' +
-            '<div class="prazo-card-topo">' +
-              '<div><div class="prazo-processo">' + esc(item.processo) + '</div>' +
-              '<div class="prazo-meta">' + esc(item.tribunal) + (item.tipo ? ' · ' + esc(item.tipo) : '') + '</div></div>' +
-              '<span class="days-badge warn">' + esc(item.data_limite) + '</span>' +
-            '</div>' +
-            (item.orgao ? '<div class="prazo-orgao">' + esc(item.orgao) + '</div>' : '') +
-            (item.resumo ? '<div class="prazo-resumo">' + esc(item.resumo) + '</div>' : '') +
-            (linkHtml ? '<div style="margin-top:6px;">' + linkHtml + '</div>' : '') +
-          '</div>';
-        }).join('');
-      }
+      // Os prazos tirados das intimacoes moram no painel de Prazos (confirmar, cumprir, memoria de
+      // calculo). Aqui fica so o resumo com o atalho, para nao haver duas listas de prazos.
+      var qtdPrazos = p.prazos_semana.length;
+      var htmlPrazos =
+        '<div style="padding:16px 20px; display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;">' +
+          '<div style="font-size:13.5px; color:var(--ink-soft); line-height:1.5;">' +
+            (qtdPrazos === 0
+              ? 'Nenhum prazo destas intimações vence nos próximos 14 dias.'
+              : '<b style="color:var(--ink);">' + qtdPrazos + '</b> prazo' + (qtdPrazos > 1 ? 's' : '') + ' destas intimações vence' + (qtdPrazos > 1 ? 'm' : '') + ' nos próximos 14 dias.') +
+            '<br><span style="font-size:12.5px; color:var(--ink-faint);">Confirme, marque como cumprido e veja a contagem dia a dia no painel de Prazos.</span>' +
+          '</div>' +
+          '<a class="procpage-btn procpage-btn-primary" href="painel-prazos.html#sec-prazos">Abrir painel de Prazos →</a>' +
+        '</div>';
 
-      var chipPrazos = p.prazos_semana.length === 0
+      var chipPrazos = qtdPrazos === 0
         ? '<span class="chip neutral">Sem prazos</span>'
-        : '<span class="chip warn">' + p.prazos_semana.length + ' prazo(s)</span>';
+        : '<span class="chip warn">' + qtdPrazos + ' prazo(s)</span>';
 
       var avisosSemPrazo = p.avisos_sem_prazo || [];
       var htmlAvisos;
@@ -3584,11 +3575,11 @@
 
       overviewLineHtml =
         '<div class="overview-line"><span><b>' + p.comunicacoes_semana + '</b> comunicações novas nos últimos 7 dias</span>' +
-        '<span><b>' + p.prazos_semana.length + '</b> prazo(s) nos próximos 14 dias</span></div>';
+        '<span><a href="painel-prazos.html#sec-prazos"><b>' + p.prazos_semana.length + '</b> prazo(s) nos próximos 14 dias</a></span></div>';
 
       painelPrazosHtml =
         '<div class="panel" id="sec-pje">' +
-          '<div class="panel-header"><span class="panel-title">Prazos da semana</span>' + chipPrazos + '</div>' +
+          '<div class="panel-header"><span class="panel-title">Prazos das intimações</span>' + chipPrazos + '</div>' +
           htmlPrazos +
         '</div>';
 
