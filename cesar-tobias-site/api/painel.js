@@ -1058,6 +1058,7 @@ module.exports = async (req, res) => {
     avisos_listar: 'Erro de conexao ao carregar os avisos.',
     auditoria_listar: 'Erro de conexao ao carregar a auditoria.',
     plataforma_tenants_listar: 'Erro de conexao ao carregar os escritorios.',
+    modelos_contrato_listar: 'Erro de conexao ao carregar os modelos.',
   };
   if (acoesConfigGet[acao]) {
     var tokenSessaoConfigGet = obterToken(req);
@@ -1122,6 +1123,7 @@ module.exports = async (req, res) => {
     triagem_prev_provas_salvar: 'Erro de conexao ao salvar as provas.',
     triagem_prev_testemunhas_salvar: 'Erro de conexao ao salvar as testemunhas.',
     triagem_prev_converter_processo: 'Erro de conexao ao converter a triagem previdenciaria em processo.',
+    modelos_contrato_enviar: 'Erro de conexao ao enviar o modelo.',
   };
   if (acoesClientePost[acao]) {
     if (req.method !== 'POST') {

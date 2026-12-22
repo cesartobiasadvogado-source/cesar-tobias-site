@@ -4427,6 +4427,16 @@
     // novo (sessao "tenant_id:sessao"), porque a conta classica tem esses dados configurados a parte.
     var htmlConexoesTenant = !sessaoEhTenant ? '' :
         '<div class="panel" style="margin-top:14px;">' +
+          '<div class="panel-header"><span class="panel-title">Modelos de contrato</span></div>' +
+          '<div style="padding:16px 20px;">' +
+            '<p style="margin:0 0 12px; font-size:13px; color:var(--ink-soft);">Envie aqui os seus modelos em Word (.docx): contratos, procurações, propostas e recibos. A Vero usa estes modelos para gerar os documentos dos seus clientes. Modelos colocados direto no Google Drive não são lidos pela Vero.</p>' +
+            '<div id="conexao-modelos-msg" style="margin-bottom:10px; font-size:13px;"></div>' +
+            '<ul id="conexao-modelos-lista" style="margin:0 0 12px; padding-left:18px; font-size:13px;"></ul>' +
+            '<input type="file" id="conexao-modelos-input" accept=".docx" multiple style="margin-bottom:10px; display:block;">' +
+            '<button class="btn-conexao" id="btn-conexao-modelos">Enviar modelos</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="panel" style="margin-top:14px;">' +
           '<div class="panel-header"><span class="panel-title">Asaas (cobrança Pix/boleto/cartão)</span></div>' +
           '<div style="padding:16px 20px;">' +
             '<div id="conexao-erro-asaas" style="margin-bottom:10px;"></div>' +
@@ -6285,6 +6295,67 @@
       }
     });
     // PJEPUSH-ENDERECO:fim
+
+    // MODELOS-CONTRATO:inicio -- com a permissao drive.file a Vero so le o que ela mesma criou,
+    // entao os modelos (.docx) sao enviados por aqui.
+    function carregarModelosContrato() {
+      var lista = document.getElementById('conexao-modelos-lista');
+      if (!lista) return Promise.resolve();
+      return apiGetJson('/api/painel?acao=modelos_contrato_listar')
+        .then(function (d) {
+          lista.textContent = '';
+          var modelos = (d && d.modelos) || [];
+          if (!modelos.length) {
+            var vazio = document.createElement('li');
+            vazio.textContent = 'Nenhum modelo enviado ainda.';
+            lista.appendChild(vazio);
+          }
+          modelos.forEach(function (nome) {
+            var li = document.createElement('li');
+            li.textContent = nome;
+            lista.appendChild(li);
+          });
+        })
+        .catch(function () { lista.textContent = ''; });
+    }
+    carregarModelosContrato();
+
+    function lerArquivoBase64(arquivo) {
+      return new Promise(function (resolve, reject) {
+        var leitor = new FileReader();
+        leitor.onload = function () { resolve(String(leitor.result).split(',')[1] || ''); };
+        leitor.onerror = reject;
+        leitor.readAsDataURL(arquivo);
+      });
+    }
+
+    ouvirSeExiste('btn-conexao-modelos', 'click', function () {
+      var btn = this;
+      var arquivos = Array.prototype.slice.call(document.getElementById('conexao-modelos-input').files || []);
+      var msg = document.getElementById('conexao-modelos-msg');
+      msg.textContent = '';
+      if (!arquivos.length) { msg.textContent = 'Escolha um ou mais arquivos .docx primeiro.'; return; }
+      btn.disabled = true; btn.textContent = 'Enviando…';
+      var falhas = [];
+      var fila = Promise.resolve();
+      arquivos.forEach(function (arquivo) {
+        fila = fila.then(function () {
+          return lerArquivoBase64(arquivo)
+            .then(function (b64) {
+              return apiPostJson('/api/painel?acao=modelos_contrato_enviar', { nome: arquivo.name, conteudo_base64: b64 });
+            })
+            .then(function (d) { if (!d || !d.ok) falhas.push(arquivo.name + ': ' + ((d && d.erro) || 'erro')); })
+            .catch(function (e) { falhas.push(arquivo.name + ': ' + ((e && e.message) || 'erro')); });
+        });
+      });
+      fila.then(function () {
+        msg.textContent = falhas.length ? 'Não enviados — ' + falhas.join(' | ') : 'Modelos enviados.';
+        document.getElementById('conexao-modelos-input').value = '';
+        btn.disabled = false; btn.textContent = 'Enviar modelos';
+        return carregarModelosContrato();
+      });
+    });
+    // MODELOS-CONTRATO:fim
 
     // Aviso de teste: manda pelo mesmo caminho dos avisos reais (intimacoes/movimentacoes).
     ouvirSeExiste('btn-conexao-wa-teste', 'click', function () {
