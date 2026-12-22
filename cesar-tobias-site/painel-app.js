@@ -4445,9 +4445,9 @@
           '</div>' +
         '</div>' +
         '<div class="panel" style="margin-top:14px;">' +
-          '<div class="panel-header"><span class="panel-title">Movimentações do PJe Push</span></div>' +
+          '<div class="panel-header"><span class="panel-title">Movimentações do PJe Push</span><span class="conexao-status" style="margin-left:auto; font-size:12px; color:var(--ink-soft);">Opcional</span></div>' +
           '<div style="padding:16px 20px;">' +
-            '<p style="margin:0 0 12px; font-size:13px; color:var(--ink-soft);">Receba no WhatsApp as movimentações dos seus processos. No Gmail onde chegam os e-mails do PJe Push, encaminhe-os para o endereço abaixo.</p>' +
+            '<p style="margin:0 0 12px; font-size:13px; color:var(--ink-soft);"><strong>Opcional.</strong> Você já recebe no WhatsApp, sem configurar nada, as intimações da sua OAB e as movimentações dos processos cadastrados (essas podem chegar com alguns dias de atraso). Para receber as movimentações no mesmo dia, encaminhe os e-mails do PJe Push para o endereço abaixo.</p>' +
             '<div id="conexao-pjepush-aviso" style="margin-bottom:10px;"></div>' +
             '<input type="text" id="conexao-pjepush-endereco" class="conexao-input" readonly placeholder="Carregando…">' +
             '<br><button class="btn-conexao" id="btn-conexao-pjepush-copiar">Copiar endereço</button>' +
