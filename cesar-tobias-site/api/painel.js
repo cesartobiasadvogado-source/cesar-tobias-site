@@ -123,7 +123,7 @@ module.exports = async (req, res) => {
     return;
   }
 
-  if (acao === 'whatsapp_estado' || acao === 'whatsapp_qr') {
+  if (acao === 'whatsapp_estado' || acao === 'whatsapp_qr' || acao === 'pje_push_endereco') {
     // Mesma sessao do painel (Authorization: Bearer) -- vale pra conta classica e pra escritorio novo;
     // quem decide se pode (administrador) e a Lambda.
     const tokenSessaoWaConexao = obterToken(req);

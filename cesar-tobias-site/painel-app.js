@@ -4443,7 +4443,18 @@
             '<div id="conexao-logo-previa" style="margin-bottom:10px;"></div>' +
             '<button class="btn-conexao" id="btn-conexao-logo">Enviar</button>' +
           '</div>' +
+        '</div>' +
+        '<div class="panel" style="margin-top:14px;">' +
+          '<div class="panel-header"><span class="panel-title">Movimentações do PJe Push</span></div>' +
+          '<div style="padding:16px 20px;">' +
+            '<p style="margin:0 0 12px; font-size:13px; color:var(--ink-soft);">Receba no WhatsApp as movimentações dos seus processos. No Gmail onde chegam os e-mails do PJe Push, encaminhe-os para o endereço abaixo.</p>' +
+            '<div id="conexao-pjepush-aviso" style="margin-bottom:10px;"></div>' +
+            '<input type="text" id="conexao-pjepush-endereco" class="conexao-input" readonly placeholder="Carregando…">' +
+            '<br><button class="btn-conexao" id="btn-conexao-pjepush-copiar">Copiar endereço</button>' +
+            '<ol id="conexao-pjepush-passos" style="margin:12px 0 0; padding-left:18px; font-size:12.5px; color:var(--ink-soft);"></ol>' +
+          '</div>' +
         '</div>';
+
     var htmlConexoes = !dados.usuario_admin ? '' :
       '<section id="sec-conexoes"><p class="section-label">Conexões do escritório</p>' +
         '<div class="panel">' +
@@ -6217,6 +6228,60 @@
     });
 
     // WHATSAPP-CONTROLADOR:fim
+
+    // PJEPUSH-ENDERECO:inicio (trecho extraido pelo teste tests/pjepush-endereco.test.js)
+    function _passosPjePush() {
+      return [
+        'No Gmail, abra Configurações > Ver todas as configurações > Encaminhamento e POP/IMAP.',
+        'Clique em "Adicionar um endereço de encaminhamento" e cole o endereço acima.',
+        'O código de confirmação chega no seu WhatsApp (conectado acima). Digite-o no Gmail.',
+        'Crie um filtro para os e-mails do PJe Push (remetente do tribunal) com a ação "Encaminhar para" este endereço.'
+      ];
+    }
+
+    function carregarPjePushEndereco() {
+      var campo = document.getElementById('conexao-pjepush-endereco');
+      if (!campo) return Promise.resolve();
+      var aviso = document.getElementById('conexao-pjepush-aviso');
+      var passos = document.getElementById('conexao-pjepush-passos');
+      return apiGetJson('/api/painel?acao=pje_push_endereco')
+        .then(function (d) {
+          if (d && d.configurado && d.endereco) {
+            campo.value = d.endereco;
+            if (aviso) aviso.textContent = '';
+            if (passos) {
+              passos.textContent = '';
+              _passosPjePush().forEach(function (txt) {
+                var li = document.createElement('li');
+                li.textContent = txt;
+                passos.appendChild(li);
+              });
+            }
+          } else {
+            campo.value = '';
+            campo.placeholder = 'Indisponível no momento';
+            if (aviso) aviso.textContent = (d && d.erro) || 'Este recurso ainda não está disponível para o seu escritório.';
+          }
+        })
+        .catch(function () {
+          campo.placeholder = 'Indisponível no momento';
+          if (aviso) aviso.textContent = 'Não foi possível carregar o endereço agora. Tente de novo mais tarde.';
+        });
+    }
+    carregarPjePushEndereco();
+
+    ouvirSeExiste('btn-conexao-pjepush-copiar', 'click', function () {
+      var campo = document.getElementById('conexao-pjepush-endereco');
+      var aviso = document.getElementById('conexao-pjepush-aviso');
+      if (!campo || !campo.value) return;
+      var feito = function () { if (aviso) aviso.textContent = 'Endereço copiado.'; };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(campo.value).then(feito).catch(function () { campo.select(); });
+      } else {
+        campo.select();
+      }
+    });
+    // PJEPUSH-ENDERECO:fim
 
     ouvirSeExiste('btn-conexao-asaas', 'click', function () {
       var btn = this;
