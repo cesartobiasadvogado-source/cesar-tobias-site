@@ -3527,6 +3527,8 @@
     var overviewLineHtml = '';
     var painelPrazosHtml = '';
     var htmlAvisosSection = '';
+    var htmlIntimacoesPrazos = '';
+    var qtdIntimacoesSemPrazo = 0;
     if (p) {
       // Os prazos tirados das intimacoes moram no painel de Prazos (confirmar, cumprir, memoria de
       // calculo). Aqui fica so o resumo com o atalho, para nao haver duas listas de prazos.
@@ -3582,6 +3584,15 @@
           '<div class="panel-header"><span class="panel-title">Prazos das intimações</span>' + chipPrazos + '</div>' +
           htmlPrazos +
         '</div>';
+
+      // PRAZOS-PAINEL: a antiga aba Processual - PJe agora e a visao "Intimacoes" da aba Prazos.
+      htmlIntimacoesPrazos =
+        '<div class="overview-line"><span><b>' + p.comunicacoes_semana + '</b> intimações novas do DJEN nos últimos 7 dias</span>' +
+        '<span><b>' + p.prazos_semana.length + '</b> prazo(s) delas nos próximos 14 dias (na Lista)</span></div>' +
+        '<div class="panel"><div class="panel-header"><span class="panel-title">Despachos e decisões sem prazo · últimos 7 dias</span>' + chipAvisos + '</div>' +
+          htmlAvisos +
+        '</div>';
+      qtdIntimacoesSemPrazo = avisosSemPrazo.length;
 
       htmlAvisosSection =
         '<section><p class="section-label">Avisos recentes sem prazo</p>' +
@@ -3790,7 +3801,7 @@
       '</section>';
 
     // PRAZOS-PAINEL: painel unificado (manuais + automaticos do DJEN). Montado por wireListaPrazos.
-    var htmlPrazos = perms.indexOf('processos') === -1 ? '' :
+    var htmlPrazos = perms.indexOf('processos') === -1 ? (perms.indexOf('pje') !== -1 ? htmlPje : '') :
       '<section id="sec-prazos">' +
         '<div class="procpage-dark">' +
           '<div class="pz-topo">' +
@@ -3815,12 +3826,14 @@
                   '<button type="button" data-pz-visao="lista" class="ativo">Lista</button>' +
                   '<button type="button" data-pz-visao="calendario">Calendário</button>' +
                   '<button type="button" data-pz-visao="responsavel">Por responsável</button>' +
+                  (p && perms.indexOf('pje') !== -1 ? '<button type="button" data-pz-visao="intimacoes">Intimações' + (qtdIntimacoesSemPrazo ? ' · ' + qtdIntimacoesSemPrazo : '') + '</button>' : '') +
                 '</div>' +
                 '<div class="pz-filtros" id="pz-filtros"></div>' +
               '</div>' +
               '<div id="prazos-lista"><div class="pz-vazio">Carregando…</div></div>' +
             '</div>' +
             '<aside class="pz-lateral" id="pz-lateral"></aside>' +
+            (p && perms.indexOf('pje') !== -1 ? '<template id="pz-intimacoes-tpl">' + htmlIntimacoesPrazos + '</template>' : '') +
           '</div>' +
         '</div>' +
       '</section>';
@@ -5481,7 +5494,7 @@
     var MAPA_PERMISSAO_POR_PAGINA = {
       financeiro_antigo: 'financeiro', financeiro_novo: 'financeiro', pje: 'pje', clientes: 'clientes', ficha_processos: 'processos',
       processo_administrativo: 'processos',
-      importar_oab: 'processos', criar_processo: 'processos', novo_cliente: 'clientes', prazos: 'processos',
+      importar_oab: 'processos', criar_processo: 'processos', novo_cliente: 'clientes', prazos: 'processos pje',
       tarefas: 'agenda', agenda_completa: 'agenda', automacoes_gerais: 'automacoes', procuracao_contrato: 'automacoes', padrao_operacional: 'padrao_operacional',
       audiencias: 'audiencias', admin: null, configuracoes: null,
       triagem_trabalhista: 'processos', criar_triagem: 'processos',
@@ -5493,7 +5506,7 @@
     var permissaoNecessaria = MAPA_PERMISSAO_POR_PAGINA[PAGINA_ATUAL];
     var temAcessoPagina = (PAGINA_ATUAL === 'admin' || PAGINA_ATUAL === 'configuracoes')
       ? !!dados.usuario_admin
-      : (permissaoNecessaria ? perms.indexOf(permissaoNecessaria) !== -1 : true);
+      : (permissaoNecessaria ? permissaoNecessaria.split(' ').some(function (x) { return perms.indexOf(x) !== -1; }) : true);
     var htmlConteudoPagina = temAcessoPagina
       ? (MAPA_CONTEUDO_POR_PAGINA[PAGINA_ATUAL] || '')
       : '<div class="empty-state"><div class="msg">Você não tem permissão para acessar esta área.</div></div>';
@@ -6734,7 +6747,7 @@
       // fora dessa checagem (mesma logica que ja excluia o item de Administracao, que nem tem
       // data-secao e usa a checagem separada dados.usuario_admin).
       if (secao && secao !== 'inicio') {
-        item.classList.toggle('hidden', perms.indexOf(secao) === -1);
+        item.classList.toggle('hidden', !secao.split(' ').some(function (x) { return perms.indexOf(x) !== -1; }));
       }
 
       var partesHref = item.getAttribute('href').split('#');
@@ -9650,6 +9663,8 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     var estado = { visao: 'lista', filtro: 'todos', urgencia: '', resp: '', busca: '', cumpridos: false, aberto: null, mesCal: null };
     var statusLateral = null;
     var container = document.getElementById('prazos-lista');
+    // painel-pje.html (aba antiga) redireciona para ca com #intimacoes
+    if (/intimacoes/.test(window.location.hash) && document.getElementById('pz-intimacoes-tpl')) estado.visao = 'intimacoes';
 
     var hoje = new Date();
     document.getElementById('pz-hoje').textContent = _PZ_SEMANA_LONGA[hoje.getDay()] + ', ' + hoje.getDate() + ' de ' + _PZ_MESES[hoje.getMonth()] + ' de ' + hoje.getFullYear();
@@ -9833,6 +9848,12 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         b.classList.toggle('ativo', ativo);
         b.setAttribute('aria-pressed', ativo ? 'true' : 'false');
       });
+      document.getElementById('pz-filtros').classList.toggle('hidden', estado.visao === 'intimacoes');
+      if (estado.visao === 'intimacoes') {
+        var tpl = document.getElementById('pz-intimacoes-tpl');
+        container.innerHTML = tpl ? tpl.innerHTML : '<div class="pz-vazio">Sem intimações para mostrar.</div>';
+        return;
+      }
       if (!prazosCarregados.length) {
         container.innerHTML = '<div class="pz-vazio"><p style="margin:0 0 6px;font-size:15px;font-weight:600;color:var(--ink);">Nenhum prazo registrado</p>' +
           '<p style="margin:0 0 14px;">Os prazos das intimações do DJEN aparecem aqui sozinhos, como sugestão para você confirmar. Também dá para cadastrar à mão.</p>' +
