@@ -499,6 +499,21 @@
      "sobrando" espaco vazio do lado -- Despesas por categoria/Visao Geral tinham muito mais
      altura do que conteudo real). exec-grid agora e so a segunda linha, com essas duas. */
   .exec-card-grafico-principal { margin-top: 14px; }
+  /* Pedido do usuario (dez/2026): o card do grafico de fluxo fica SEMPRE escuro, mesmo com o
+     tema claro ligado. As variaveis abaixo sao as mesmas do tema escuro (:root[data-theme="dark"])
+     e valem so dentro deste card -- o resto do painel continua seguindo o tema escolhido. */
+  .exec-card-grafico-principal {
+    color-scheme: dark;
+    --bg: #0b1220; --surface: #121a2c; --surface-sunken: #0e1626;
+    --ink: #e7eaf0; --ink-soft: #a7b0c2; --ink-faint: #98a4bd; --line: #232d42;
+    --brand: #c7d2e8; --accent: #6c8cf0; --accent-soft: #1b2743;
+    --accent-fill: #3459c4;
+    --good: #29a876; --good-soft: #10261d;
+    --warn: #d5ac46; --warn-soft: #2a2312;
+    --crit: #ff756b; --crit-soft: #2c1614;
+    --chart-receita: #3987e5; --chart-despesa: #d95926;
+    color: var(--ink);
+  }
   .exec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; margin-top: 16px; }
   @media (max-width: 900px) { .exec-grid { grid-template-columns: 1fr; } }
   .exec-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 22px; }
