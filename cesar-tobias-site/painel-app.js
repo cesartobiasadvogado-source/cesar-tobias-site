@@ -3798,36 +3798,39 @@
         '</div>' +
       '</section>';
 
+    // PRAZOS-PAINEL: painel unificado (manuais + automaticos do DJEN). Montado por wireListaPrazos.
     var htmlPrazos = perms.indexOf('processos') === -1 ? '' :
       '<section id="sec-prazos">' +
         '<div class="procpage-dark">' +
-          '<div style="display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:16px;">' +
+          '<div class="pz-topo">' +
             '<div>' +
-              '<h2 class="procpage-titulo" style="margin:0;">Prazos processuais</h2>' +
-              '<p style="margin:4px 0 0; font-size:12.5px; color:var(--ink-faint);">Acompanhe os prazos de todos os processos. Para adicionar um prazo, use o botão abaixo ou abra o processo e use a aba Prazos.</p>' +
+              '<div class="pz-hoje" id="pz-hoje"></div>' +
+              '<h2 class="pz-titulo">Prazos</h2>' +
             '</div>' +
-            '<a class="procpage-btn" href="painel-processos.html#sec-processos">Ir para Processos</a>' +
-          '</div>' +
-
-          '<div class="procpage-filtros">' +
-            '<p style="margin:0 0 10px; font-size:12.5px; font-weight:600; color:var(--ink-faint);">Busca avançada</p>' +
-            '<div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end;">' +
-              '<div><label style="display:block; font-size:11.5px; color:var(--ink-faint); margin-bottom:4px;" for="prazos-filtro-status">Status</label>' +
-                '<select id="prazos-filtro-status" style="padding:8px 10px; border-radius:7px; border:1px solid var(--line); background:var(--bg); color:var(--ink);">' +
-                  '<option value="">Todos</option><option value="pendente">Pendente</option>' +
-                  '<option value="cumprido">Cumprido</option><option value="vencido">Vencido</option>' +
-                '</select></div>' +
-              '<div><label style="display:block; font-size:11.5px; color:var(--ink-faint); margin-bottom:4px;" for="prazos-filtro-tipo">Tipo</label>' +
-                '<select id="prazos-filtro-tipo" style="padding:8px 10px; border-radius:7px; border:1px solid var(--line); background:var(--bg); color:var(--ink);">' +
-                  '<option value="">Todos</option><option value="legal">Legal</option><option value="interno">Interno</option>' +
-                '</select></div>' +
-              '<button type="button" class="procpage-btn procpage-btn-primary" id="prazos-btn-buscar">Buscar</button>' +
-              '<button type="button" class="procpage-btn" id="prazos-btn-limpar">Limpar</button>' +
-              '<button type="button" class="procpage-btn procpage-btn-primary" id="prazos-btn-adicionar" style="margin-left:auto;">+ Adicionar prazo</button>' +
+            '<div class="pz-acoes-topo">' +
+              '<label class="pz-busca">' +
+                '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="color:var(--ink-faint);"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>' +
+                '<input type="search" id="pz-busca" placeholder="Buscar por cliente, processo ou ato" aria-label="Buscar prazos">' +
+              '</label>' +
+              '<a class="pz-btn" href="painel-processos.html#sec-processos">Ir para Processos</a>' +
+              '<button type="button" class="pz-btn pz-btn-primario" id="prazos-btn-adicionar">+ Novo prazo</button>' +
             '</div>' +
           '</div>' +
-
-          '<div id="prazos-lista" style="margin-top:16px;"><div class="empty-state"><div class="msg" style="color:var(--ink-faint);">Carregando…</div></div></div>' +
+          '<div class="pz-tiles" id="pz-tiles"></div>' +
+          '<div class="pz-corpo">' +
+            '<div class="pz-principal">' +
+              '<div class="pz-barra">' +
+                '<div class="pz-visoes" role="group" aria-label="Forma de ver os prazos">' +
+                  '<button type="button" data-pz-visao="lista" class="ativo">Lista</button>' +
+                  '<button type="button" data-pz-visao="calendario">Calendário</button>' +
+                  '<button type="button" data-pz-visao="responsavel">Por responsável</button>' +
+                '</div>' +
+                '<div class="pz-filtros" id="pz-filtros"></div>' +
+              '</div>' +
+              '<div id="prazos-lista"><div class="pz-vazio">Carregando…</div></div>' +
+            '</div>' +
+            '<aside class="pz-lateral" id="pz-lateral"></aside>' +
+          '</div>' +
         '</div>' +
       '</section>';
 
@@ -9453,6 +9456,195 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     document.getElementById('modal-prazo')._abrir(processo, prazoExistente, onSalvo);
   }
 
+  // PRAZOS-PAINEL:wire -- painel unificado de prazos. Carrega TODOS os prazos uma vez (manuais e
+  // automaticos do DJEN) e filtra/agrupa no navegador: resumo, lista por urgencia, calendario,
+  // por responsavel, memoria de calculo + historico, e lateral com captura e calendarios.
+  var _PZ_SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  var _PZ_SEMANA_LONGA = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
+  var _PZ_MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+  function _pzMesAno(ano, mes) { return _PZ_MESES[mes].charAt(0).toUpperCase() + _PZ_MESES[mes].slice(1) + ' de ' + ano; }
+  function _pzDois(n) { return (n < 10 ? '0' : '') + n; }
+  function _pzIsoDe(d) { return d.getFullYear() + '-' + _pzDois(d.getMonth() + 1) + '-' + _pzDois(d.getDate()); }
+  function _pzData(iso) {
+    var p = String(iso || '').slice(0, 10).split('-');
+    return p.length === 3 ? new Date(+p[0], +p[1] - 1, +p[2]) : null;
+  }
+  function _pzHojeIso() { return _pzIsoDe(new Date()); }
+  function _pzDiasAte(iso) {
+    var d = _pzData(iso), h = _pzData(_pzHojeIso());
+    return d ? Math.round((d - h) / 86400000) : null;
+  }
+  function _pzCurta(iso) {
+    var d = _pzData(iso);
+    return d ? _PZ_SEMANA[d.getDay()] + ', ' + _pzDois(d.getDate()) + '/' + _pzDois(d.getMonth() + 1) : '';
+  }
+  function _pzDiaMes(iso) {
+    var d = _pzData(iso);
+    return d ? _pzDois(d.getDate()) + '/' + _pzDois(d.getMonth() + 1) : '';
+  }
+  // Data/hora vinda do servidor ('2026-12-22 10:00:00+00:00' ou ISO) -> Date
+  function _pzInstante(valor) {
+    if (!valor) return null;
+    var d = new Date(String(valor).replace(' ', 'T'));
+    return isNaN(d.getTime()) ? null : d;
+  }
+  function _pzHaQuanto(instante, agora) {
+    var min = Math.max(0, Math.round((agora - instante) / 60000));
+    if (min < 60) return 'há ' + min + ' min';
+    var h = Math.round(min / 60);
+    if (h < 48) return 'há ' + h + ' h';
+    return 'há ' + Math.round(h / 24) + ' dias';
+  }
+  function _pzLinkSeguro(url) {
+    return /^https:\/\//i.test(String(url || '')) ? String(url) : '';
+  }
+
+  // Situacao de urgencia de um prazo (a lista agrupa por ela).
+  function _pzSituacao(pz) {
+    if (pz.cumprido) return 'cumprido';
+    var dias = _pzDiasAte(pz.data_limite);
+    if (dias === null) return 'depois';
+    if (dias < 0) return 'vencido';
+    if (dias === 0) return 'hoje';
+    if (dias <= 7) return 'semana';
+    return 'depois';
+  }
+  function _pzAutomatico(pz) { return !!pz.origem && pz.origem !== 'manual'; }
+
+  var _PZ_GRUPOS = [
+    ['vencido', 'Vencidos sem cumprir', 'crit'], ['hoje', 'Vencem hoje', 'crit'],
+    ['semana', 'Próximos 7 dias', ''], ['depois', 'Mais adiante', ''], ['cumprido', 'Cumpridos', ''],
+  ];
+
+  // Memoria de calculo (prazo_calculos.memoria) em linhas legiveis: junta dias contados seguidos e
+  // dias pulados pelo mesmo motivo ("06 e 07/12 -- fim de semana").
+  function _pzLinhasMemoria(pz) {
+    var mem = pz.memoria || {};
+    var linhas = [];
+    if (pz.data_disponibilizacao) linhas.push('<div><strong>' + esc(_pzCurta(pz.data_disponibilizacao)) + '</strong> — intimação disponibilizada no ' + esc(pz.tribunal ? 'DJEN (' + pz.tribunal + ')' : 'DJEN') + '</div>');
+    if (pz.data_publicacao) linhas.push('<div><strong>' + esc(_pzCurta(pz.data_publicacao)) + '</strong> — publicação (1º dia útil seguinte)</div>');
+    var passos = Array.isArray(mem.passos) ? mem.passos : [];
+    var i = 0;
+    while (i < passos.length) {
+      var p = passos[i];
+      var j = i;
+      if (p.conta) {
+        while (j + 1 < passos.length && passos[j + 1].conta) j++;
+        var ultimo = (j === passos.length - 1);
+        if (j === i) {
+          linhas.push('<div><strong>' + esc(_pzCurta(p.data)) + '</strong> — dia ' + esc(p.numero) + (ultimo ? ' · <span class="vence">vencimento</span>' : '') + '</div>');
+        } else if (ultimo) {
+          var penultimo = passos[j - 1];
+          if (j - 1 > i) linhas.push('<div><strong>' + esc(_pzDiaMes(p.data)) + ' a ' + esc(_pzDiaMes(penultimo.data)) + '</strong> — dias ' + esc(p.numero) + ' a ' + esc(penultimo.numero) + '</div>');
+          else linhas.push('<div><strong>' + esc(_pzCurta(p.data)) + '</strong> — dia ' + esc(p.numero) + '</div>');
+          linhas.push('<div><strong>' + esc(_pzCurta(passos[j].data)) + '</strong> — dia ' + esc(passos[j].numero) + ' · <span class="vence">vencimento</span></div>');
+        } else {
+          linhas.push('<div><strong>' + esc(_pzDiaMes(p.data)) + ' a ' + esc(_pzDiaMes(passos[j].data)) + '</strong> — dias ' + esc(p.numero) + ' a ' + esc(passos[j].numero) + '</div>');
+        }
+      } else {
+        while (j + 1 < passos.length && !passos[j + 1].conta && passos[j + 1].motivo === p.motivo) j++;
+        var quando = j === i ? _pzCurta(p.data) : (j === i + 1 ? _pzDiaMes(p.data) + ' e ' + _pzDiaMes(passos[j].data) : _pzDiaMes(p.data) + ' a ' + _pzDiaMes(passos[j].data));
+        linhas.push('<div class="pula"><strong>' + esc(quando) + '</strong> — não conta: ' + esc(p.motivo || 'sem expediente') + '</div>');
+      }
+      i = j + 1;
+    }
+    if (!passos.length && pz.data_inicio) linhas.push('<div><strong>' + esc(_pzCurta(pz.data_inicio)) + '</strong> — prazo começa</div>');
+    if (!passos.length && _pzAutomatico(pz)) linhas.push('<div><strong>' + esc(_pzCurta(pz.data_limite)) + '</strong> — <span class="vence">vencimento</span></div>');
+    return linhas;
+  }
+
+  function _pzHtmlDetalhe(pz, nomeDe) {
+    var mem = pz.memoria || {};
+    var auto = _pzAutomatico(pz);
+    var col1 = '<div class="pz-detalhe-col"><h4>Memória de cálculo</h4>';
+    var linhas = _pzLinhasMemoria(pz);
+    if (auto && (linhas.length || mem.memoria)) {
+      if (linhas.length) col1 += '<div class="pz-memoria">' + linhas.join('') + '</div>';
+      if (mem.memoria && typeof mem.memoria === 'string') col1 += '<div class="pz-nota">Resumo: ' + esc(mem.memoria) + '</div>';
+      if (Array.isArray(mem.regras) && mem.regras.length) col1 += '<div class="pz-nota">Regras: ' + esc(mem.regras.join('; ')) + '.</div>';
+      col1 += '<div class="pz-nota">Dias não úteis vêm do calendário do tribunal cadastrado na Vero. Confira sempre no processo.</div>';
+    } else if (auto) {
+      col1 += '<div class="pz-nota">Este prazo foi criado antes da memória de cálculo existir. Confira a contagem no processo.</div>';
+    } else {
+      col1 += '<div class="pz-nota">Prazo cadastrado à mão: a data foi informada por quem criou.</div>';
+    }
+    var motivos = pz.motivos_conferir || [];
+    if (pz.conferir && motivos.length) {
+      col1 += '<h4>Por que conferir</h4>' + motivos.map(function (m) { return '<div class="pz-aviso">⚠ ' + esc(m) + '</div>'; }).join('');
+    }
+    if (Array.isArray(mem.avisos) && mem.avisos.length && !pz.conferir) {
+      col1 += mem.avisos.map(function (m) { return '<div class="pz-aviso">⚠ ' + esc(m) + '</div>'; }).join('');
+    }
+    col1 += '</div>';
+
+    var col2 = '<div class="pz-detalhe-col" style="flex-basis:260px;"><h4>Origem</h4><div class="pz-memoria">';
+    if (auto) {
+      col2 += 'Intimação ' + (pz.data_disponibilizacao ? 'disponibilizada em ' + esc(_pzDiaMes(pz.data_disponibilizacao)) + ' ' : '') +
+        (pz.tribunal ? 'no ' + esc(pz.tribunal) + ' ' : '') + '— a Vero leu e calculou sozinha.';
+      var link = _pzLinkSeguro(pz.link_intimacao);
+      if (link) col2 += ' <a href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">Ver a intimação</a>';
+    } else {
+      col2 += 'Cadastrado à mão' + (pz.criado_em ? ' em ' + esc(_pzDiaMes(pz.criado_em)) : '') + '.';
+    }
+    col2 += '</div>';
+    if (pz.observacao) col2 += '<h4>Observação</h4><div class="pz-memoria">' + esc(pz.observacao) + '</div>';
+    col2 += '<h4>Histórico</h4><div class="pz-nota" data-pz-historico="' + esc(pz.id) + '">Carregando…</div>';
+    col2 += '<div class="pz-detalhe-botoes">' +
+      (!pz.cumprido && pz.sugerido ? '<button type="button" class="pz-btn pz-btn-ok" data-pz-cumprir="' + esc(pz.id) + '">Cumprido</button>' : '') +
+      '<button type="button" class="pz-btn" data-pz-editar="' + esc(pz.id) + '">Editar</button>' +
+      '<button type="button" class="pz-btn pz-btn-perigo" data-pz-excluir="' + esc(pz.id) + '">Excluir</button>' +
+    '</div></div>';
+    return '<div class="pz-detalhe">' + col1 + col2 + '</div>';
+  }
+
+  function _pzHtmlItem(pz, aberto, nomeDe) {
+    var sit = _pzSituacao(pz);
+    var auto = _pzAutomatico(pz);
+    var dias = _pzDiasAte(pz.data_limite);
+    var quando;
+    if (sit === 'cumprido') quando = '<div class="pz-quando-rot good">CUMPRIDO</div><div class="pz-quando-data">' + esc(_pzCurta(pz.data_limite)) + '</div>';
+    else if (sit === 'vencido') quando = '<div class="pz-quando-rot crit">VENCEU</div><div class="pz-quando-data">' + esc(_pzCurta(pz.data_limite)) + '</div>';
+    else if (sit === 'hoje') quando = '<div class="pz-quando-rot crit">HOJE</div><div class="pz-quando-data">' + esc(_pzCurta(pz.data_limite)) + '</div>';
+    else quando = '<div class="pz-quando-num">' + dias + '</div><div class="pz-quando-data">' + (dias === 1 ? 'dia' : 'dias') + '<br>' + esc(_pzCurta(pz.data_limite)) + '</div>';
+
+    var classe = sit === 'cumprido' ? 'feito' : (sit === 'vencido' || sit === 'hoje') ? 'crit' : pz.conferir ? 'warn' : pz.sugerido ? 'info' : '';
+    var sub = [pz.numero_processo || pz.numero_cnj, pz.cliente_nome, pz.tribunal].filter(Boolean).map(esc).join(' · ');
+    var chips = [];
+    if (auto) chips.push('<span class="chip neutral">Automático · ' + esc(pz.origem === 'djen' ? 'DJEN' : pz.origem === 'calculadora' ? 'Calculadora' : 'Importado') + '</span>');
+    else chips.push('<span class="chip neutral">Manual</span>');
+    if (auto && !pz.cumprido) chips.push(pz.sugerido ? '<span class="chip info">Sugerido · confirme</span>' : '<span class="chip good">Confirmado</span>');
+    if (pz.conferir && !pz.cumprido) {
+      var motivo = (pz.motivos_conferir || [])[0] || 'confira a contagem';
+      chips.push('<span class="chip warn" title="' + esc((pz.motivos_conferir || []).join(' | ')) + '">⚠ Conferir: ' + esc(motivo.length > 70 ? motivo.slice(0, 68) + '…' : motivo) + '</span>');
+    }
+    if (pz.data_interna && !pz.cumprido && pz.data_interna !== pz.data_limite) chips.push('<span class="chip neutral">Meta interna: ' + esc(_pzCurta(pz.data_interna)) + '</span>');
+    if (pz.tipo === 'interno') chips.push('<span class="chip neutral">Prazo interno</span>');
+    // prioridade baixa e o padrao: so mostra media e alta (mesmo componente das tarefas)
+    if ((pz.prioridade === 'alta' || pz.prioridade === 'media') && !pz.cumprido) chips.push(_chipPrioridadeTarefa(pz.prioridade));
+
+    var acao = '';
+    if (!pz.cumprido) {
+      acao = pz.sugerido
+        ? '<button type="button" class="pz-btn pz-btn-primario" data-pz-confirmar="' + esc(pz.id) + '">Confirmar</button>'
+        : '<button type="button" class="pz-btn pz-btn-ok" data-pz-cumprir="' + esc(pz.id) + '">Cumprido</button>';
+    }
+    return '<div class="pz-item ' + classe + '" id="pz-item-' + esc(pz.id) + '">' +
+      '<div class="pz-linha">' +
+        '<div class="pz-quando">' + quando + '</div>' +
+        '<div class="pz-info"><div class="pz-nome">' + esc(pz.titulo) + '</div>' +
+          (sub ? '<div class="pz-sub">' + sub + '</div>' : '') +
+          '<div class="pz-chips">' + chips.join('') + '</div></div>' +
+        '<div class="pz-resp">Resp.: <strong>' + esc(pz.responsavel ? nomeDe(pz.responsavel) : '—') + '</strong></div>' +
+        '<div class="pz-botoes">' +
+          '<button type="button" class="pz-btn" data-pz-abrir="' + esc(pz.id) + '" aria-expanded="' + (aberto ? 'true' : 'false') + '">' + (aberto ? 'Fechar' : 'Ver memória') + '</button>' +
+          acao +
+        '</div>' +
+      '</div>' +
+      (aberto ? _pzHtmlDetalhe(pz, nomeDe) : '') +
+    '</div>';
+  }
+
   // Pendentes e vencidos primeiro, cumpridos por ultimo; dentro de cada grupo mantem a ordem que o servidor mandou (por data).
   function prazosPendentesPrimeiro(lista) {
     return (lista || []).map(function (pz, i) { return { pz: pz, i: i }; }).sort(function (a, b) {
@@ -9462,91 +9654,373 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
   }
 
   function wireListaPrazos() {
-    var statusEl = document.getElementById('prazos-filtro-status');
-    var tipoEl = document.getElementById('prazos-filtro-tipo');
     var prazosCarregados = [];
+    var nomes = {};
+    var estado = { visao: 'lista', filtro: 'todos', urgencia: '', resp: '', busca: '', cumpridos: false, aberto: null, mesCal: null };
+    var statusLateral = null;
+    var container = document.getElementById('prazos-lista');
+
+    var hoje = new Date();
+    document.getElementById('pz-hoje').textContent = _PZ_SEMANA_LONGA[hoje.getDay()] + ', ' + hoje.getDate() + ' de ' + _PZ_MESES[hoje.getMonth()] + ' de ' + hoje.getFullYear();
+
+    function nomeDe(usuario) { return nomes[usuario] || usuario; }
+    function acharPrazo(id) { return prazosCarregados.filter(function (x) { return String(x.id) === String(id); })[0]; }
 
     function carregar() {
-      document.getElementById('prazos-lista').innerHTML = '<div class="empty-state"><div class="msg" style="color:var(--ink-faint);">Carregando…</div></div>';
-      var qs = '';
-      if (statusEl.value) qs += '&status=' + encodeURIComponent(statusEl.value);
-      if (tipoEl.value) qs += '&tipo=' + encodeURIComponent(tipoEl.value);
-      apiGetJson('/api/painel?acao=prazo_listar' + qs)
+      return apiGetJson('/api/painel?acao=prazo_listar')
         .then(function (dados) {
           prazosCarregados = prazosPendentesPrimeiro(dados.prazos);
-          renderLista();
+          renderTudo();
         })
         .catch(function () {
-          document.getElementById('prazos-lista').innerHTML = '<div class="empty-state"><div class="msg" style="color:var(--ink-faint);">Não foi possível carregar os prazos agora.</div></div>';
+          container.innerHTML = '<div class="pz-vazio">Não foi possível carregar os prazos agora. Atualize a página em instantes.</div>';
         });
     }
 
     function abrirNovoPrazoGeral() { abrirModalPrazo(null, null, carregar); }
 
-    function renderLista() {
-      var container = document.getElementById('prazos-lista');
-      if (prazosCarregados.length === 0) {
-        container.innerHTML =
-          '<div style="padding:48px 24px; text-align:center; border:1px solid var(--line); border-radius:10px; background:var(--surface-sunken);">' +
-            '<div style="font-size:30px; margin-bottom:8px;">📅</div>' +
-            '<p style="margin:0 0 4px; font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--warn);">Nunca perca um prazo</p>' +
-            '<p style="margin:0 0 8px; font-size:15px; font-weight:600; color:var(--ink);">Nenhum prazo registrado</p>' +
-            '<p style="margin:0 auto 14px; font-size:13px; color:var(--ink-faint); max-width:420px;">Adicione prazos aos processos para receber alertas e acompanhar tudo que precisa ser feito no prazo.</p>' +
-            '<ul style="text-align:left; display:inline-block; margin:0 0 18px; padding-left:18px; font-size:12.5px; color:var(--ink-soft);">' +
-              '<li>receber alertas de vencimento</li><li>diferenciar prazos legais e internos</li><li>marcar como cumprido e manter histórico</li>' +
-            '</ul><br>' +
-            '<button type="button" class="procpage-btn procpage-btn-primary" id="prazos-btn-adicionar-vazio">+ Adicionar prazo</button>' +
-          '</div>';
-        document.getElementById('prazos-btn-adicionar-vazio').addEventListener('click', abrirNovoPrazoGeral);
-        return;
-      }
-      container.innerHTML = prazosCarregados.map(function (pz) {
-        return '<div class="prazo-card" style="background:var(--bg);border-color:var(--line); margin-bottom:10px;">' +
-          '<div class="prazo-card-topo">' +
-            '<div>' + _chipStatusPrazo(pz.status) + ' <span class="chip neutral">' + esc(pz.tipo === 'interno' ? 'Interno' : 'Legal') + '</span> ' + _chipPrioridadeTarefa(pz.prioridade || 'baixa') + ' ' +
-              '<strong style="font-size:13px;color:var(--ink);">' + esc(pz.titulo) + '</strong>' + _htmlResponsavelPrazo(pz) +
-              '<div style="font-size:12px; color:var(--ink-faint); margin-top:2px;">' + esc(pz.numero_cnj ? _rotuloProcessoParaSelect(pz) : '') + '</div></div>' +
-            '<span class="prazo-meta" style="color:var(--ink-faint);">' + fmtDataProcesso(pz.data_limite) + '</span>' +
-          '</div>' +
-          (pz.observacao ? '<div class="prazo-resumo" style="color:var(--ink-soft);">' + esc(pz.observacao) + '</div>' : '') +
-          '<div style="margin-top:8px; display:flex; gap:8px;">' +
-            (pz.status !== 'cumprido' ? '<button type="button" class="btn-conexao-secundario" data-prazo-cumprir="' + pz.id + '">Marcar como cumprido</button>' : '') +
-            '<button type="button" class="btn-conexao-secundario" data-prazo-editar="' + pz.id + '">Editar</button>' +
-            '<button type="button" class="btn-remover" data-prazo-excluir="' + pz.id + '">Excluir</button>' +
-          '</div>' +
-        '</div>';
+    function bateBusca(pz) {
+      if (!estado.busca) return true;
+      var alvo = [pz.titulo, pz.numero_processo, pz.numero_cnj, pz.cliente_nome, pz.tribunal, pz.observacao, pz.responsavel ? nomeDe(pz.responsavel) : '']
+        .join(' ').toLowerCase();
+      return estado.busca.toLowerCase().split(/\s+/).every(function (t) { return !t || alvo.indexOf(t) !== -1; });
+    }
+    function bateFiltro(pz, filtro) {
+      if (filtro === 'auto') return _pzAutomatico(pz);
+      if (filtro === 'manual') return !_pzAutomatico(pz);
+      if (filtro === 'conferir') return !!pz.conferir && !pz.cumprido;
+      if (filtro === 'sugeridos') return !!pz.sugerido && !pz.cumprido;
+      return true;
+    }
+    function bateUrgencia(pz) {
+      if (!estado.urgencia) return true;
+      return _pzSituacao(pz) === estado.urgencia;
+    }
+    // base = o que a busca, o responsavel e "mostrar cumpridos" deixam; os chips contam sobre ela
+    function base() {
+      return prazosCarregados.filter(function (pz) {
+        if (!estado.cumpridos && pz.cumprido) return false;
+        if (estado.resp === '__sem__' && pz.responsavel) return false;
+        if (estado.resp && estado.resp !== '__sem__' && pz.responsavel !== estado.resp) return false;
+        return bateBusca(pz);
+      });
+    }
+    function visiveis() {
+      return base().filter(function (pz) { return bateFiltro(pz, estado.filtro) && bateUrgencia(pz); });
+    }
+
+    function renderTiles() {
+      var abertos = prazosCarregados.filter(function (pz) { return !pz.cumprido; });
+      function conta(fn) { return abertos.filter(fn).length; }
+      var tiles = [
+        ['hoje', 'Vencem hoje', conta(function (pz) { return _pzSituacao(pz) === 'hoje'; }), 'crit', 'urgencia'],
+        ['semana', 'Próximos 7 dias', conta(function (pz) { return _pzSituacao(pz) === 'semana'; }), '', 'urgencia'],
+        ['conferir', 'A conferir', conta(function (pz) { return pz.conferir; }), 'warn', 'filtro'],
+        ['sugeridos', 'Sugeridos, aguardando confirmação', conta(function (pz) { return pz.sugerido; }), 'info', 'filtro'],
+        ['vencido', 'Vencidos sem cumprir', conta(function (pz) { return _pzSituacao(pz) === 'vencido'; }), '', 'urgencia'],
+      ];
+      document.getElementById('pz-tiles').innerHTML = tiles.map(function (t) {
+        var ativo = (t[4] === 'urgencia' ? estado.urgencia : estado.filtro) === t[0];
+        return '<button type="button" class="pz-tile ' + t[3] + (ativo ? ' ativo' : '') + '" data-pz-tile="' + t[0] + '" data-pz-tile-tipo="' + t[4] + '" aria-pressed="' + ativo + '">' +
+          '<div class="pz-tile-rot">' + esc(t[1]) + '</div>' +
+          '<div class="pz-tile-num' + (t[0] === 'vencido' && t[2] ? ' crit' : '') + '">' + t[2] + '</div></button>';
       }).join('');
-      container.querySelectorAll('[data-prazo-cumprir]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var pz = prazosCarregados.filter(function (x) { return String(x.id) === btn.getAttribute('data-prazo-cumprir'); })[0];
-          escopoDoPrazo(pz, 'concluir').then(function (r) {
-            if (!r) return;
-            apiPostJson('/api/painel?acao=prazo_atualizar', { id: btn.getAttribute('data-prazo-cumprir'), cumprido: true, escopo: r.escopo }).then(carregar);
-          });
-        });
-      });
-      container.querySelectorAll('[data-prazo-editar]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var pz = prazosCarregados.filter(function (x) { return String(x.id) === btn.getAttribute('data-prazo-editar'); })[0];
-          if (pz) abrirModalPrazo({ id: pz.processo_id, numero_cnj: pz.numero_cnj, cliente_nome: pz.cliente_nome }, pz, carregar);
-        });
-      });
-      container.querySelectorAll('[data-prazo-excluir]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var pz = prazosCarregados.filter(function (x) { return String(x.id) === btn.getAttribute('data-prazo-excluir'); })[0];
-          escopoDoPrazo(pz, 'excluir').then(function (r) {
-            if (!r) return;
-            apiPostJson('/api/painel?acao=prazo_excluir', { id: btn.getAttribute('data-prazo-excluir'), escopo: r.escopo }).then(carregar);
-          });
+      document.querySelectorAll('[data-pz-tile]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var chave = b.getAttribute('data-pz-tile');
+          if (b.getAttribute('data-pz-tile-tipo') === 'urgencia') {
+            estado.urgencia = estado.urgencia === chave ? '' : chave;
+            estado.filtro = 'todos';
+          } else {
+            estado.filtro = estado.filtro === chave ? 'todos' : chave;
+            estado.urgencia = '';
+          }
+          if (estado.visao === 'calendario') estado.visao = 'lista';
+          renderTudo();
         });
       });
     }
 
-    document.getElementById('prazos-btn-buscar').addEventListener('click', carregar);
-    document.getElementById('prazos-btn-limpar').addEventListener('click', function () {
-      statusEl.value = ''; tipoEl.value = ''; carregar();
+    function renderFiltros() {
+      var b = base();
+      function conta(f) { return b.filter(function (pz) { return bateFiltro(pz, f); }).length; }
+      var chips = [['todos', 'Todos', ''], ['auto', 'Automáticos', ''], ['manual', 'Manuais', ''], ['conferir', 'A conferir', 'warn'], ['sugeridos', 'Sugeridos', 'info']];
+      var responsaveis = {};
+      prazosCarregados.forEach(function (pz) { if (pz.responsavel) responsaveis[pz.responsavel] = true; });
+      Object.keys(nomes).forEach(function (u) { responsaveis[u] = true; });
+      var opcoes = Object.keys(responsaveis).sort(function (x, y) { return nomeDe(x).localeCompare(nomeDe(y)); });
+      document.getElementById('pz-filtros').innerHTML =
+        chips.map(function (c) {
+          var ativo = estado.filtro === c[0] && !estado.urgencia;
+          return '<button type="button" class="pz-filtro ' + c[2] + (ativo ? ' ativo' : '') + '" data-pz-filtro="' + c[0] + '" aria-pressed="' + ativo + '">' + c[1] + ' ' + conta(c[0]) + '</button>';
+        }).join('') +
+        '<select class="pz-filtro-select" id="pz-filtro-resp" aria-label="Filtrar por responsável">' +
+          '<option value="">Responsável: todos</option><option value="__sem__">Sem responsável</option>' +
+          opcoes.map(function (u) { return '<option value="' + esc(u) + '">' + esc(nomeDe(u)) + '</option>'; }).join('') +
+        '</select>' +
+        '<label class="pz-check"><input type="checkbox" id="pz-filtro-cumpridos"' + (estado.cumpridos ? ' checked' : '') + '> Mostrar cumpridos</label>';
+      document.getElementById('pz-filtro-resp').value = estado.resp;
+      document.querySelectorAll('[data-pz-filtro]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          estado.filtro = btn.getAttribute('data-pz-filtro');
+          estado.urgencia = '';
+          renderTudo();
+        });
+      });
+      document.getElementById('pz-filtro-resp').addEventListener('change', function () { estado.resp = this.value; renderTudo(); });
+      document.getElementById('pz-filtro-cumpridos').addEventListener('change', function () { estado.cumpridos = this.checked; renderTudo(); });
+    }
+
+    function renderLista(lista) {
+      var html = '';
+      _PZ_GRUPOS.forEach(function (g) {
+        var doGrupo = lista.filter(function (pz) { return _pzSituacao(pz) === g[0]; });
+        if (!doGrupo.length) return;
+        if (g[0] === 'cumprido') doGrupo.sort(function (a, b) { return String(b.data_limite).localeCompare(String(a.data_limite)); });
+        html += '<div class="pz-grupo ' + g[2] + '">' + g[1] + ' · ' + doGrupo.length + '</div>' +
+          doGrupo.map(function (pz) { return _pzHtmlItem(pz, String(estado.aberto) === String(pz.id), nomeDe); }).join('');
+      });
+      return html;
+    }
+
+    function renderPorResponsavel(lista) {
+      var grupos = {};
+      lista.forEach(function (pz) {
+        var chave = pz.responsavel || '__sem__';
+        (grupos[chave] = grupos[chave] || []).push(pz);
+      });
+      var chaves = Object.keys(grupos).sort(function (a, b) {
+        if (a === '__sem__') return 1;
+        if (b === '__sem__') return -1;
+        return nomeDe(a).localeCompare(nomeDe(b));
+      });
+      return chaves.map(function (k) {
+        var itens = grupos[k].slice().sort(function (a, b) { return String(a.data_limite).localeCompare(String(b.data_limite)); });
+        var vencendo = itens.filter(function (pz) { var s = _pzSituacao(pz); return s === 'vencido' || s === 'hoje'; }).length;
+        return '<div class="pz-grupo' + (vencendo ? ' crit' : '') + '">' + esc(k === '__sem__' ? 'Sem responsável' : nomeDe(k)) + ' · ' + itens.length +
+          (vencendo ? ' (' + vencendo + ' para hoje ou vencido' + (vencendo > 1 ? 's' : '') + ')' : '') + '</div>' +
+          itens.map(function (pz) { return _pzHtmlItem(pz, String(estado.aberto) === String(pz.id), nomeDe); }).join('');
+      }).join('');
+    }
+
+    function renderCalendario(lista) {
+      var ref = estado.mesCal || new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+      estado.mesCal = ref;
+      var ano = ref.getFullYear(), mes = ref.getMonth();
+      var primeiro = new Date(ano, mes, 1);
+      var inicio = new Date(ano, mes, 1 - primeiro.getDay());
+      var porDia = {};
+      lista.forEach(function (pz) { var k = String(pz.data_limite).slice(0, 10); (porDia[k] = porDia[k] || []).push(pz); });
+      var hojeIso = _pzHojeIso();
+      var html = '<div class="pz-cal-topo">' +
+        '<button type="button" class="pz-btn" data-pz-mes="-1" aria-label="Mês anterior">‹</button>' +
+        '<div class="pz-cal-mes">' + _pzMesAno(ano, mes) + '</div>' +
+        '<button type="button" class="pz-btn" data-pz-mes="1" aria-label="Próximo mês">›</button></div>' +
+        '<div class="pz-cal">' + ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map(function (d) { return '<div class="pz-cal-sem">' + d + '</div>'; }).join('');
+      for (var i = 0; i < 42; i++) {
+        var d = new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() + i);
+        if (i >= 35 && d.getMonth() !== mes) break;
+        var iso = _pzIsoDe(d);
+        var doDia = porDia[iso] || [];
+        html += '<div class="pz-cal-dia' + (d.getMonth() !== mes ? ' fora' : '') + (iso === hojeIso ? ' hoje' : '') + '">' +
+          '<span class="pz-cal-num">' + d.getDate() + '</span>' +
+          doDia.slice(0, 3).map(function (pz) {
+            var s = _pzSituacao(pz);
+            var cls = s === 'cumprido' ? 'feito' : (s === 'vencido' || s === 'hoje') ? 'crit' : pz.conferir ? 'warn' : '';
+            return '<button type="button" class="pz-cal-ev ' + cls + '" data-pz-ir="' + esc(pz.id) + '" title="' + esc(pz.titulo) + '">' + esc(pz.titulo) + '</button>';
+          }).join('') +
+          (doDia.length > 3 ? '<div class="pz-cal-mais">+' + (doDia.length - 3) + ' prazo' + (doDia.length - 3 > 1 ? 's' : '') + '</div>' : '') +
+        '</div>';
+      }
+      return html + '</div>';
+    }
+
+    function renderPrincipal() {
+      var lista = visiveis();
+      document.querySelectorAll('[data-pz-visao]').forEach(function (b) {
+        var ativo = b.getAttribute('data-pz-visao') === estado.visao;
+        b.classList.toggle('ativo', ativo);
+        b.setAttribute('aria-pressed', ativo ? 'true' : 'false');
+      });
+      if (!prazosCarregados.length) {
+        container.innerHTML = '<div class="pz-vazio"><p style="margin:0 0 6px;font-size:15px;font-weight:600;color:var(--ink);">Nenhum prazo registrado</p>' +
+          '<p style="margin:0 0 14px;">Os prazos das intimações do DJEN aparecem aqui sozinhos, como sugestão para você confirmar. Também dá para cadastrar à mão.</p>' +
+          '<button type="button" class="pz-btn pz-btn-primario" id="prazos-btn-adicionar-vazio">+ Novo prazo</button></div>';
+        document.getElementById('prazos-btn-adicionar-vazio').addEventListener('click', abrirNovoPrazoGeral);
+        return;
+      }
+      if (estado.visao === 'calendario') container.innerHTML = renderCalendario(lista);
+      else if (!lista.length) container.innerHTML = '<div class="pz-vazio">Nenhum prazo com esses filtros.</div>';
+      else container.innerHTML = estado.visao === 'responsavel' ? renderPorResponsavel(lista) : renderLista(lista);
+      ligarAcoes();
+      if (estado.aberto) carregarHistorico(estado.aberto);
+    }
+
+    function renderLateral() {
+      var ref = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+      var hojeIso = _pzHojeIso();
+      var nivel = {};
+      prazosCarregados.forEach(function (pz) {
+        if (pz.cumprido) return;
+        var k = String(pz.data_limite).slice(0, 10);
+        var s = _pzSituacao(pz);
+        var n = (s === 'vencido' || s === 'hoje') ? 3 : pz.conferir ? 2 : 1;
+        nivel[k] = Math.max(nivel[k] || 0, n);
+      });
+      var mini = '<div class="pz-cartao"><div class="pz-cartao-tit">' + _pzMesAno(ref.getFullYear(), ref.getMonth()) + '</div><div class="pz-mini">' +
+        ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(function (d) { return '<div class="sem">' + d + '</div>'; }).join('');
+      for (var v = 0; v < ref.getDay(); v++) mini += '<div></div>';
+      var ultimoDia = new Date(ref.getFullYear(), ref.getMonth() + 1, 0).getDate();
+      for (var dia = 1; dia <= ultimoDia; dia++) {
+        var d = new Date(ref.getFullYear(), ref.getMonth(), dia);
+        var iso = _pzIsoDe(d);
+        var cls = iso === hojeIso ? 'hoje' : nivel[iso] === 3 ? 'tem-crit' : nivel[iso] === 2 ? 'tem-warn' : nivel[iso] === 1 ? 'tem' : (d.getDay() === 0 || d.getDay() === 6) ? 'fds' : '';
+        mini += '<div class="d ' + cls + '"' + (nivel[iso] ? ' title="Há prazo neste dia"' : '') + '>' + dia + '</div>';
+      }
+      mini += '</div><div class="pz-nota" style="margin-top:10px;">Destacados: dias com prazo em aberto (vermelho = hoje ou vencido; amarelo = a conferir).</div></div>';
+
+      var captura = '<div class="pz-cartao"><div class="pz-cartao-tit">Captura de intimações</div>';
+      var calendarios = '';
+      if (!statusLateral) {
+        captura += '<div class="pz-nota">Carregando…</div>';
+      } else {
+        var agora = _pzInstante(statusLateral.agora) || new Date();
+        var fontes = statusLateral.fontes || [];
+        captura += fontes.length ? '<div class="pz-status-lista">' + fontes.map(function (f) {
+          var ultima = _pzInstante(f.ultima);
+          var chip;
+          if (f.erro) chip = '<span class="chip crit">Não consegui verificar</span>';
+          else if (!ultima) chip = '<span class="chip neutral">' + (f.fonte === 'pje_push' ? 'Nenhum e-mail ainda' : 'Sem registro') + '</span>';
+          else {
+            var horas = (agora - ultima) / 3600000;
+            var limite = f.fonte === 'djen' ? 26 : f.fonte === 'datajud' ? 48 : null;
+            var atrasado = limite !== null && horas > limite;
+            chip = '<span class="chip ' + (atrasado ? 'warn' : 'good') + '">' + (atrasado ? 'Atrasado: ' : (f.fonte === 'pje_push' ? 'Último ' : 'Lido ')) + _pzHaQuanto(ultima, agora) + '</span>';
+          }
+          return '<div class="pz-status-linha"><span>' + esc(f.nome) + '</span>' + chip + '</div>';
+        }).join('') + '</div>' : '<div class="pz-nota">Não foi possível verificar a captura agora.</div>';
+        captura += '<div class="pz-nota" style="margin-top:10px;">Se uma fonte parar, ela fica amarela aqui: um dia "sem prazos" pode ser falha na leitura.</div>';
+        var cals = statusLateral.calendarios || [];
+        if (cals.length) {
+          calendarios = '<div class="pz-cartao"><div class="pz-cartao-tit">Calendários dos tribunais</div><div class="pz-status-lista">' +
+            cals.map(function (c) {
+              return '<div class="pz-status-linha"><span>' + esc(c.tribunal) + ' ' + esc(c.ano) + '</span><span class="' + (c.situacao === 'ok' ? 'pz-ok' : 'pz-atencao') + '">' + esc(c.texto) + '</span></div>';
+            }).join('') + '</div>' +
+            '<div class="pz-nota" style="margin-top:10px;">Sem a portaria do ano, os feriados locais não entram na conta e o prazo vem marcado "a conferir".</div></div>';
+        }
+      }
+      captura += '</div>';
+      document.getElementById('pz-lateral').innerHTML = mini + captura + calendarios;
+    }
+
+    function renderTudo() {
+      renderTiles();
+      renderFiltros();
+      renderPrincipal();
+      renderLateral();
+    }
+
+    function carregarHistorico(id) {
+      var alvo = container.querySelector('[data-pz-historico="' + id + '"]');
+      if (!alvo) return;
+      apiGetJson('/api/painel?acao=prazo_historico&id=' + encodeURIComponent(id))
+        .then(function (dados) {
+          var eventos = dados.historico || [];
+          if (!eventos.length) { alvo.textContent = 'Sem registros ainda.'; return; }
+          alvo.innerHTML = eventos.map(function (e) {
+            var q = _pzInstante(e.quando);
+            var quando = q ? _pzDois(q.getDate()) + '/' + _pzDois(q.getMonth() + 1) + ' ' + _pzDois(q.getHours()) + ':' + _pzDois(q.getMinutes()) : '';
+            var quem = e.usuario === 'vero-automatico' ? 'Vero (automático)' : e.usuario === 'sistema' ? 'sistema' : nomeDe(e.usuario || '');
+            return esc(quando) + ' · ' + esc(e.descricao) + (quem ? ' · ' + esc(quem) : '');
+          }).join('<br>');
+        })
+        .catch(function () { alvo.textContent = 'Não foi possível carregar o histórico agora.'; });
+    }
+
+    function ligarAcoes() {
+      container.querySelectorAll('[data-pz-abrir]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var id = btn.getAttribute('data-pz-abrir');
+          estado.aberto = String(estado.aberto) === id ? null : id;
+          renderPrincipal();
+        });
+      });
+      container.querySelectorAll('[data-pz-confirmar]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          btn.disabled = true; btn.textContent = 'Confirmando…';
+          apiPostJson('/api/painel?acao=prazo_confirmar', { id: btn.getAttribute('data-pz-confirmar') })
+            .then(carregar)
+            .catch(function (e) { btn.disabled = false; btn.textContent = 'Confirmar'; alert(e.message || 'Não foi possível confirmar agora.'); });
+        });
+      });
+      container.querySelectorAll('[data-pz-cumprir]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var pz = acharPrazo(btn.getAttribute('data-pz-cumprir'));
+          escopoDoPrazo(pz, 'concluir').then(function (r) {
+            if (!r) return;
+            btn.disabled = true;
+            apiPostJson('/api/painel?acao=prazo_atualizar', { id: btn.getAttribute('data-pz-cumprir'), cumprido: true, escopo: r.escopo })
+              .then(carregar)
+              .catch(function (e) { btn.disabled = false; alert(e.message || 'Não foi possível marcar como cumprido agora.'); });
+          });
+        });
+      });
+      container.querySelectorAll('[data-pz-editar]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var pz = acharPrazo(btn.getAttribute('data-pz-editar'));
+          if (pz) abrirModalPrazo({ id: pz.processo_id, numero_cnj: pz.numero_cnj, cliente_nome: pz.cliente_nome }, pz, carregar);
+        });
+      });
+      container.querySelectorAll('[data-pz-excluir]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var pz = acharPrazo(btn.getAttribute('data-pz-excluir'));
+          escopoDoPrazo(pz, 'excluir').then(function (r) {
+            if (!r) return;
+            estado.aberto = null;
+            apiPostJson('/api/painel?acao=prazo_excluir', { id: btn.getAttribute('data-pz-excluir'), escopo: r.escopo }).then(carregar);
+          });
+        });
+      });
+      container.querySelectorAll('[data-pz-mes]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var passo = +btn.getAttribute('data-pz-mes');
+          estado.mesCal = new Date(estado.mesCal.getFullYear(), estado.mesCal.getMonth() + passo, 1);
+          renderPrincipal();
+        });
+      });
+      container.querySelectorAll('[data-pz-ir]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var id = btn.getAttribute('data-pz-ir');
+          var pz = acharPrazo(id);
+          estado.visao = 'lista'; estado.filtro = 'todos'; estado.urgencia = ''; estado.aberto = id;
+          if (pz && pz.cumprido) estado.cumpridos = true;
+          renderTudo();
+          var el = document.getElementById('pz-item-' + id);
+          if (el) { el.classList.add('destaque'); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+        });
+      });
+    }
+
+    document.querySelectorAll('[data-pz-visao]').forEach(function (b) {
+      b.addEventListener('click', function () { estado.visao = b.getAttribute('data-pz-visao'); renderPrincipal(); });
+    });
+    var temporizadorBusca = null;
+    document.getElementById('pz-busca').addEventListener('input', function () {
+      var valor = this.value;
+      clearTimeout(temporizadorBusca);
+      temporizadorBusca = setTimeout(function () { estado.busca = valor.trim(); renderTiles(); renderFiltros(); renderPrincipal(); }, 150);
     });
     document.getElementById('prazos-btn-adicionar').addEventListener('click', abrirNovoPrazoGeral);
+
+    apiGetJson('/api/painel?acao=usuarios_nomes').then(function (dados) {
+      (dados.usuarios || []).forEach(function (u) { nomes[u.usuario] = u.nome; });
+      if (prazosCarregados.length) renderTudo();
+    }).catch(function () {});
+    apiGetJson('/api/painel?acao=prazo_painel_status').then(function (dados) {
+      statusLateral = dados;
+      renderLateral();
+    }).catch(function () { statusLateral = { fontes: [], calendarios: [] }; renderLateral(); });
+    renderLateral();
     carregar();
   }
 

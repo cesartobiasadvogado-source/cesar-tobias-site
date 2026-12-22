@@ -29,7 +29,8 @@ t('as duas listas (pagina Prazos e aba da ficha) usam o escopo ao concluir e ao 
   assert.strictEqual(contar("escopoDoPrazo(pz, 'concluir')"), 2);
   assert.strictEqual(contar("escopoDoPrazo(pz, 'excluir')"), 2);
   assert.strictEqual(contar('cumprido: true, escopo: r.escopo'), 3); // 2 listas + o sino
-  assert.strictEqual(contar("prazo_excluir', { id: btn.getAttribute('data-prazo-excluir'), escopo: r.escopo }"), 2);
+  assert.strictEqual(contar("prazo_excluir', { id: btn.getAttribute('data-prazo-excluir'), escopo: r.escopo }"), 1);
+  assert.strictEqual(contar("prazo_excluir', { id: btn.getAttribute('data-pz-excluir'), escopo: r.escopo }"), 1); // painel unificado
 });
 
 t('nao sobrou nenhum concluir/excluir de prazo sem passar pelo escopo', () => {

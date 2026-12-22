@@ -28,7 +28,9 @@ t('os 3 seletores (prazo, tarefa, agenda) usam o rotulo e nenhum mostra so o num
 });
 
 t('prazos: cartao, resultado da busca e modal usam o rotulo; a busca global acha pelo nome do cliente', () => {
-  assert((fonte.match(/_rotuloProcessoParaSelect\(pz\)/g) || []).length >= 2, 'cartao e busca global');
+  assert((fonte.match(/_rotuloProcessoParaSelect\(pz\)/g) || []).length >= 1, 'busca global');
+  // painel unificado de prazos: numero do processo e cliente na linha de baixo do titulo
+  assert(fonte.includes('[pz.numero_processo || pz.numero_cnj, pz.cliente_nome, pz.tribunal].filter(Boolean)'), 'cartao do painel');
   assert(fonte.includes("'Processo: ' + _rotuloProcessoParaSelect(processoFixo)"), 'modal do prazo');
   assert(fonte.includes("(pz.cliente_nome || '').toLowerCase().indexOf(termoLower) !== -1"), 'busca por cliente');
   assert(fonte.includes('cliente_nome: pz.cliente_nome }, pz, carregar'), 'editar passa o cliente ao modal');

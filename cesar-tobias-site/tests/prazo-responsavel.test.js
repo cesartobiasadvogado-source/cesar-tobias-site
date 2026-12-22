@@ -33,7 +33,9 @@ t('ao abrir: carrega os usuários do painel (mesma fonte das tarefas); editar tr
 });
 
 t('as duas listas de prazo mostram o responsável ao lado do título', () => {
-  assert.strictEqual(fonte.split("'</strong>' + _htmlResponsavelPrazo(pz)").length - 1, 2);
+  // aba da ficha: ao lado do titulo; painel unificado de prazos: coluna "Resp.:" com o nome
+  assert.strictEqual(fonte.split("'</strong>' + _htmlResponsavelPrazo(pz)").length - 1, 1);
+  assert(fonte.includes("'<div class=\"pz-resp\">Resp.: <strong>' + esc(pz.responsavel ? nomeDe(pz.responsavel) : '—') + '</strong></div>'"));
 });
 
 t('o responsável só aparece quando existe (prazo antigo não mostra nada)', () => {

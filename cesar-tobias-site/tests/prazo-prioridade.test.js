@@ -32,8 +32,10 @@ t('ao abrir: novo prazo = Baixa; editar = a prioridade do prazo (Baixa se vier v
 });
 
 t('as duas listas de prazo (pagina Prazos e aba da ficha) mostram o selo da prioridade', () => {
+  // aba da ficha: sempre; painel unificado de prazos: media e alta (baixa e o padrao, fica oculta)
   const trecho = "_chipPrioridadeTarefa(pz.prioridade || 'baixa')";
-  assert.strictEqual(fonte.split(trecho).length - 1, 2);
+  assert.strictEqual(fonte.split(trecho).length - 1, 1);
+  assert(fonte.includes("if ((pz.prioridade === 'alta' || pz.prioridade === 'media') && !pz.cumprido) chips.push(_chipPrioridadeTarefa(pz.prioridade));"));
 });
 
 t('o selo reaproveita o mesmo componente das tarefas (Baixa/Média/Alta)', () => {

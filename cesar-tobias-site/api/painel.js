@@ -702,10 +702,36 @@ module.exports = async (req, res) => {
     return;
   }
 
+  // Painel unificado de prazos: historico de um prazo (id) e situacao da captura/calendarios.
+  var acoesPrazoGet = {
+    prazo_historico: 'Erro de conexao ao carregar o historico do prazo.',
+    prazo_painel_status: 'Erro de conexao ao carregar a situacao da captura.',
+  };
+  if (acoesPrazoGet[acao]) {
+    var tokenSessaoPrazoGet = obterToken(req);
+    if (!tokenSessaoPrazoGet) {
+      res.status(401).json({ erro: 'Sessao ausente. Faca login novamente.' });
+      return;
+    }
+    var qsPrazoGet = (acao === 'prazo_historico' && req.query && req.query.id)
+      ? '&id=' + encodeURIComponent(req.query.id) : '';
+    try {
+      const resposta = await fetch(
+        base + '?action=' + acao + qsPrazoGet + '&token=' + encodeURIComponent(tokenSessaoPrazoGet) + segredoQS
+      );
+      const dados = await resposta.json();
+      res.status(resposta.status).json(dados);
+    } catch (e) {
+      res.status(502).json({ erro: acoesPrazoGet[acao] });
+    }
+    return;
+  }
+
   var acoesPrazoPost = {
     prazo_criar: 'Erro de conexao ao salvar o prazo.',
     prazo_atualizar: 'Erro de conexao ao atualizar o prazo.',
     prazo_excluir: 'Erro de conexao ao excluir o prazo.',
+    prazo_confirmar: 'Erro de conexao ao confirmar o prazo.',
   };
   if (acoesPrazoPost[acao]) {
     if (req.method !== 'POST') {
