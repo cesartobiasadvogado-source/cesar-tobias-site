@@ -4543,7 +4543,8 @@
             '<div class="panel-header"><span class="panel-title">Contato</span></div>' +
             '<div style="padding:16px 20px; display:grid; grid-template-columns:1fr 1fr; gap:12px;">' +
               '<label class="campo-label">Telefone<input type="text" id="cfg-telefone"></label>' +
-              '<label class="campo-label">Celular/WhatsApp<input type="text" id="cfg-celular"></label>' +
+              '<label class="campo-label">Celular para receber avisos<input type="text" id="cfg-celular" placeholder="(96) 99999-9999">' +
+                '<span style="display:block; margin-top:4px; font-size:12px; font-weight:400; color:var(--ink-soft);">Os avisos de intimações e movimentações chegam neste número. Use um número diferente do WhatsApp conectado à Vero.</span></label>' +
               '<label class="campo-label">E-mail<input type="email" id="cfg-email"></label>' +
               '<label class="campo-label">Site<input type="text" id="cfg-site" placeholder="https://"></label>' +
             '</div>' +
