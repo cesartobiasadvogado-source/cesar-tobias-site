@@ -4466,6 +4466,8 @@
             '<div id="conexao-wa-qr" style="margin-bottom:10px; text-align:center;"></div>' +
             '<button class="btn-conexao" id="btn-conexao-wa-qr">Conectar WhatsApp</button>' +
             '<button class="btn-conexao-secundario" id="btn-conexao-wa-verificar">Verificar conexão</button>' +
+            '<button class="btn-conexao-secundario" id="btn-conexao-wa-teste">Enviar aviso de teste</button>' +
+            '<div id="conexao-wa-teste-msg" style="margin-top:10px; font-size:13px;"></div>' +
           '</div>' +
         '</div>' +
         htmlConexoesTenant +
@@ -6283,6 +6285,23 @@
       }
     });
     // PJEPUSH-ENDERECO:fim
+
+    // Aviso de teste: manda pelo mesmo caminho dos avisos reais (intimacoes/movimentacoes).
+    ouvirSeExiste('btn-conexao-wa-teste', 'click', function () {
+      var btn = this;
+      var msg = document.getElementById('conexao-wa-teste-msg');
+      btn.disabled = true; btn.textContent = 'Enviando…';
+      if (msg) msg.textContent = '';
+      apiGetJson('/api/painel?acao=whatsapp_aviso_teste')
+        .then(function (d) {
+          if (!msg) return;
+          msg.textContent = (d && d.enviado)
+            ? 'Aviso de teste enviado. Confira o WhatsApp do celular cadastrado para avisos.'
+            : ((d && (d.motivo || d.erro)) || 'Não foi possível enviar o aviso de teste agora.');
+        })
+        .catch(function () { if (msg) msg.textContent = 'Não foi possível enviar o aviso de teste agora.'; })
+        .then(function () { btn.disabled = false; btn.textContent = 'Enviar aviso de teste'; });
+    });
 
     ouvirSeExiste('btn-conexao-asaas', 'click', function () {
       var btn = this;
