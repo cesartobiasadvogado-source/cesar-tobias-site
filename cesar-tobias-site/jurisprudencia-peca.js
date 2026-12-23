@@ -178,10 +178,29 @@
     });
   }
 
-  // Texto colado -> parágrafos (sem estilo: título é reconhecido por MAIÚSCULAS ou numeração).
+  // Notas de modelo entre colchetes, em MAIÚSCULAS ("[ESTADO CIVIL]", "[CASO A AUTORA TENHA 60 ANOS...]"): saem.
+  function semNotasDeModelo(t) {
+    return String(t || '').replace(/\[([^\]]{1,400})\]/g, function (m, dentro) { return quaseTudoMaiusculo(dentro) ? ' ' : m; });
+  }
+  var CONECTIVO_FINAL = /\b(d[aeo]s?|e|em|n[ao]s?|a|o|as|os|ao|aos|para|por|pel[ao]s?|com|sem|que|sobre|entre|ou)$/i;
+  // Texto colado (inclusive de PDF) -> parágrafos. Junta as linhas quebradas pelo PDF, tira número de página e as
+  // linhas repetidas em toda página (cabeçalho/rodapé). Sem estilo: título é reconhecido por MAIÚSCULAS ou numeração.
   function paragrafosDoTexto(texto) {
-    return String(texto || '').split(/\r?\n/).map(function (l) { return l.replace(/\s+/g, ' ').trim(); })
-      .filter(Boolean).map(function (l) { return { texto: l, estiloTitulo: false, negrito: false, numerado: false }; });
+    var linhas = semNotasDeModelo(texto).split(/\r?\n/).map(function (l) { return l.replace(/\s+/g, ' ').trim(); });
+    var vezes = {};
+    linhas.forEach(function (l) { if (l.length > 10) vezes[l] = (vezes[l] || 0) + 1; });
+    var saida = [];
+    var anterior = null;
+    linhas.forEach(function (l) {
+      if (!l) { anterior = null; return; }
+      if (/^(page|p[aá]gina|p[aá]g\.?)\s*\d+(\s*(of|de|\/)\s*\d+)?$/i.test(l) || vezes[l] >= 3) return;
+      var junta = anterior && !/[.:;!?"”)]$/.test(anterior.texto) && anterior.texto.length > 40 &&
+        (/^[a-zà-öø-ÿ(]/.test(l) || CONECTIVO_FINAL.test(anterior.texto) || /,$/.test(anterior.texto));
+      if (junta) { anterior.texto += ' ' + l; return; }
+      anterior = { texto: l, estiloTitulo: false, negrito: false, numerado: false };
+      saida.push(anterior);
+    });
+    return saida;
   }
 
   // ---------------------------------------------------------------- títulos e teses
@@ -198,9 +217,9 @@
     if (t.length < 3 || t.length > 160) return false;
     if (/[.;,]$/.test(t) && !quaseTudoMaiusculo(t)) return false; // frase comum terminada em ponto
     if (p.estiloTitulo) return true;
-    if (quaseTudoMaiusculo(t) && t.length <= 140) return true;
+    if (quaseTudoMaiusculo(t) && t.length <= 140 && palavras(t).length >= 2) return true;
     if (p.negrito && t.length <= 140 && palavras(t).length <= 18) return true;
-    if (NUMERACAO.test(t) && t.length <= 120 && /^\s*\S+\s+(d[oa]s?|de)\b/i.test(t)) return true; // "2.1 Da repetição..."
+    if (NUMERACAO.test(t) && t.length <= 160 && /^\s*\S+\s+(d[oa]s?|de)\b/i.test(t)) return true; // "2.1 Da repetição..."
     return false;
   }
 
@@ -210,7 +229,7 @@
     if (/^(excelentissim|exmo|ao juizo|ao excelentissim|ilustrissim|egregi)/.test(n)) return 'cabecalho';
     if (/\b(dos fatos|do fato|sintese|sinopse|breve relato|resumo|relatorio|historico|da narrativa)\b/.test(n) && n.length < 60) return 'fatos';
     if (/\b(dos pedidos|do pedido|dos requerimentos|do requerimento|requer|valor da causa|das provas|da prova|conclusao|termos em que|nestes termos|pede deferimento|dos documentos|rol de)\b/.test(n) && n.length < 70) return 'fim';
-    if (/^(d[oa]s? )?(direito|fundamentos?( juridicos?)?|fundamentacao( juridica)?|merito|razoes( recursais| do recurso)?|preliminar(es)?)$/.test(n)) return 'divisao';
+    if (/^(d[oa]s? )?(direito|fundamentos?( juridicos?)?|fundamentacao( juridica)?|merito|razoes( recursais| do recurso)?|(questoes )?preliminar(es)?( e (das )?questoes processuais)?)$/.test(n)) return 'divisao';
     return 'tese';
   }
   // Teses que raramente pedem jurisprudência: vêm desmarcadas (o advogado marca se quiser).
@@ -218,16 +237,24 @@
     return /gratuidade|justica gratuita|assistencia judiciaria|prioridade|tramitacao|tempestividade|preparo|cabimento|audiencia|juizo 100|qualificacao|enderec|intimac|notificac|distribuic|segredo de justica/.test(normalizar(titulo));
   }
 
-  // Parágrafos -> [{ titulo, texto, marcada }]. Até 12 teses.
+  // Parágrafos -> [{ titulo, texto, marcada }]. Até 12 teses. Se a peça tem "Dos fatos", "Do direito" ou
+  // "Das preliminares", o que vem antes do primeiro deles (endereçamento, nome da ação, avisos) não é tese.
   function separarTeses(paragrafos) {
     var blocos = [];
     var atual = null;
     var parado = false;
-    (paragrafos || []).forEach(function (p) {
+    var lista = paragrafos || [];
+    var comeco = 0;
+    for (var k = 0; k < lista.length; k++) {
+      if (ehTitulo(lista[k]) && /^(fatos|divisao)$/.test(tipoTitulo(lista[k].texto))) { comeco = k; break; }
+    }
+    lista.slice(comeco).forEach(function (p) {
       if (ehTitulo(p)) {
         var tipo = tipoTitulo(p.texto);
         if (tipo === 'fim') { parado = true; atual = null; return; }
-        if (tipo === 'tese' || tipo === 'divisao') parado = false;
+        // depois dos pedidos (assinatura, anexos), só um novo "Do direito"/"Dos fatos" volta a contar
+        if (parado && tipo !== 'divisao' && tipo !== 'fatos') { atual = null; return; }
+        parado = false;
         atual = { titulo: semNumeracao(p.texto), tipo: tipo, partes: [] };
         blocos.push(atual);
         return;
@@ -256,8 +283,9 @@
   // "portador", "inscrito no CPF"...). Só os primeiros parágrafos (onde fica a qualificação).
   var CONECTIVOS_NOME = { de: 1, da: 1, do: 1, das: 1, dos: 1, e: 1 };
   var MARCA_QUALIFICACAO = /^[\s,]*(?:\(?[^,)]{0,30}\)?[\s,]+)?(brasileir|portador|inscrit|nascid|solteir|casad|viuv|divorciad|separad|uniao estavel|aposentad|pensionista|menor|neste ato|representad|domiciliad|residente|do lar|servidor|autonom|agricultor|lavrador|estudante|desempregad|empresari|comerciant|professor|motorista|operador|auxiliar|tecnic|assistente|portadora|cpf|rg\b)/;
-  function detectarNomes(paragrafos) {
+  function detectarNomes(paragrafos, minusculas) {
     var nomes = {};
+    var comum = minusculas || {};
     (paragrafos || []).slice(0, 25).forEach(function (p) {
       var t = p.texto;
       var re = /((?:[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ'-]+|d[aeo]s?|e)(?:\s+(?:[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ'-]+|d[aeo]s?|DA|DE|DO|DAS|DOS|E)){1,7})/g;
@@ -268,7 +296,8 @@
         if (partes.length < 2) continue;
         var depois = normalizar(t.slice(m.index + m[0].length, m.index + m[0].length + 60));
         if (!MARCA_QUALIFICACAO.test(depois)) continue;
-        partes.forEach(function (w) { if (w.length >= 3 && !vazia(w)) nomes[normalizar(w)] = true; });
+        // palavra que a peça também usa em minúscula ("civil", "estado") não é nome
+        partes.forEach(function (w) { if (w.length >= 3 && !vazia(w) && !comum[normalizar(w)]) nomes[normalizar(w)] = true; });
       }
     });
     return nomes;
@@ -299,11 +328,14 @@
   function vocabularioMinusculo(paragrafos) {
     var v = {};
     (paragrafos || []).forEach(function (p) {
-      palavras(p.texto).forEach(function (w) { if (/^[a-zà-öø-ÿ]/.test(w)) v[normalizar(w)] = true; });
+      // e-mail e site ficam de fora: "maria@..." não faz de "maria" uma palavra comum
+      var t = String(p.texto).replace(/\S+@\S+|\b(?:https?:\/\/|www\.)\S+|\b\S+\.(?:com|br|net|org|adv|jus|gov)(?:\.\S+)?\b/gi, ' ');
+      palavras(t).forEach(function (w) { if (/^[a-zà-öø-ÿ]/.test(w)) v[normalizar(w)] = true; });
     });
     return v;
   }
 
+  var SIGLAS_DE_LEI = /^(art|arts|artigo|artigos|cpc|cf|crfb|cc|clt|cdc|ctn|lei|inciso|paragrafo|caput|n|no)$/;
   // Tese -> "dano moral desconto indevido benefício" (até 5 palavras, as do título primeiro).
   function palavrasDaTese(tese, contexto) {
     var ctx = contexto || {};
@@ -321,10 +353,13 @@
       return true;
     }
     var titulo = semNumeracao(tese.titulo).replace(/^(?:d[oa]s?|de|n[oa]s?)\s+/i, '');
+    var tituloMaiusculo = quaseTudoMaiusculo(titulo);
     palavras(titulo).forEach(function (w) {
-      if (escolhidas.length >= 5) return;
-      // palavra do título: vale se aparece em minúscula na peça (ou se o título já veio em minúscula)
-      if (/^[a-zà-öø-ÿ]/.test(w) || minusc[normalizar(w)]) aceitar(w, true);
+      if (escolhidas.length >= 5 || SIGLAS_DE_LEI.test(normalizar(w))) return;
+      // palavra do título: vale se aparece em minúscula na peça (ou se o título já veio em minúscula); sigla
+      // ("IRPF", "SELIC", "BPC") vale num título escrito normal, onde dá para distinguir sigla de nome
+      var sigla = !tituloMaiusculo && /^[A-ZÀ-Þ]{2,6}$/.test(w);
+      if (/^[a-zà-öø-ÿ]/.test(w) || minusc[normalizar(w)] || sigla) aceitar(w, true);
     });
     // corpo: as mais frequentes escritas em minúscula, para completar 4 (5 se o título trouxe só 1)
     var alvo = escolhidas.length <= 1 ? 4 : Math.max(4, escolhidas.length);
@@ -346,7 +381,7 @@
   var AREAS = {
     civel: { nome: 'Cível / consumidor (TJAP e STJ)' },
     trabalhista: { nome: 'Trabalhista (TRT8 e súmulas/OJs do TST)' },
-    previdenciario: { nome: 'Previdenciário / JEF (TNU e STJ)' },
+    previdenciario: { nome: 'Previdenciário, tributário federal e JEF (TNU e STJ)' },
   };
   function detectarArea(paragrafos) {
     var t = normalizar((paragrafos || []).map(function (p) { return p.texto; }).join('\n'));
@@ -354,7 +389,7 @@
     var pontos = {
       trabalhista: conta(/\breclamad[ao]s?\b|\breclamantes?\b/g, 3) + conta(/\bclt\b|consolidacao das leis do trabalho|justica do trabalho|vara do trabalho|\btrt\b|verbas rescisorias|horas extras|vinculo empregaticio|empregad[oa]r?\b/g, 2),
       previdenciario: conta(/em face d[oa] (inss|instituto nacional do seguro social)|juizado especial federal|justica federal|vara federal/g, 5) +
-        conta(/\brgps\b|beneficio assistencial|\bbpc\b|\bloas\b|aposentadoria|auxilio[- ]doenca|auxilio por incapacidade|salario[- ]maternidade|pensao por morte|qualidade de segurad|carencia/g, 2),
+        conta(/fazenda nacional|receita federal|imposto de renda|\birpf\b|\brgps\b|beneficio assistencial|\bbpc\b|\bloas\b|aposentadoria|auxilio[- ]doenca|auxilio por incapacidade|salario[- ]maternidade|pensao por morte|qualidade de segurad|carencia/g, 2),
       civel: conta(/codigo de defesa do consumidor|\bcdc\b|instituicao financeira|\bbanco\b|consignado|relacao de consumo|juizado especial civel|dano moral/g, 2),
     };
     var melhor = 'civel';
@@ -365,7 +400,10 @@
 
   // Tudo o que a tela precisa a partir dos parágrafos.
   function analisarPeca(paragrafos) {
-    var contexto = { minusculas: vocabularioMinusculo(paragrafos), nomes: detectarNomes(paragrafos) };
+    paragrafos = (paragrafos || []).map(function (p) { return Object.assign({}, p, { texto: semNotasDeModelo(p.texto).replace(/\s+/g, ' ').trim() }); })
+      .filter(function (p) { return p.texto; });
+    var minusculas = vocabularioMinusculo(paragrafos);
+    var contexto = { minusculas: minusculas, nomes: detectarNomes(paragrafos, minusculas) };
     var teses = separarTeses(paragrafos).map(function (t) {
       return { titulo: anonimizar(t.titulo, contexto.nomes), texto: t.texto, marcada: t.marcada, termos: palavrasDaTese(t, contexto) };
     });

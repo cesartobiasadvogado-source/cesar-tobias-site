@@ -783,11 +783,48 @@ function termosDaPeca(v) {
   const vistas = {};
   return palavras.filter((w) => { const k = w.toLowerCase(); if (vistas[k]) return false; vistas[k] = true; return true; }).slice(0, MAX_TERMOS_PECA);
 }
-// "a b c d e" -> ["a b c d e", "a b c", "a b"]: da tese inteira para as primeiras palavras (as do titulo vem primeiro).
-function variantesDaTese(palavras) {
-  const lista = [palavras.join(' ')];
-  [3, 2].forEach((n) => { if (palavras.length > n) lista.push(palavras.slice(0, n).join(' ')); });
+// Da tese inteira para menos palavras (minimo 2), por dois caminhos intercalados: as primeiras palavras (as do titulo
+// vem primeiro) e tirando a palavra mais comum ("prova", "termo"), para guardar as que distinguem a tese
+// ("contemporaneidade", "sintomas"). frequencia[i] = em quantos precedentes a palavra i aparece.
+function variantesDaTese(palavras, frequencia) {
+  const lista = [palavras];
+  const chaves = { [palavras.join(' ')]: true };
+  const pomar = (v) => { const k = v.join(' '); if (!chaves[k]) { chaves[k] = true; lista.push(v); } };
+  if (palavras.length > 3) pomar(palavras.slice(0, 3));
+  if (frequencia) {
+    let atual = palavras.map((w, i) => ({ w, n: isFinite(frequencia[i]) ? frequencia[i] : 0 }));
+    while (atual.length > 2) {
+      let pior = 0;
+      atual.forEach((x, k) => { if (x.n > atual[pior].n) pior = k; });
+      atual = atual.filter((x, k) => k !== pior);
+      pomar(atual.map((x) => x.w));
+    }
+  }
+  else if (palavras.length > 2) pomar(palavras.slice(0, 2)); // sem contagem: as duas primeiras
   return lista;
+}
+// Em quantos precedentes cada palavra aparece (tabela pequena, indice de texto): diz qual palavra e comum demais.
+async function frequenciaDasPalavras(palavras) {
+  const linhas = await consultar(
+    "SELECT o.n AS ordem, (SELECT count(*) FROM precedente p WHERE p.busca @@ websearch_to_tsquery('portuguese', public.f_unaccent(o.w))) AS total " +
+    'FROM unnest($1::text[]) WITH ORDINALITY AS o(w, n)',
+    ['{' + palavras.map((w) => '"' + consultaDaTese([w]).replace(/["\\]/g, '') + '"').join(',') + '}']
+  );
+  const f = palavras.map(() => 0);
+  linhas.forEach((l) => { const i = parseInt(l.ordem, 10) - 1; if (i >= 0 && i < f.length) f[i] = parseInt(l.total, 10) || 0; });
+  return f;
+}
+// Siglas que a peca usa e a ementa costuma escrever por extenso: a pesquisa usa a forma por extenso. (Nao da para
+// pedir "uma ou outra": no websearch o OU pega so a palavra vizinha e o E das outras palavras se perde.)
+const SIGLAS_PECA = {
+  irpf: '"imposto de renda"', irrf: '"imposto de renda"', bpc: '"benefício assistencial"', loas: '"benefício assistencial"',
+  rmc: '"reserva de margem"', rcc: '"cartão de crédito consignado"', cdc: '"defesa do consumidor"', ctps: '"carteira de trabalho"',
+  fgts: '"fundo de garantia"', inss: '"seguro social"', rpv: '"requisição de pequeno valor"', dib: '"data de início do benefício"',
+  der: '"data de entrada do requerimento"', ccb: '"cédula de crédito bancário"', iptu: '"imposto predial"', ipva: '"propriedade de veículos"',
+};
+// [isenção, irpf, proventos] -> 'isenção "imposto de renda" proventos' (E entre as palavras).
+function consultaDaTese(palavras) {
+  return palavras.map((w) => SIGLAS_PECA[w.toLowerCase()] || w).join(' ');
 }
 async function buscarTesePorPalavras(palavras, area) {
   const cfg = AREAS_PECA[area] || AREAS_PECA.civel;
@@ -796,10 +833,18 @@ async function buscarTesePorPalavras(palavras, area) {
   const acordaos = {}; // tribunal -> lista
   const vistos = {};
   let usadas = '';
-  for (const q of variantesDaTese(palavras)) {
+  let frequencia = null;
+  if (palavras.length > 2) { try { frequencia = await frequenciaDasPalavras(palavras); } catch (e) { frequencia = null; } }
+  const totalAcordaos = () => cfg.acordaos.reduce((s, t) => s + (acordaos[t] ? acordaos[t].length : 0), 0);
+  for (const variante of variantesDaTese(palavras, frequencia)) {
+    const q = consultaDaTese(variante);
     const ampliada = !!usadas;
+    // Acordaos: so enquanto houver menos de MIN_PECA. Precedentes (tabela pequena, consulta rapida): continua
+    // procurando com menos palavras ate achar um, porque um tema ou sumula vale mais que varios acordaos.
+    const querAcordaos = totalAcordaos() < MIN_PECA;
+    if (!querAcordaos && precedentes.length) break;
     const respostas = await Promise.all([buscar({ q, ordem: 'relevancia', vigentes: '1' })]
-      .concat(cfg.acordaos.map((t) => buscarAcordaos({ q, tribunal: t, ordem: 'relevancia' }))));
+      .concat(cfg.acordaos.map((t) => (querAcordaos ? buscarAcordaos({ q, tribunal: t, ordem: 'relevancia' }) : { resultados: [] }))));
     respostas[0].resultados.filter((p) => rotulosPrec.indexOf(p.tribunal) !== -1).forEach((p) => {
       const chave = 'PREC:' + p.id;
       if (vistos[chave] || precedentes.length >= MAX_PRECEDENTES_PECA) return;
@@ -814,9 +859,8 @@ async function buscarTesePorPalavras(palavras, area) {
         lista.push({ tipo: 'acordao', id: a.id, ampliada, julgado: a });
       });
     });
-    if (!usadas) usadas = q;
-    const total = precedentes.length + cfg.acordaos.reduce((s, t) => s + acordaos[t].length, 0);
-    if (total >= MIN_PECA) break;
+    if (!usadas) usadas = variante.join(' ');
+    if (precedentes.length && precedentes.length + totalAcordaos() >= MIN_PECA) break;
   }
   // Precedentes primeiro; depois os acordaos alternando tribunal da causa e tribunal superior.
   const itens = precedentes.slice();
@@ -891,4 +935,4 @@ async function lerJulgado(id) {
 module.exports = handler;
 // Pesquisa sem a conferencia da sessao do painel: so para quem ja conferiu o acesso de outro jeito (api/mcp.js, pela chave).
 module.exports.pesquisa = { buscar, buscarAcordaos, contarTodas, lerJulgado, TRIBUNAIS, ESPECIES, TRIBUNAIS_ACORDAO, RESULTADOS, ORGAOS_TJAP, ORGAOS_TRT8, ORGAOS_ACORDAO };
-module.exports._interno = { buscarPeca, termosDaPeca, variantesDaTese, AREAS_PECA, resultadoPedido, RESULTADOS, contarTodas, dataValida, periodo, chaveRelator, relatoresDoTexto, relatorPedido, agruparRelatores, nomeLegivel, formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, classeCurta, linkAcordaoStj, linkProcessoTrt8, ementaTrt8, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };
+module.exports._interno = { buscarPeca, termosDaPeca, variantesDaTese, consultaDaTese, frequenciaDasPalavras, AREAS_PECA, resultadoPedido, RESULTADOS, contarTodas, dataValida, periodo, chaveRelator, relatoresDoTexto, relatorPedido, agruparRelatores, nomeLegivel, formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, classeCurta, linkAcordaoStj, linkProcessoTrt8, ementaTrt8, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };

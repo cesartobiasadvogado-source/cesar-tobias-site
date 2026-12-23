@@ -173,6 +173,7 @@ t('acao=peca: so POST com acao=peca; exige sessao; corpo invalido da 400', async
 t('acao=peca: palavras limpas, tribunais da area civel, precedentes primeiro e acordaos alternados, no maximo 5', async () => {
   interno.limparCache();
   const ch = falsoBanco((c) => {
+    if (/unnest/.test(c.query)) return [1, 2, 3, 4, 5].map((n) => ({ ordem: String(n), total: '10' }));
     if (/FROM precedente/.test(c.query)) return [PREC(1, 'STJ'), PREC(2, 'TST'), PREC(3, 'STF'), PREC(4, 'STJ')];
     const trib = c.params[0];
     return [1, 2, 3, 4].map((i) => ACORD(trib + i, trib));
@@ -184,18 +185,23 @@ t('acao=peca: palavras limpas, tribunais da area civel, precedentes primeiro e a
   assert.strictEqual(r.corpo.termos, 'dano moral CPF desconto indevido');
   assert.deepStrictEqual(r.corpo.itens.map((i) => i.id), ['PREC:1', 'PREC:3', 'TJAP:TJAP1', 'STJ:STJ1', 'TJAP:TJAP2']);
   assert.ok(r.corpo.itens.every((i) => !i.ampliada));
-  // 1 consulta de precedentes + 1 por tribunal da area; nenhum numero vai ao banco
-  assert.strictEqual(ch.neon.length, 3);
+  // contagem das palavras + 1 consulta de precedentes + 1 por tribunal da area; nenhum numero vai ao banco
+  assert.strictEqual(ch.neon.length, 4);
+  assert.deepStrictEqual(ch.neon[0].params, ['{"dano","moral","CPF","desconto","indevido"}']);
   assert.ok(ch.neon.every((c) => JSON.stringify(c.params).indexOf('123') === -1));
   assert.deepStrictEqual(ch.neon.filter((c) => /FROM acordao/.test(c.query)).map((c) => c.params[0]).sort(), ['STJ', 'TJAP']);
 });
 
-t('acao=peca: achou pouco com todas as palavras, tenta com menos e marca como ampliada; area trabalhista usa TRT8', async () => {
+t('acao=peca: achou pouco com todas as palavras, tira a palavra mais comum e marca como ampliada; area trabalhista usa TRT8', async () => {
   interno.limparCache();
   const ch = falsoBanco((c) => {
+    // "jornada" e a palavra mais comum: e a primeira a sair
+    if (/unnest/.test(c.query)) return [{ ordem: '1', total: '50' }, { ordem: '2', total: '8' }, { ordem: '3', total: '3' }, { ordem: '4', total: '400' }];
     if (/FROM precedente/.test(c.query)) return [];
     const q = c.params[1];
-    return q === 'adicional periculosidade motociclista jornada' ? [ACORD('a', 'TRT8')] : [ACORD('a', 'TRT8'), ACORD('b', 'TRT8'), ACORD('c', 'TRT8')];
+    if (q === 'adicional periculosidade motociclista jornada') return [ACORD('a', 'TRT8')];
+    assert.strictEqual(q, 'adicional periculosidade motociclista');
+    return [ACORD('a', 'TRT8'), ACORD('b', 'TRT8'), ACORD('c', 'TRT8')];
   });
   const r = res();
   await handler({ method: 'POST', query: { acao: 'peca' }, headers: { authorization: 'Bearer tok' },
@@ -204,6 +210,31 @@ t('acao=peca: achou pouco com todas as palavras, tenta com menos e marca como am
   assert.strictEqual(r.corpo.termos, 'adicional periculosidade motociclista jornada');
   assert.deepStrictEqual(r.corpo.itens.map((i) => [i.id, i.ampliada]), [['TRT8:a', false], ['TRT8:b', true], ['TRT8:c', true]]);
   assert.ok(ch.neon.filter((c) => /FROM acordao/.test(c.query)).every((c) => c.params[0] === 'TRT8'));
+});
+
+t('acao=peca: sigla vira a forma por extenso na pesquisa (IRPF -> "imposto de renda")', () => {
+  assert.strictEqual(interno.consultaDaTese(['isenção', 'IRPF', 'proventos']), 'isenção "imposto de renda" proventos');
+  // tese inteira, as 3 primeiras, e tirando a mais comum ate sobrar o que distingue a tese
+  assert.deepStrictEqual(interno.variantesDaTese(['prova', 'oficial', 'contemporaneidade', 'sintomas', 'termo'], [270, 47, 10, 3, 879]).map((v) => v.join(' ')),
+    ['prova oficial contemporaneidade sintomas termo', 'prova oficial contemporaneidade', 'prova oficial contemporaneidade sintomas', 'oficial contemporaneidade sintomas', 'contemporaneidade sintomas']);
+  assert.deepStrictEqual(interno.variantesDaTese(['a', 'b', 'c']), [['a', 'b', 'c'], ['a', 'b']]);
+});
+
+t('acao=peca: com acordaos suficientes e nenhum precedente, segue procurando so precedente com menos palavras', async () => {
+  interno.limparCache();
+  const ch = falsoBanco((c) => {
+    if (/unnest/.test(c.query)) return [{ ordem: '1', total: '270' }, { ordem: '2', total: '47' }, { ordem: '3', total: '10' }, { ordem: '4', total: '3' }];
+    if (/FROM precedente/.test(c.query)) return c.params[0] === 'contemporaneidade sintomas' ? [PREC(627, 'STJ')] : [];
+    return [ACORD('x' + c.params[0], c.params[0]), ACORD('y' + c.params[0], c.params[0])];
+  });
+  const r = res();
+  await handler({ method: 'POST', query: { acao: 'peca' }, headers: { authorization: 'Bearer tok' },
+    body: { area: 'previdenciario', termos: 'prova oficial contemporaneidade sintomas' } }, r);
+  assert.strictEqual(r.codigo, 200);
+  assert.deepStrictEqual(r.corpo.itens.map((i) => [i.id, i.ampliada]),
+    [['PREC:627', true], ['TNU:xTNU', false], ['STJ:xSTJ', false], ['TNU:yTNU', false], ['STJ:ySTJ', false]]);
+  // acordaos so na primeira rodada (ja eram 4); nas outras, so precedentes
+  assert.strictEqual(ch.neon.filter((c) => /FROM acordao/.test(c.query)).length, 2);
 });
 
 t('acao=peca: sem palavras validas nao consulta o banco', async () => {
