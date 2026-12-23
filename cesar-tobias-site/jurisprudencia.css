@@ -96,3 +96,24 @@
 .juris-salva-apagar:hover { color: var(--ink); }
 .juris-salvas-vazio, .juris-salvas-aviso { margin-top: 8px; }
 @media (max-width: 640px) { .juris-salva-abrir { max-width: 220px; } }
+/* Busca pela peca (.docx): teses conferidas pelo advogado e 3 a 5 julgados por tese. */
+.juris-peca { padding: 14px 20px; }
+.juris-peca-resumo { cursor: pointer; font-weight: 600; color: var(--ink); }
+.juris-peca-entrada { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
+.juris-peca-arquivo { display: inline-flex; align-items: center; padding: 9px 16px; }
+.juris-peca-texto { width: 100%; box-sizing: border-box; margin-top: 10px; font-size: 14px; resize: vertical; }
+.juris-peca-ler-texto { margin-top: 8px; padding: 9px 16px; }
+.juris-peca-area { margin: 12px 0 8px; font-size: 14px; color: var(--ink-soft); }
+.juris-peca-area select { font: inherit; margin-left: 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+.juris-peca-lista { margin: 8px 0 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; }
+.juris-peca-tese { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; }
+.juris-peca-tese .juris-campo { font-size: 14px; padding: 8px 10px; }
+.juris-peca-titulo { font-weight: 600; }
+.juris-peca-termos { grid-column: 2; }
+.juris-peca-bloco { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.juris-peca-item { margin: 10px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.juris-peca-item .juris-item-titulo { font-size: 15px; margin-bottom: 6px; }
+.juris-peca-porque { margin: 0 0 8px; font-size: 14px; color: var(--ink); }
+.juris-peca-lacuna { margin: 8px 0 0; font-size: 14px; color: var(--ink-soft); }
+.juris-peca-copiar-tese { margin-top: 10px; }
+@media (max-width: 640px) { .juris-peca { padding: 14px; } .juris-peca-tese { grid-template-columns: 1fr; } .juris-peca-termos { grid-column: 1; } }

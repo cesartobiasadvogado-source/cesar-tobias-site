@@ -755,8 +755,92 @@ async function opcoes() {
   return dados;
 }
 
+// ---------- Busca pela peca (acao=peca, POST): julgados para UMA tese de cada vez ----------
+// A peca e lida no navegador do advogado (jurisprudencia-peca.js); aqui chegam so a area e as palavras da tese, ja sem
+// nomes, CPF e numeros (e de novo limpas abaixo, por garantia). Reaproveita as mesmas pesquisas da aba (buscar e
+// buscarAcordaos, por relevancia) nos tribunais da area. Se a tese inteira acha menos de MIN_PECA julgados, tenta de
+// novo com as primeiras palavras (marcando "ampliada", para a tela avisar). Devolve no maximo MAX_PECA.
+const MIN_PECA = 3;
+const MAX_PECA = 5;
+const MAX_PRECEDENTES_PECA = 2;
+const MAX_TERMOS_PECA = 6;
+// Tribunais por area: precedentes (codigos do banco) e acordaos (o primeiro e o tribunal da causa).
+const AREAS_PECA = {
+  civel: { precedentes: ['STF', 'STJ', 'TJAP'], acordaos: ['TJAP', 'STJ'] },
+  trabalhista: { precedentes: ['TST', 'STF', 'TRT08'], acordaos: ['TRT8'] },
+  previdenciario: { precedentes: ['STF', 'STJ', 'TNU', 'TRF01'], acordaos: ['TNU', 'STJ'] },
+};
+// Limpa o que chega: tira numeros longos (CPF, processo, NB...), e-mail e simbolos da sintaxe de pesquisa que
+// mudariam o sentido (o advogado edita palavras, nao operadores). Fica: ate MAX_TERMOS_PECA palavras.
+function termosDaPeca(v) {
+  const palavras = String(v || '').slice(0, MAX_TERMO)
+    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, ' ')
+    .replace(/\d[\d.\/-]{4,}\d/g, ' ')
+    .replace(/[^0-9A-Za-zÀ-ÖØ-öø-ÿ\s-]/g, ' ')
+    .split(/\s+/)
+    .map((w) => w.replace(/^-+|-+$/g, ''))
+    .filter((w) => w.length >= 3 && !/^(or|and|not|dos|das|nos|nas|uma|uns|para|por|pelo|pela|com|sem|que|seu|sua|ao|aos)$/i.test(w));
+  const vistas = {};
+  return palavras.filter((w) => { const k = w.toLowerCase(); if (vistas[k]) return false; vistas[k] = true; return true; }).slice(0, MAX_TERMOS_PECA);
+}
+// "a b c d e" -> ["a b c d e", "a b c", "a b"]: da tese inteira para as primeiras palavras (as do titulo vem primeiro).
+function variantesDaTese(palavras) {
+  const lista = [palavras.join(' ')];
+  [3, 2].forEach((n) => { if (palavras.length > n) lista.push(palavras.slice(0, n).join(' ')); });
+  return lista;
+}
+async function buscarTesePorPalavras(palavras, area) {
+  const cfg = AREAS_PECA[area] || AREAS_PECA.civel;
+  const rotulosPrec = cfg.precedentes.map((c) => TRIBUNAIS[c]);
+  const precedentes = [];
+  const acordaos = {}; // tribunal -> lista
+  const vistos = {};
+  let usadas = '';
+  for (const q of variantesDaTese(palavras)) {
+    const ampliada = !!usadas;
+    const respostas = await Promise.all([buscar({ q, ordem: 'relevancia', vigentes: '1' })]
+      .concat(cfg.acordaos.map((t) => buscarAcordaos({ q, tribunal: t, ordem: 'relevancia' }))));
+    respostas[0].resultados.filter((p) => rotulosPrec.indexOf(p.tribunal) !== -1).forEach((p) => {
+      const chave = 'PREC:' + p.id;
+      if (vistos[chave] || precedentes.length >= MAX_PRECEDENTES_PECA) return;
+      vistos[chave] = true;
+      precedentes.push({ tipo: 'precedente', id: chave, ampliada, julgado: p });
+    });
+    cfg.acordaos.forEach((t, i) => {
+      const lista = acordaos[t] || (acordaos[t] = []);
+      respostas[i + 1].resultados.forEach((a) => {
+        if (vistos[a.id] || lista.length >= MAX_PECA) return;
+        vistos[a.id] = true;
+        lista.push({ tipo: 'acordao', id: a.id, ampliada, julgado: a });
+      });
+    });
+    if (!usadas) usadas = q;
+    const total = precedentes.length + cfg.acordaos.reduce((s, t) => s + acordaos[t].length, 0);
+    if (total >= MIN_PECA) break;
+  }
+  // Precedentes primeiro; depois os acordaos alternando tribunal da causa e tribunal superior.
+  const itens = precedentes.slice();
+  for (let rodada = 0; itens.length < MAX_PECA && rodada < MAX_PECA; rodada++) {
+    cfg.acordaos.forEach((t) => { if (itens.length < MAX_PECA && acordaos[t][rodada]) itens.push(acordaos[t][rodada]); });
+  }
+  return { termos: usadas, itens };
+}
+// Ponto de troca: quando a busca por sentido (embeddings) estiver pronta, registrar aqui "sentido" e ligar com a
+// variavel JURIS_PECA_BUSCA=sentido na Vercel. Sem a variavel (ou com valor desconhecido), vale a busca por palavras.
+const ESTRATEGIAS_PECA = { palavras: buscarTesePorPalavras };
+async function buscarPeca(corpo) {
+  const area = Object.prototype.hasOwnProperty.call(AREAS_PECA, corpo && corpo.area) ? corpo.area : 'civel';
+  const palavras = termosDaPeca(corpo && corpo.termos);
+  if (!palavras.length) return { area, termos: '', itens: [] };
+  const estrategia = ESTRATEGIAS_PECA[process.env.JURIS_PECA_BUSCA] || ESTRATEGIAS_PECA.palavras;
+  const r = await estrategia(palavras, area);
+  return { area, termos: r.termos, itens: r.itens };
+}
+
 const handler = async (req, res) => {
-  if (req.method !== 'GET') { res.status(405).json({ erro: 'Metodo nao permitido.' }); return; }
+  const query = req.query || {};
+  const ehPeca = req.method === 'POST' && query.acao === 'peca';
+  if (req.method !== 'GET' && !ehPeca) { res.status(405).json({ erro: 'Metodo nao permitido.' }); return; }
   if (!process.env.DASHBOARD_SECRET) { res.status(500).json({ erro: 'Configuracao ausente no servidor.' }); return; }
   if (!process.env.JURIS_LEITURA_URL) { res.status(503).json({ erro: 'A pesquisa de jurisprudência ainda não foi ligada.' }); return; }
 
@@ -769,8 +853,14 @@ const handler = async (req, res) => {
     return;
   }
 
-  const query = req.query || {};
   try {
+    if (ehPeca) {
+      let corpo = req.body;
+      if (typeof corpo === 'string') { try { corpo = JSON.parse(corpo); } catch (e) { corpo = null; } }
+      if (!corpo || typeof corpo !== 'object') { res.status(400).json({ erro: 'Pedido inválido.' }); return; }
+      res.status(200).json(await buscarPeca(corpo));
+      return;
+    }
     if (query.acao === 'opcoes') { res.status(200).json(await opcoes()); return; }
     if (query.acao === 'contagem') { res.status(200).json(await contarTodas(query)); return; }
     res.status(200).json(query.base === 'acordaos' ? await buscarAcordaos(query) : await buscar(query));
@@ -801,4 +891,4 @@ async function lerJulgado(id) {
 module.exports = handler;
 // Pesquisa sem a conferencia da sessao do painel: so para quem ja conferiu o acesso de outro jeito (api/mcp.js, pela chave).
 module.exports.pesquisa = { buscar, buscarAcordaos, contarTodas, lerJulgado, TRIBUNAIS, ESPECIES, TRIBUNAIS_ACORDAO, RESULTADOS, ORGAOS_TJAP, ORGAOS_TRT8, ORGAOS_ACORDAO };
-module.exports._interno = { resultadoPedido, RESULTADOS, contarTodas, dataValida, periodo, chaveRelator, relatoresDoTexto, relatorPedido, agruparRelatores, nomeLegivel, formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, classeCurta, linkAcordaoStj, linkProcessoTrt8, ementaTrt8, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };
+module.exports._interno = { buscarPeca, termosDaPeca, variantesDaTese, AREAS_PECA, resultadoPedido, RESULTADOS, contarTodas, dataValida, periodo, chaveRelator, relatoresDoTexto, relatorPedido, agruparRelatores, nomeLegivel, formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, classeCurta, linkAcordaoStj, linkProcessoTrt8, ementaTrt8, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };

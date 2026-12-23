@@ -146,6 +146,7 @@
           '<p class="juris-info" id="juris-info">Carregando a base…</p>' +
           '<div class="juris-salvas" id="juris-salvas"></div>' +
         '</div>' +
+        '<div id="juris-peca"></div>' +
         '<div id="juris-todas" aria-live="polite"></div>' +
         '<div id="juris-resultados" aria-live="polite"></div>' +
         '<div id="juris-selecao" class="panel juris-selecao" aria-live="polite" hidden></div>' +
@@ -1039,6 +1040,8 @@
     raiz.querySelector('#juris-com-tese').checked = estado.com_tese === '1';
     raiz.querySelector('#juris-vigentes').checked = estado.vigentes === '1';
     ligar();
+    // Busca pela peca (jurisprudencia-peca.js): painel proprio, logo abaixo da pesquisa.
+    if (window.JurisprudenciaPeca) window.JurisprudenciaPeca.montar(raiz.querySelector('#juris-peca'));
     mostrarBase();
     mostrarSelecao();
     apiGet({ acao: 'opcoes' }).then(preencherOpcoes).catch(function (e) {
