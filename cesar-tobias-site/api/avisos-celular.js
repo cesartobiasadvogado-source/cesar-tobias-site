@@ -77,7 +77,7 @@ module.exports = async (req, res) => {
   const corpo = (req.body && typeof req.body === 'object') ? req.body : {};
   const aviso = corpo.aviso || {};
   if (!Array.isArray(corpo.inscricoes) || corpo.inscricoes.length > MAX_INSCRICOES || !aviso.titulo) { res.status(400).json({ erro: 'Dados invalidos.' }); return; }
-  const texto = JSON.stringify({ titulo: String(aviso.titulo).slice(0, 80), texto: String(aviso.texto || '').slice(0, 400), url: String(aviso.url || ''), tag: String(aviso.tag || '').slice(0, 40) });
+  const texto = JSON.stringify({ titulo: String(aviso.titulo).slice(0, 80), texto: String(aviso.texto || '').slice(0, 900), url: String(aviso.url || ''), tag: String(aviso.tag || '').slice(0, 40) });
   const validade = Math.min(Math.max(parseInt(aviso.validade, 10) || 43200, 60), 86400);
   res.status(200).json({ resultados: await Promise.all(corpo.inscricoes.map((i) => enviarUm(i, texto, validade, chaves))) });
 };

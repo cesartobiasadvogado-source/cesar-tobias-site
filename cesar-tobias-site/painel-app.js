@@ -18463,10 +18463,11 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     ['resumo', 'Resumo do dia', 'Pela manhã: prazos, tarefas, audiências e compromissos.'],
     ['prazo_aberto', 'Prazo de hoje em aberto', 'Perto das 16h, se ainda não foi marcado como cumprido.'],
     ['movimentacoes', 'Movimentação nova', 'Intimações e andamentos, das 7h às 21h. Os da noite chegam pela manhã.'],
+    ['detalhes', 'Mostrar detalhes das movimentações', 'Processo, cliente, prazo e teor na própria notificação. Quem pegar o celular pode ler com a tela bloqueada. Segredo de justiça chega sem detalhes.'],
     ['audiencias', 'Audiência chegando', 'De 45 minutos a duas horas antes.'],
     ['compromissos', 'Compromisso da agenda', 'De 45 minutos a duas horas antes.'],
     ['financeiro', 'Financeiro do dia', 'Perto das 9h: o que vence hoje e o que ficou sem baixa. Sem valores.'],
-    ['falhas', 'Falha no Vero', 'WhatsApp fora do ar ou busca de intimações parada.']
+    ['falhas', 'Falha no Vero', 'WhatsApp fora do ar, busca de intimações parada ou IA sem créditos.']
   ];
 
   function podeNotificar() {
@@ -18554,7 +18555,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         return explicar('As notificações do Vero estão bloqueadas neste aparelho. Libere nos ajustes do aparelho, em Notificações, e volte aqui.');
       }
       if (!estado.ligado) {
-        area.innerHTML = titulo + '<p>Receba avisos de prazos, movimentações e audiências. Por sigilo, a mensagem mostra só quantidades e horários, sem nomes nem números de processo.</p>' +
+        area.innerHTML = titulo + '<p>Receba avisos de prazos, movimentações e audiências. Por sigilo, a mensagem mostra só quantidades e horários, sem nomes nem números de processo. Depois de ativar, você pode escolher ver os detalhes.</p>' +
           '<button type="button" class="btn-conexao" id="notificacoes-ativar">Ativar notificações</button>';
         document.getElementById('notificacoes-ativar').addEventListener('click', function () {
           var botao = this;
