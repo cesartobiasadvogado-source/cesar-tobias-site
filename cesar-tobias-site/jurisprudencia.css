@@ -117,3 +117,12 @@
 .juris-peca-lacuna { margin: 8px 0 0; font-size: 14px; color: var(--ink-soft); }
 .juris-peca-copiar-tese { margin-top: 10px; }
 @media (max-width: 640px) { .juris-peca { padding: 14px; } .juris-peca-tese { grid-template-columns: 1fr; } .juris-peca-termos { grid-column: 1; } }
+
+/* Celular e tablet (ate 1024px): opcoes e botoes com 44px de toque */
+@media (max-width: 1024px) {
+  .juris-check { min-height: 44px; }
+  .juris-check input { width: 20px; height: 20px; margin: 0; }
+  .juris-limpar { min-height: 44px; padding: 0 14px; }
+  details.juris-peca > summary, .juris-peca-resumo, .juris-bloco > summary { min-height: 44px; display: flex; align-items: center; }
+  .juris-filtros select, .juris-botao { min-height: 44px; }
+}

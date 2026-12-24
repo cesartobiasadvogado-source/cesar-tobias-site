@@ -5523,8 +5523,12 @@
     // (painel-financeiro-antigo.html = 'financeiro_antigo', painel-pje.html = 'pje', etc.). Tudo acima continua calculado
     // do mesmo jeito de sempre (nao muda a logica de nenhuma secao), so a montagem final escolhe
     // o que realmente entra na pagina.
-    var htmlCalculos = '<section id="sec-calculos"><p class="section-label">Cálculos judiciais</p><div id="calculos-raiz"></div></section>';
-    var htmlJurisprudencia = '<section id="sec-jurisprudencia"><p class="section-label">Pesquisa de jurisprudência</p><div id="jurisprudencia-raiz"></div></section>';
+    var htmlCalculos = '<section id="sec-calculos"><p class="section-label">Cálculos judiciais</p>' +
+      '<p class="aviso-so-celular" role="note">No celular, a calculadora serve para consultar e conferir cálculos. Para montar ou editar uma planilha, use o tablet ou o computador.</p>' +
+      '<div id="calculos-raiz"></div></section>';
+    var htmlJurisprudencia = '<section id="sec-jurisprudencia"><p class="section-label">Pesquisa de jurisprudência</p>' +
+      '<p class="aviso-so-celular" role="note">No celular, dá para pesquisar e ler os julgados. Para buscar pela peça (.docx), use o tablet ou o computador.</p>' +
+      '<div id="jurisprudencia-raiz"></div></section>';
 
     var MAPA_CONTEUDO_POR_PAGINA = {
       inicio: htmlInicio,

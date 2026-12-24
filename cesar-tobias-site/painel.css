@@ -1877,3 +1877,12 @@
   .confirm-modal-acoes, .aviso-modal-acoes, .ncontrato-acoes { flex-wrap: wrap; }
   .confirm-modal-acoes > button, .aviso-modal-acoes > button, .ncontrato-acoes > button { flex: 1 1 0; min-height: 44px; }
 }
+
+/* Aviso que so aparece no celular (calculadora e jurisprudencia: no celular, so leitura) */
+.aviso-so-celular { display: none; }
+@media (max-width: 640px) {
+  .aviso-so-celular {
+    display: block; margin: 0 0 12px; padding: 10px 12px; border-radius: 8px;
+    background: var(--warn-soft); color: var(--ink); font-size: 14px; line-height: 1.45;
+  }
+}

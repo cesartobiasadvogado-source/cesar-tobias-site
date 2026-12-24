@@ -151,3 +151,20 @@
 .calc-s-totais b { font: 700 18px var(--font-body); color: var(--ink); }
 .calc-s-sem { color: var(--ink-faint) !important; font-size: 13.5px !important; }
 @media (max-width: 640px) { .calc-s-tabela { display: block; overflow-x: auto; } .calc-simples select { min-width: 0; width: 100%; } }
+
+/* Celular e tablet (ate 1024px): botoes com 44px de toque e linhas da planilha mais altas para o dedo.
+   Tocar seleciona a celula; digita-se na barra fx; dois toques editam na propria celula. */
+@media (max-width: 1024px) {
+  #calculos-raiz .btn-secundario, .calc-aba, .calc-aba-mais { min-height: 44px; }
+  .calc-aba-mais { min-width: 44px; }
+  .calc-tabela td { height: 36px; }
+  .calc-ajuda > summary { min-height: 44px; display: flex; align-items: center; }
+  .calc-modal-lista label { min-height: 44px; }
+}
+/* Celular: as janelas da calculadora sobem de baixo, como as do painel */
+@media (max-width: 640px) {
+  .calc-modal { padding: 0; align-items: flex-end; }
+  .calc-modal-caixa { width: 100%; max-height: calc(100dvh - 8px - env(safe-area-inset-top)); border-radius: 16px 16px 0 0; padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+  .calc-modal-acoes { flex-wrap: wrap; }
+  .calc-modal-acoes .btn-secundario { flex: 1 1 0; }
+}
