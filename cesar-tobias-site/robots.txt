@@ -4,6 +4,7 @@ Disallow: /painel*
 Disallow: /portal.html
 Disallow: /acesso.html
 Disallow: /pagamento.html
+Disallow: /lancar.html
 Disallow: /cadastro-advogado.html
 Disallow: /api/
 

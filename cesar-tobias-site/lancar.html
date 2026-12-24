@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gastos">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>Lançar gasto</title>
+<style>
+  :root { --bg:#f6f4ef; --surface:#fff; --ink:#0f172a; --soft:#475467; --line:#d5d0c3; --accent:#2c5ce0; --on:#fff;
+    --good:#067443; --good-bg:#e3f6ec; --warn:#7a5000; --warn-bg:#fbf1da; --crit:#b42318; --crit-bg:#fbe7e5; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0b1220; --surface:#121a2c; --ink:#e7eaf0; --soft:#a7b0c2; --line:#303c55; --accent:#3459c4;
+    --good:#4cc795; --good-bg:#10261d; --warn:#e0bb5c; --warn-bg:#2a2312; --crit:#ff8b83; --crit-bg:#2c1614; } }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+    -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+  main { max-width: 480px; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom)); }
+  h1 { font-size: 20px; margin: 0 0 14px; }
+  p { margin: 0 0 14px; color: var(--soft); }
+  fieldset { border: 0; margin: 0 0 18px; padding: 0; min-width: 0; }
+  legend, label.rotulo { display: block; padding: 0; margin: 0 0 7px; font-size: 14px; font-weight: 600; color: var(--soft); }
+  input[type=text], input[type=password] { width: 100%; min-height: 50px; padding: 10px 14px; font: inherit; font-size: 17px; color: var(--ink);
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 18px; -webkit-appearance: none; appearance: none; }
+  .valor { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; margin-bottom: 18px; }
+  .valor span { font-size: 22px; color: var(--soft); }
+  .valor input { border: 0; background: none; margin: 0; padding: 12px 0; font-size: 34px; font-weight: 650; min-width: 0; font-variant-numeric: tabular-nums; }
+  input:focus-visible, .valor:focus-within, button:focus-visible, .op input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .valor input:focus-visible { outline: none; }
+  .ops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .op { position: relative; display: block; }
+  .op input { position: absolute; inset: 0; opacity: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; }
+  .op span { display: flex; align-items: center; justify-content: center; text-align: center; min-height: 46px; padding: 6px 10px; border: 1px solid var(--line);
+    border-radius: 12px; background: var(--surface); font-size: 16px; overflow-wrap: anywhere; }
+  .op input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--on); font-weight: 600; }
+  .passo { display: flex; align-items: center; gap: 12px; }
+  .passo output { flex: 1; text-align: center; font-size: 20px; font-weight: 600; }
+  button { font: inherit; cursor: pointer; border-radius: 12px; min-height: 50px; padding: 10px 18px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+  .passo button { width: 60px; font-size: 24px; line-height: 1; padding: 0; }
+  button.principal { width: 100%; min-height: 56px; font-size: 18px; font-weight: 650; background: var(--accent); border-color: var(--accent); color: var(--on); }
+  button:disabled { opacity: .55; }
+  button.largo { width: 100%; margin-bottom: 10px; }
+  button.discreto { display: block; margin: 22px auto 0; border: 0; background: none; color: var(--soft); font-size: 14px; text-decoration: underline; min-height: 44px; }
+  .aviso { border-radius: 12px; padding: 14px 16px; margin: 0 0 16px; white-space: pre-line; background: var(--crit-bg); color: var(--crit); }
+  .aviso.bom { background: var(--good-bg); color: var(--good); font-size: 18px; }
+  .aviso.atencao { background: var(--warn-bg); color: var(--warn); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Lançar gasto</h1>
+  <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
+  <p id="abrindo">Abrindo…</p>
+
+  <form id="tela-chave" hidden novalidate>
+    <p>Cole a chave uma única vez para ligar este aparelho. Ela é gerada no painel, em Financeiro, Gastos, Pessoal, Lançar pelo iPhone.</p>
+    <label class="rotulo" for="chave">Sua chave</label>
+    <input type="password" id="chave" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="vja_…">
+    <button type="button" class="largo" id="colar">Colar chave copiada</button>
+    <button type="submit" class="principal" id="ligar">Ligar este aparelho</button>
+  </form>
+
+  <form id="tela-gasto" hidden novalidate>
+    <label class="rotulo" for="valor">Valor total</label>
+    <div class="valor"><span aria-hidden="true">R$</span><input type="text" id="valor" inputmode="decimal" autocomplete="off" placeholder="0,00"></div>
+    <label class="rotulo" for="descricao">Descrição</label>
+    <input type="text" id="descricao" maxlength="200" autocomplete="off" autocapitalize="sentences" placeholder="Ex.: Almoço" enterkeyhint="done">
+    <fieldset><legend>Categoria</legend><div class="ops" id="categorias"></div></fieldset>
+    <fieldset><legend>Pagamento</legend><div class="ops" id="formas"></div></fieldset>
+    <div id="credito" hidden>
+      <fieldset><legend>Cartão</legend><div class="ops" id="cartoes"></div><p id="sem-cartao" hidden></p></fieldset>
+      <fieldset><legend>Parcelas</legend>
+        <div class="passo"><button type="button" id="menos" aria-label="Diminuir parcelas">−</button><output id="parcelas" aria-live="polite">1x</output><button type="button" id="mais" aria-label="Aumentar parcelas">+</button></div>
+      </fieldset>
+    </div>
+    <button type="submit" class="principal" id="lancar">Lançar</button>
+    <button type="button" class="discreto" id="esquecer">Desligar este aparelho</button>
+  </form>
+
+  <div id="tela-pronto" hidden><button type="button" class="principal" id="outro">Lançar outro</button></div>
+</main>
+<script src="/lancar.js?v=1"></script>
+</body>
+</html>

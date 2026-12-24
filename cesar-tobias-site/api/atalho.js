@@ -1,4 +1,7 @@
-// Rota do Atalho do iPhone (gasto pessoal). Aceita SO tres acoes e SO a chave no cabecalho X-Atalho-Chave.
+// Rota do Atalho do iPhone e da tela lancar.html (gasto pessoal). Aceita SO as acoes abaixo.
+// A chave vem no cabecalho X-Atalho-Chave (Atalho) ou no cookie HttpOnly gravado por "autorizar" (tela). O cookie
+// nao e legivel por JavaScript, so viaja para /api/atalho e so em pedido feito pelo proprio site (SameSite=Strict
+// mais o cabecalho X-Lancar, que outro site nao consegue enviar).
 // Nao usa a sessao do painel e nao repassa mais nada: qualquer outra acao, ou parametro na URL, e recusado aqui.
 // Toda resposta traz "mensagem", que e o que o Atalho mostra na tela.
 const { BASE_LAMBDA, fetchLambda } = require('./_lambda');
@@ -7,8 +10,19 @@ const ACOES = {
   lancar: { action: 'atalho_lancar', metodo: 'POST' },
   cartoes: { action: 'atalho_cartoes', metodo: 'GET' },
   total: { action: 'atalho_total', metodo: 'GET' },
+  // confere a chave no servidor e, se valer, grava o cookie deste aparelho
+  autorizar: { action: 'atalho_total', metodo: 'POST', metodoLambda: 'GET', soTela: true },
 };
 const CAMPOS = ['pedido_id', 'valor', 'descricao', 'categoria', 'forma_pagamento', 'cartao', 'parcelas'];
+
+const COOKIE = 'vj_atalho';
+function cookie(valor, segundos) {
+  return COOKIE + '=' + valor + '; Path=/api/atalho; Max-Age=' + segundos + '; HttpOnly; Secure; SameSite=Strict';
+}
+function chaveDoCookie(req) {
+  const m = new RegExp('(?:^|;\\s*)' + COOKIE + '=([^;]*)').exec(String((req.headers || {}).cookie || ''));
+  return m ? m[1] : '';
+}
 
 function responder(res, status, mensagem) {
   res.status(status).json({ ok: false, mensagem: mensagem });
@@ -29,20 +43,28 @@ module.exports = async (req, res) => {
 
   const query = req.query || {};
   const nomeAcao = String(query.acao || '');
+  const daTela = String((req.headers || {})['x-lancar'] || '') === '1';
+  if (nomeAcao === 'esquecer' && req.method === 'POST' && daTela) {
+    res.setHeader('Set-Cookie', cookie('', 0));
+    return res.status(200).json({ ok: true, mensagem: 'Este aparelho foi desligado.' });
+  }
   const acao = Object.prototype.hasOwnProperty.call(ACOES, nomeAcao) ? ACOES[nomeAcao] : null;
-  if (!acao) return responder(res, 404, 'Ação não disponível para o Atalho.');
+  if (!acao || (acao.soTela && !daTela)) return responder(res, 404, 'Ação não disponível para o Atalho.');
   if (Object.keys(query).some(function (k) { return k !== 'acao'; })) {
     return responder(res, 400, 'A chave e os dados não podem ir no endereço. A chave vai no cabeçalho X-Atalho-Chave.');
   }
   if (req.method !== acao.metodo) return responder(res, 405, 'Método errado: use ' + acao.metodo + '.');
 
   // Espacos, quebras de linha e caracteres invisiveis colados junto com a chave sao ignorados.
-  const chave = String((req.headers || {})['x-atalho-chave'] || '').replace(/[\s\u00ad\u200b-\u200f\ufeff]/g, '');
+  const chave = String((req.headers || {})['x-atalho-chave'] || (daTela && !acao.soTela ? chaveDoCookie(req) : ''))
+    .replace(/[\s\u00ad\u200b-\u200f\ufeff]/g, '');
+  if (!chave && daTela) return responder(res, 401, 'Cole a sua chave para ligar este aparelho.');
   const defeito = defeitoDaChave(chave);
   if (defeito) return responder(res, 401, defeito);
 
-  const opcoes = { method: acao.metodo, headers: { 'X-Atalho-Chave': chave } };
-  if (acao.metodo === 'POST') {
+  const metodo = acao.metodoLambda || acao.metodo;
+  const opcoes = { method: metodo, headers: { 'X-Atalho-Chave': chave } };
+  if (metodo === 'POST') {
     const corpo = (req.body && typeof req.body === 'object') ? req.body : {};
     const limpo = {};
     CAMPOS.forEach(function (c) {
@@ -55,6 +77,7 @@ module.exports = async (req, res) => {
   try {
     const resposta = await fetchLambda(BASE_LAMBDA + '?action=' + acao.action, opcoes);
     const dados = await resposta.json();
+    if (acao.soTela && resposta.status === 200) res.setHeader('Set-Cookie', cookie(chave, 400 * 24 * 3600));
     res.status(resposta.status).json(dados);
   } catch (e) {
     responder(res, 502, 'Sem resposta do servidor. Confira no painel antes de lançar de novo.');

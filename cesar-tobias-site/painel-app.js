@@ -7226,7 +7226,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
               '<button type="button" class="modal-drill-fechar" id="atalho-fechar" aria-label="Fechar">✕</button>' +
             '</div>' +
             '<div class="atalho-corpo">' +
-              '<p class="atalho-texto">A chave liga o Atalho do seu iPhone à sua conta, sem login. Ela só lança gasto pessoal seu, lista o nome dos cartões e mostra o total do mês.</p>' +
+              '<p class="atalho-texto">A chave liga o seu iPhone à sua conta, sem login. Ela só lança gasto pessoal seu, lista o nome dos cartões e mostra o total do mês.</p>' +
               '<div id="atalho-nova"></div>' +
               '<div id="atalho-aviso" role="status" aria-live="polite"></div>' +
               '<div id="atalho-lista"></div>' +
@@ -7286,7 +7286,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
   }
 
   function _revogarChaveAtalho(id) {
-    confirmarModal('O Atalho que usa esta chave para de funcionar na hora. Os gastos já lançados continuam.', { titulo: 'Revogar chave', textoOk: 'Revogar' }).then(function (ok) {
+    confirmarModal('O iPhone que usa esta chave para de lançar na hora. Os gastos já lançados continuam.', { titulo: 'Revogar chave', textoOk: 'Revogar' }).then(function (ok) {
       if (!ok) return;
       _avisoAtalho('');
       apiPostJson('/api/painel?acao=atalho_chave_revogar', { id: id }).then(function () {
@@ -7307,7 +7307,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         '<div class="atalho-nova-caixa"><label for="atalho-chave-texto">Sua chave (aparece só agora)</label>' +
         '<textarea id="atalho-chave-texto" readonly rows="3" spellcheck="false">' + esc(d.chave) + '</textarea>' +
         '<button type="button" class="btn-conexao" id="atalho-copiar">Copiar chave</button>' +
-        '<p class="atalho-texto">No Atalho, cole na primeira ação Texto. Não compartilhe o Atalho: a chave vai junto.</p></div>';
+        '<p class="atalho-texto">Agora abra a tela <a href="/lancar.html" target="_blank" rel="noopener">Lançar gasto</a> no iPhone, coloque na Tela de Início e cole a chave. Não mostre a chave a ninguém.</p></div>';
       document.getElementById('atalho-copiar').addEventListener('click', _copiarChaveAtalho);
       document.getElementById('atalho-nova').scrollIntoView({ block: 'nearest' });
       _carregarChavesAtalho();
