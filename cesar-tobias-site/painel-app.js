@@ -4944,7 +4944,7 @@
           '<h3>Novo contrato de honorários<button type="button" class="modal-drill-fechar" id="ncontrato-fechar">✕</button></h3>' +
           '<div class="ncontrato-campo">' +
             '<label for="ncontrato-processo">Processo (opcional — consultivo/mensal)</label>' +
-            '<select id="ncontrato-processo"><option value="">Nenhum (contrato consultivo/mensal)</option></select>' +
+            '<select data-escolha="busca" id="ncontrato-processo"><option value="">Nenhum (contrato consultivo/mensal)</option></select>' +
           '</div>' +
           '<div class="ncontrato-campo">' +
             '<label for="ncontrato-cliente">Cliente *</label>' +
@@ -4954,7 +4954,7 @@
           '</div>' +
           '<div class="ncontrato-campo">' +
             '<label for="ncontrato-tipo">Tipo</label>' +
-            '<select id="ncontrato-tipo">' +
+            '<select data-escolha="auto" id="ncontrato-tipo">' +
               '<option value="fixo">Fixo</option>' +
               '<option value="exito">Êxito</option>' +
               '<option value="valor_exito">Valor + Êxito</option>' +
@@ -4999,7 +4999,7 @@
             '</div>' +
             '<div class="ncontrato-campo hidden" id="ncontrato-campo-periodicidade">' +
               '<label for="ncontrato-periodicidade">Periodicidade</label>' +
-              '<select id="ncontrato-periodicidade">' +
+              '<select data-escolha="auto" id="ncontrato-periodicidade">' +
                 '<option value="Mensal">Mensal</option>' +
                 '<option value="Quinzenal">Quinzenal</option>' +
                 '<option value="Semanal">Semanal</option>' +
@@ -5026,7 +5026,7 @@
           '</div>' +
           '<div class="ncontrato-campo hidden" id="econtrato-campo-status-contrato">' +
             '<label for="econtrato-status-contrato">Status</label>' +
-            '<select id="econtrato-status-contrato">' +
+            '<select data-escolha="auto" id="econtrato-status-contrato">' +
               '<option value="Ativo">Ativo</option>' +
               '<option value="Cancelado">Cancelado</option>' +
             '</select>' +
@@ -5063,7 +5063,7 @@
           '</div>' +
           '<div class="ncontrato-campo hidden" id="econtrato-campo-situacao">' +
             '<label for="econtrato-situacao">Situação</label>' +
-            '<select id="econtrato-situacao">' +
+            '<select data-escolha="auto" id="econtrato-situacao">' +
               '<option value="Aguardando resultado">Aguardando resultado</option>' +
               '<option value="Recebido">Recebido</option>' +
               '<option value="Processo perdido">Processo perdido</option>' +
@@ -5099,7 +5099,7 @@
                 '<div class="ncontrato-campo"><label for="econtrato-num-parcelas">Nº de parcelas</label>' +
                   '<input type="number" min="1" id="econtrato-num-parcelas"></div>' +
                 '<div class="ncontrato-campo"><label for="econtrato-periodicidade">Periodicidade</label>' +
-                  '<select id="econtrato-periodicidade"><option value="Mensal">Mensal</option>' +
+                  '<select data-escolha="auto" id="econtrato-periodicidade"><option value="Mensal">Mensal</option>' +
                   '<option value="Quinzenal">Quinzenal</option><option value="Semanal">Semanal</option></select></div>' +
               '</div>' +
               '<div class="ncontrato-linha2">' +
@@ -5193,11 +5193,11 @@
           '<h3 id="ndespesa-titulo">Nova despesa<button type="button" class="modal-drill-fechar" id="ndespesa-fechar">✕</button></h3>' +
           '<div class="ncontrato-campo">' +
             '<label for="ndespesa-processo">Processo *</label>' +
-            '<select id="ndespesa-processo"><option value="">Selecione</option></select>' +
+            '<select data-escolha="busca" id="ndespesa-processo"><option value="">Selecione</option></select>' +
           '</div>' +
           '<div class="ncontrato-campo">' +
             '<label for="ndespesa-tipo">Tipo</label>' +
-            '<select id="ndespesa-tipo">' +
+            '<select data-escolha="auto" id="ndespesa-tipo">' +
               '<option value="Custas">Custas</option>' +
               '<option value="Honorários de terceiros">Honorários de terceiros</option>' +
               '<option value="Outros">Outros</option>' +
@@ -5373,7 +5373,7 @@
           '</div>' +
           '<div class="ncontrato-campo">' +
             '<label for="ncrec-periodicidade">Periodicidade *</label>' +
-            '<select id="ncrec-periodicidade">' +
+            '<select data-escolha="auto" id="ncrec-periodicidade">' +
               '<option value="Semanal">Semanal</option>' +
               '<option value="Quinzenal">Quinzenal</option>' +
               '<option value="Mensal" selected>Mensal</option>' +
@@ -5400,7 +5400,7 @@
           '</div>' +
           '<div class="ncontrato-campo">' +
             '<label for="ncrec-forma-pagamento">Forma de pagamento padrão</label>' +
-            '<select id="ncrec-forma-pagamento">' +
+            '<select data-escolha="botoes" id="ncrec-forma-pagamento">' +
               '<option value="">Selecione</option>' +
               '<option value="Pix">Pix</option>' +
               '<option value="Boleto">Boleto</option>' +
@@ -5411,7 +5411,7 @@
           '</div>' +
           '<div class="ncontrato-campo">' +
             '<label for="ncrec-status">Status</label>' +
-            '<select id="ncrec-status">' +
+            '<select data-escolha="auto" id="ncrec-status">' +
               '<option value="Ativa">Ativa</option>' +
               '<option value="Pausada">Pausada</option>' +
             '</select>' +
@@ -7150,12 +7150,12 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
             '<input type="text" id="gasto-form-categoria" list="gasto-categorias-lista" placeholder="Escolha ou digite" autocomplete="off" style="' + _GASTO_ESTILO_CAMPO + '">' +
             '<datalist id="gasto-categorias-lista"></datalist>' +
             '<label for="gasto-form-forma">Forma de pagamento</label>' +
-            '<select id="gasto-form-forma" style="' + _GASTO_ESTILO_CAMPO + '">' +
+            '<select data-escolha="botoes" id="gasto-form-forma" style="' + _GASTO_ESTILO_CAMPO + '">' +
               Object.keys(GASTO_FORMAS).map(function (k) { return '<option value="' + k + '"' + (k === 'pix' ? ' selected' : '') + '>' + GASTO_FORMAS[k] + '</option>'; }).join('') +
             '</select>' +
             '<div id="gasto-credito-wrap" class="hidden">' +
               '<label for="gasto-form-cartao">Cartão</label>' +
-              '<select id="gasto-form-cartao" style="' + _GASTO_ESTILO_CAMPO + '"></select>' +
+              '<select data-escolha="auto" id="gasto-form-cartao" style="' + _GASTO_ESTILO_CAMPO + '"></select>' +
               '<div style="display:flex; gap:10px;">' +
                 '<div style="flex:1;"><label for="gasto-form-parcelas">Parcelas</label><input type="number" min="1" max="60" id="gasto-form-parcelas" value="1" style="' + _GASTO_ESTILO_CAMPO + '"></div>' +
                 '<div style="flex:1;"><label for="gasto-form-valor-parcela">Valor da parcela (se houver juros)</label><input type="text" id="gasto-form-valor-parcela" placeholder="Opcional" inputmode="decimal" style="' + _GASTO_ESTILO_CAMPO + '"></div>' +
@@ -17275,6 +17275,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
 
   // ESCOLHA:inicio -- padrao da VERO para escolher uma opcao num formulario. Basta por data-escolha no <select>:
   //   data-escolha="auto"   ate 5 opcoes viram botoes; acima disso, um campo de digitar e encontrar;
+  //   data-escolha="botoes" sempre botoes (forma de pagamento: seis palavras curtas);
   //   data-escolha="busca"  sempre o campo de digitar e encontrar (processo, cliente: a lista cresce).
   // O <select> continua na pagina, escondido, e e ele que guarda o valor: quem le ou grava .value, troca as opcoes por
   // innerHTML ou escuta "change" nao precisa mudar nada.
@@ -17294,7 +17295,8 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     function lerOpcoes(sel) {
       return Array.prototype.map.call(sel.options, function (o) {
         var texto = o.textContent.trim();
-        return { valor: o.value, texto: !o.value && /^selecione/i.test(texto) ? 'Nenhum' : texto, inativa: o.disabled };
+        var guia = !o.value && /^selecione/i.test(texto);      // "Selecione" nao e uma escolha: botao "Nenhum" ou campo vazio
+        return { valor: o.value, texto: guia ? 'Nenhum' : texto, guia: guia, inativa: o.disabled, grupo: o.parentNode.tagName === 'OPTGROUP' ? o.parentNode.label : '' };
       });
     }
 
@@ -17349,10 +17351,12 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
 
       function escolherItem(i) { fechar(); definir(opcoes[i].valor); campo.focus(); }
       function abrir(texto) {
-        var achadas = escolhaFiltrar(opcoes, texto).filter(function (o) { return !o.inativa; });
+        var achadas = escolhaFiltrar(opcoes, texto).filter(function (o) { return !o.inativa && !o.guia; });
+        var grupo = '';
         lista.innerHTML = !achadas.length ? '<div class="escolha-vazio">Nada encontrado.</div>' : achadas.slice(0, ESCOLHA_MAX_LISTA).map(function (o) {
-          var i = opcoes.indexOf(o);
-          return '<div class="escolha-item" role="option" id="' + lista.id + '-' + i + '" data-i="' + i + '" aria-selected="' + (i === sel.selectedIndex) + '">' + esc(o.texto) + '</div>';
+          var i = opcoes.indexOf(o), titulo = o.grupo && o.grupo !== grupo ? '<div class="escolha-grupo">' + esc(o.grupo) + '</div>' : '';
+          grupo = o.grupo;
+          return titulo + '<div class="escolha-item" role="option" id="' + lista.id + '-' + i + '" data-i="' + i + '" aria-selected="' + (i === sel.selectedIndex) + '">' + esc(o.texto) + '</div>';
         }).join('') + (achadas.length > ESCOLHA_MAX_LISTA ? '<div class="escolha-vazio">Mais ' + (achadas.length - ESCOLHA_MAX_LISTA) + '. Continue digitando.</div>' : '');
         lista.classList.remove('hidden');
         campo.setAttribute('aria-expanded', 'true');
@@ -17387,14 +17391,14 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
 
       function pintar() {
         opcoes = lerOpcoes(sel);
-        var botoes = sel.getAttribute('data-escolha') !== 'busca' && opcoes.length <= ESCOLHA_MAX_BOTOES;
+        var modo = sel.getAttribute('data-escolha'), botoes = modo === 'botoes' || (modo !== 'busca' && opcoes.length <= ESCOLHA_MAX_BOTOES);
         var nova = (botoes ? 'b' : 'c') + JSON.stringify(botoes ? opcoes : 0);
         if (nova !== assinatura) { assinatura = nova; if (botoes) montarBotoes(); else montarBusca(); }
         if (botoes) {
           caixa.querySelectorAll('.escolha-botao').forEach(function (b, i) { b.setAttribute('aria-pressed', String(i === sel.selectedIndex)); b.disabled = sel.disabled || opcoes[i].inativa; });
         } else {
           campo.disabled = sel.disabled;
-          if (lista.classList.contains('hidden')) campo.value = atual() ? atual().texto : '';
+          if (lista.classList.contains('hidden')) campo.value = atual() && !atual().guia ? atual().texto : '';
         }
       }
 

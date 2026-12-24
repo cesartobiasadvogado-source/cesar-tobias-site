@@ -7,5 +7,7 @@ const op = ['0000001 — JOÃO MODELO', '0000002 — MARIA JOANA'].map((texto) =
 assert.deepStrictEqual(filtrar(op, 'modelo joao').map((o) => o.texto), [op[0].texto], 'sem acento e em qualquer ordem');
 assert.strictEqual(filtrar(op, '  ').length, 2); assert.strictEqual(filtrar(op, 'xyz').length, 0);
 ['prazo-form-processo', 'prazo-form-tipo', 'prazo-form-responsavel', 'prazo-form-prioridade', 'tarefa-form-responsavel', 'tarefa-form-prioridade', 'tarefa-form-status', 'tarefa-form-processo',
-  'ag-form-tipo', 'ag-form-responsavel', 'ag-form-repetir', 'ag-form-processo'].forEach((id) => assert(new RegExp('<select data-escolha="(auto|busca)" id="' + id + '"').test(js), id));
+  'ag-form-tipo', 'ag-form-responsavel', 'ag-form-repetir', 'ag-form-processo',
+  'ncontrato-processo', 'ncontrato-tipo', 'ncontrato-periodicidade', 'econtrato-status-contrato', 'econtrato-situacao', 'econtrato-periodicidade', 'ndespesa-processo', 'ndespesa-tipo',
+  'ncrec-periodicidade', 'ncrec-forma-pagamento', 'ncrec-status', 'gasto-form-forma', 'gasto-form-cartao'].forEach((id) => assert(new RegExp('<select data-escolha="(auto|busca|botoes)" id="' + id + '"').test(js), id));
 console.log('todos passaram');
