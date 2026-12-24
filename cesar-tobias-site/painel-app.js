@@ -11470,8 +11470,8 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
             '<label>Roteiro</label>' +
             '<textarea id="conteudo-form-roteiro" rows="6" style="' + ESTILO_CAMPO_CONTEUDO + 'resize:vertical;"></textarea>' +
             '<div style="display:flex; gap:10px;">' +
-              '<div style="flex:1;"><label>Formato</label><select id="conteudo-form-formato" style="' + ESTILO_CAMPO_CONTEUDO + '">' + formatos + '</select></div>' +
-              '<div style="flex:1;"><label>Status</label><select id="conteudo-form-status" style="' + ESTILO_CAMPO_CONTEUDO + '">' +
+              '<div style="flex:1;"><label>Formato</label><select data-escolha="auto" id="conteudo-form-formato" style="' + ESTILO_CAMPO_CONTEUDO + '">' + formatos + '</select></div>' +
+              '<div style="flex:1;"><label>Status</label><select data-escolha="auto" id="conteudo-form-status" style="' + ESTILO_CAMPO_CONTEUDO + '">' +
                 '<option value="ideia">Ideia</option><option value="para_gravar">Para gravar</option><option value="gravado">Em edição (já gravado)</option>' +
                 '<option value="agendado">Agenda de postagem</option><option value="postado">Concluído (postado)</option>' +
               '</select></div>' +
@@ -13365,11 +13365,11 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
           '<button type="button" data-modo="novo">Cadastrar novo cliente</button>' +
         '</div>' +
         '<div id="triagem-cliente-existente-wrap" class="triagem-campo-condicional" style="margin-top:14px;">' +
-          '<div class="procficha-editar-grid"><div><label for="triagem-cliente-select">Cliente</label><select id="triagem-cliente-select"><option value="">Carregando...</option></select></div></div>' +
+          '<div class="procficha-editar-grid"><div><label for="triagem-cliente-select">Cliente</label><select data-escolha="busca" id="triagem-cliente-select"><option value="">Carregando...</option></select></div></div>' +
         '</div>' +
         '<div id="triagem-cliente-novo-wrap" class="triagem-campo-condicional hidden" style="margin-top:14px;">' +
           '<div class="procficha-editar-grid">' +
-            '<div><label for="triagem-nc-tipo">Tipo</label><select id="triagem-nc-tipo"><option>Pessoa Física</option><option>Pessoa Jurídica</option></select></div>' +
+            '<div><label for="triagem-nc-tipo">Tipo</label><select data-escolha="auto" id="triagem-nc-tipo"><option>Pessoa Física</option><option>Pessoa Jurídica</option></select></div>' +
             '<div><label for="triagem-nc-nome">Nome completo *</label><input id="triagem-nc-nome"></div>' +
             '<div><label for="triagem-nc-cpf">CPF/CNPJ</label><input id="triagem-nc-cpf"></div>' +
             '<div><label for="triagem-nc-telefone">Telefone</label><input id="triagem-nc-telefone"></div>' +
@@ -13571,7 +13571,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         '</div>' +
         '<div id="tg-jor-ponto-detalhe-wrap" class="triagem-campo-condicional hidden" style="margin-top:10px;">' +
           '<div class="procficha-editar-grid">' +
-            '<div><label for="tg-jor-ponto-tipo">Tipo de controle</label><select id="tg-jor-ponto-tipo">' +
+            '<div><label for="tg-jor-ponto-tipo">Tipo de controle</label><select data-escolha="auto" data-vazio="Não informado" id="tg-jor-ponto-tipo">' +
               '<option value="">Selecione...</option>' +
               '<option value="biometrico">Biométrico</option>' +
               '<option value="eletronico">Eletrônico</option>' +
@@ -13859,7 +13859,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         return '<div class="procficha-painel" style="margin-bottom:12px;position:relative;">' +
           '<button type="button" class="procman-acao-excluir" data-ass-remover="' + i + '" style="position:absolute;top:14px;right:16px;background:none;border:none;cursor:pointer;font-size:12px;">Remover</button>' +
           '<div class="procficha-editar-grid">' +
-            '<div><label for="tg-ass-tipo-' + i + '">Tipo</label><select id="tg-ass-tipo-' + i + '">' +
+            '<div><label for="tg-ass-tipo-' + i + '">Tipo</label><select data-escolha="auto" data-vazio="Não informado" id="tg-ass-tipo-' + i + '">' +
               TIPOS_ASSEDIO_TRIAGEM.map(function (t) { return '<option value="' + t.chave + '">' + esc(t.rotulo) + '</option>'; }).join('') +
             '</select></div>' +
             '<div><label for="tg-ass-data-' + i + '">Quando aconteceu?</label><input type="date" id="tg-ass-data-' + i + '" value="' + esc((ep.data_ocorrencia || '').slice(0, 10)) + '"></div>' +
@@ -13933,7 +13933,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         '<div id="tg-res-detalhe-wrap" class="triagem-campo-condicional hidden" style="margin-top:14px;">' +
           '<div class="procficha-editar-grid">' +
             '<div><label for="tg-res-data">Data da rescisão</label><input type="date" id="tg-res-data" value="' + esc((d.data_rescisao || '').slice(0, 10)) + '"></div>' +
-            '<div><label for="tg-res-forma">Forma de desligamento</label><select id="tg-res-forma">' +
+            '<div><label for="tg-res-forma">Forma de desligamento</label><select data-escolha="auto" data-vazio="Não informado" id="tg-res-forma">' +
               '<option value="">Selecione...</option>' +
               FORMAS_RESCISAO_TRIAGEM.map(function (f) { return '<option value="' + f.chave + '">' + esc(f.rotulo) + '</option>'; }).join('') +
             '</select></div>' +
@@ -14133,7 +14133,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         return '<div class="procficha-painel" style="margin-bottom:12px;position:relative;">' +
           '<button type="button" class="procman-acao-excluir" data-prova-remover="' + i + '" style="position:absolute;top:14px;right:16px;background:none;border:none;cursor:pointer;font-size:12px;">Remover</button>' +
           '<div class="procficha-editar-grid">' +
-            '<div><label for="tg-prova-cat-' + i + '">Categoria</label><select id="tg-prova-cat-' + i + '">' +
+            '<div><label for="tg-prova-cat-' + i + '">Categoria</label><select data-escolha="auto" data-vazio="Não informado" id="tg-prova-cat-' + i + '">' +
               CATEGORIAS_PROVA_TRIAGEM.map(function (c) { return '<option value="' + c.chave + '">' + esc(c.rotulo) + '</option>'; }).join('') +
             '</select></div>' +
             '<div><label for="tg-prova-fato-' + i + '">Relacionada a qual fato?</label><input id="tg-prova-fato-' + i + '" value="' + esc(p.fato_relacionado || '') + '"></div>' +
@@ -15238,7 +15238,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     var id = 'tprev-' + spec.c, v = d[spec.c];
     if (spec.t === 'simnao') return htmlSimNaoTriagem(id, spec.r, v === true ? true : (v === false ? false : null));
     var rotulo = '<label for="' + id + '">' + esc(spec.r) + '</label>';
-    if (spec.t === 'select') return '<div>' + rotulo + '<select id="' + id + '">' + _htmlOpcoesPrev(spec.op, v == null ? '' : v) + '</select></div>';
+    if (spec.t === 'select') return '<div>' + rotulo + '<select data-escolha="auto" data-vazio="Não informado" id="' + id + '">' + _htmlOpcoesPrev(spec.op, v == null ? '' : v) + '</select></div>';
     var tipo = spec.t === 'data' ? 'date' : (spec.t === 'inteiro' ? 'number" min="0' : 'text');
     return '<div>' + rotulo + '<input id="' + id + '" type="' + tipo + '" value="' + esc(_valorInputPrev(spec, v)) + '"' +
       (spec.t === 'numero' ? ' inputmode="decimal"' : '') + '></div>';
@@ -15268,10 +15268,10 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     return '<div class="tprev-linha" data-tprev-linha="' + indice + '"><div class="procficha-editar-grid">' +
       specs.map(function (s) {
         var v = item[s.c], rot = '<label>' + esc(s.r) + '</label>', aria = ' data-k="' + s.c + '" aria-label="' + esc(s.r) + '"';
-        if (s.t === 'select') return '<div>' + rot + '<select' + aria + '>' + _htmlOpcoesPrev(s.op, v == null ? s.op[0][0] : v) + '</select></div>';
+        if (s.t === 'select') return '<div>' + rot + '<select data-escolha="auto" data-vazio="Não informado"' + aria + '>' + _htmlOpcoesPrev(s.op, v == null ? s.op[0][0] : v) + '</select></div>';
         if (s.t === 'tri') {
           var atual = v === true ? 'sim' : (v === false ? 'nao' : '');
-          return '<div>' + rot + '<select' + aria + '>' + _htmlOpcoesPrev([['', 'Não informado'], ['sim', 'Sim'], ['nao', 'Não']], atual) + '</select></div>';
+          return '<div>' + rot + '<select data-escolha="auto" data-vazio="Não informado"' + aria + '>' + _htmlOpcoesPrev([['', 'Não informado'], ['sim', 'Sim'], ['nao', 'Não']], atual) + '</select></div>';
         }
         return '<div>' + rot + '<input' + aria + ' type="' + (s.t === 'data' ? 'date' : 'text') + '" value="' + esc(_valorInputPrev(s, v)) + '"' +
           (s.t === 'numero' ? ' inputmode="decimal"' : '') + '></div>';
@@ -15552,9 +15552,9 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         '<div class="triagem-simnao" id="tprev-cliente-modo"><button type="button" data-modo="existente">Cliente já cadastrado</button>' +
         '<button type="button" data-modo="novo">Cadastrar novo cliente</button></div>' +
         '<div id="tprev-cliente-existente" class="triagem-campo-condicional" style="margin-top:14px;"><div class="procficha-editar-grid"><div>' +
-          '<label for="tprev-cliente-select">Cliente</label><select id="tprev-cliente-select"><option value="">Carregando...</option></select></div></div></div>' +
+          '<label for="tprev-cliente-select">Cliente</label><select data-escolha="busca" id="tprev-cliente-select"><option value="">Carregando...</option></select></div></div></div>' +
         '<div id="tprev-cliente-novo" class="triagem-campo-condicional hidden" style="margin-top:14px;"><div class="procficha-editar-grid">' +
-          '<div><label for="tprev-nc-tipo">Tipo</label><select id="tprev-nc-tipo"><option>Pessoa Física</option><option>Pessoa Jurídica</option></select></div>' +
+          '<div><label for="tprev-nc-tipo">Tipo</label><select data-escolha="auto" id="tprev-nc-tipo"><option>Pessoa Física</option><option>Pessoa Jurídica</option></select></div>' +
           '<div><label for="tprev-nc-nome">Nome completo *</label><input id="tprev-nc-nome"></div>' +
           '<div><label for="tprev-nc-cpf">CPF/CNPJ</label><input id="tprev-nc-cpf"></div>' +
           '<div><label for="tprev-nc-telefone">Telefone</label><input id="tprev-nc-telefone"></div>' +
@@ -15606,7 +15606,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     function renderBeneficio(d) {
       var atual = d.beneficio_pretendido || '';
       conteudo.innerHTML = titulo('Benefício pretendido', 'O que o cliente quer pedir. Os próximos passos se adaptam a essa escolha.') +
-        '<div class="procficha-editar-grid"><div><label for="tprev-beneficio">Benefício</label><select id="tprev-beneficio"><option value="">Selecione...</option>' +
+        '<div class="procficha-editar-grid"><div><label for="tprev-beneficio">Benefício</label><select data-escolha="auto" id="tprev-beneficio"><option value="">Selecione...</option>' +
         BENEFICIOS_PREV.map(function (g) {
           return '<optgroup label="' + esc(g.grupo) + '">' + g.itens.map(function (i) {
             return '<option value="' + i[0] + '"' + (atual === i[0] ? ' selected' : '') + '>' + esc(i[1]) + '</option>';
@@ -15701,7 +15701,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         '<p class="tprev-secao">Observações do advogado</p>' +
         '<textarea id="tprev-observacoes" rows="4" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px;background:var(--bg);color:var(--ink);font-family:inherit;">' + esc(d.observacoes_advogado || '') + '</textarea>' +
         '<div class="tprev-nao-imprimir"><p class="tprev-secao">Andamento da triagem</p>' +
-        '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;"><select id="tprev-status">' +
+        '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;"><select data-escolha="auto" aria-label="Status da triagem" id="tprev-status">' +
           statusOpcoes.map(function (s) { return '<option value="' + s + '"' + (d.status === s ? ' selected' : '') + '>' + esc(ROTULO_STATUS_PREV[s]) + '</option>'; }).join('') +
         '</select><button type="button" class="procpage-btn" id="tprev-btn-status">Atualizar status</button></div></div>';
       conteudo.querySelectorAll('[data-tprev-ir-passo]').forEach(function (btn) {
@@ -17309,7 +17309,9 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
       sel.parentNode.insertBefore(caixa, sel.nextSibling);
       sel.classList.add('escolha-original');
       sel.tabIndex = -1;
+      // o nome lido pelo leitor de tela: a etiqueta do campo ou, sem ela, o aria-label do proprio <select>
       var rotulo = sel.id ? document.querySelector('label[for="' + sel.id + '"]') : null;
+      if (!rotulo && sel.previousElementSibling && sel.previousElementSibling.tagName === 'LABEL') rotulo = sel.previousElementSibling;
       if (rotulo && !rotulo.id) rotulo.id = 'escolha-rotulo-' + contador;
 
       function atual() { return opcoes[sel.selectedIndex] || null; }
@@ -17325,6 +17327,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
           return '<button type="button" class="escolha-botao" data-i="' + i + '" aria-pressed="false">' + esc(o.texto) + '</button>';
         }).join('') + '</div>';
         if (rotulo) { caixa.firstChild.setAttribute('aria-labelledby', rotulo.id); rotulo.removeAttribute('for'); }
+        else if (sel.getAttribute('aria-label')) caixa.firstChild.setAttribute('aria-label', sel.getAttribute('aria-label'));
         campo = lista = null;
       }
 
@@ -17334,6 +17337,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
           '" autocomplete="off" spellcheck="false" placeholder="Digite para encontrar"><div class="escolha-lista hidden" id="' + idLista + '" role="listbox"></div>';
         campo = caixa.firstChild; lista = caixa.lastChild;
         if (rotulo) { rotulo.setAttribute('for', idCampo); lista.setAttribute('aria-labelledby', rotulo.id); }
+        else if (sel.getAttribute('aria-label')) campo.setAttribute('aria-label', sel.getAttribute('aria-label'));
         campo.addEventListener('click', function () { if (lista.classList.contains('hidden')) { campo.select(); abrir(''); } });
         campo.addEventListener('input', function () { abrir(campo.value); });
         campo.addEventListener('keydown', aoTeclar);
@@ -17912,7 +17916,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
           '<div style="margin-top:12px;" id="audiencia-email-' + idx + '"></div>' +
           '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
             '<span style="font-size:12.5px;color:var(--ink-soft);">Ver resumo em outro formato:</span>' +
-            '<select data-template-select="' + idx + '">' +
+            '<select data-escolha="auto" aria-label="Formato do resumo" data-template-select="' + idx + '">' +
               '<option value="curto">Curto (até 5 linhas)</option>' +
               '<option value="detalhado">Detalhado</option>' +
               '<option value="so_decisoes">Só decisões e acordos</option>' +

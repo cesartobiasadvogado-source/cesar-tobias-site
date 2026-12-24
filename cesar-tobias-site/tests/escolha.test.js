@@ -11,4 +11,7 @@ assert.strictEqual(filtrar(op, '  ').length, 2); assert.strictEqual(filtrar(op, 
   'ncontrato-processo', 'ncontrato-tipo', 'ncontrato-periodicidade', 'econtrato-status-contrato', 'econtrato-situacao', 'econtrato-periodicidade', 'ndespesa-processo', 'ndespesa-tipo',
   'ncrec-periodicidade', 'ncrec-forma-pagamento', 'ncrec-status', 'gasto-form-forma', 'gasto-form-cartao',
   'procman-tribunal', 'procficha-edit-tribunal', 'procman-status', 'procficha-edit-status', 'cliente-tipo', 'atos-form-origem', 'atos-form-tipo', 'procman-grau', 'procman-risco', 'procman-sigilo', 'procficha-edit-grau', 'procficha-edit-risco', 'procficha-edit-sigilo'].forEach((id) => assert(new RegExp('<select data-escolha="(auto|busca|botoes)"( data-vazio="[^"]+")? id="' + id + '"').test(js), id));
+// nenhum <select> novo fica fora do padrao sem querer: os que seguem como caixa sao filtros e acoes que valem na hora
+const caixas = js.split('\n').filter((l) => /'[^']*<select/.test(l) && !/data-escolha/.test(l) && !/filtro/.test(l));
+assert(caixas.length <= 6, 'select fora do padrao: ' + caixas.map((l) => l.trim().slice(0, 90)).join(' | '));
 console.log('todos passaram');
