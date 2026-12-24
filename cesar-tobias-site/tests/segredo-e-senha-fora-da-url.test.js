@@ -52,7 +52,7 @@ t('login: usuario e senha no corpo do POST', async () => {
   semSegredoNaUrl(c);
   assert(c[0].url.includes('action=painel_login'));
   assert.strictEqual(c[0].opc.method, 'POST');
-  assert.deepStrictEqual(JSON.parse(c[0].opc.body), { usuario: 'ana', senha: 'S3nha&=', ip: '1.2.3.4', codigo: '' });
+  assert.deepStrictEqual(JSON.parse(c[0].opc.body), { usuario: 'ana', senha: 'S3nha&=', ip: '1.2.3.4', codigo: '', manter: false, aparelho: '' });
 });
 
 t('criar usuario: senha no corpo do POST', async () => {

@@ -24,6 +24,32 @@ function obterToken(req) {
   return (req.query && req.query.token) || '';
 }
 
+// Credencial do aparelho ("Manter conectado"): so este proxy le o cookie. SameSite=Strict e caminho restrito a esta rota.
+const COOKIE_APARELHO = 'vj_aparelho';
+const DIAS_APARELHO = 30;
+
+function cookieAparelho(valor, segundos) {
+  return COOKIE_APARELHO + '=' + encodeURIComponent(valor) + '; Path=/api/painel; Max-Age=' + segundos + '; HttpOnly; Secure; SameSite=Strict';
+}
+
+function lerCookieAparelho(req) {
+  const parte = String((req.headers && req.headers.cookie) || '').split(';').map(function (p) { return p.trim(); })
+    .find(function (p) { return p.indexOf(COOKIE_APARELHO + '=') === 0; });
+  if (!parte) return '';
+  try { return decodeURIComponent(parte.slice(COOKIE_APARELHO.length + 1)); } catch (e) { return ''; }
+}
+
+// Login que deu certo: a credencial vai para o cookie e NUNCA para o corpo da resposta. Sem "manter", limpa a anterior.
+function responderLogin(res, status, dados) {
+  const credencial = dados && dados.credencial_aparelho;
+  if (dados) delete dados.credencial_aparelho;
+  if (status === 200 && dados && dados.token) {
+    res.setHeader('Set-Cookie', credencial ? cookieAparelho(credencial, DIAS_APARELHO * 86400) : cookieAparelho('', 0));
+    dados.aparelho_conectado = !!credencial;
+  }
+  res.status(status).json(dados);
+}
+
 module.exports = async (req, res) => {
   const segredoLambda = process.env.DASHBOARD_SECRET;
   if (!segredoLambda) {
@@ -50,10 +76,10 @@ module.exports = async (req, res) => {
       const resposta = await fetch(base + '?action=painel_login' + segredoQS, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ usuario: usuario, senha: senha, ip: ip, codigo: String(corpo.codigo || '') })
+        body: JSON.stringify({ usuario: usuario, senha: senha, ip: ip, codigo: String(corpo.codigo || ''), manter: corpo.manter === true, aparelho: String(corpo.aparelho || '').slice(0, 60) })
       });
       const dados = await resposta.json();
-      res.status(resposta.status).json(dados);
+      responderLogin(res, resposta.status, dados);
     } catch (e) {
       res.status(502).json({ erro: 'Erro de conexao ao autenticar.' });
     }
@@ -249,12 +275,42 @@ module.exports = async (req, res) => {
       const resposta = await fetch(base + '?action=painel_login_tenant&ip=' + encodeURIComponent(ip) + segredoQS, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tenant_id: corpo.tenant_id, usuario: corpo.usuario, senha: corpo.senha, codigo: String(corpo.codigo || '') })
+        body: JSON.stringify({ tenant_id: corpo.tenant_id, usuario: corpo.usuario, senha: corpo.senha, codigo: String(corpo.codigo || ''), manter: corpo.manter === true, aparelho: String(corpo.aparelho || '').slice(0, 60) })
       });
       const dados = await resposta.json();
-      res.status(resposta.status).json(dados);
+      responderLogin(res, resposta.status, dados);
     } catch (e) {
       res.status(502).json({ erro: 'Erro de conexao ao entrar.' });
+    }
+    return;
+  }
+
+  // Antes da exigencia de token: quem reabre o app ainda nao tem sessao, so o cookie do aparelho.
+  if (acao === 'sessao_retomar' || acao === 'sessao_sair') {
+    if (req.method !== 'POST') {
+      res.status(405).json({ erro: 'Metodo nao permitido.' });
+      return;
+    }
+    const credencial = lerCookieAparelho(req);
+    const saindo = acao === 'sessao_sair';
+    if (!saindo && !credencial) {
+      res.status(401).json({ erro: 'aparelho_invalido' });
+      return;
+    }
+    if (saindo) res.setHeader('Set-Cookie', cookieAparelho('', 0));
+    try {
+      const tokenSair = saindo ? obterToken(req) : '';
+      const resposta = await fetch(base + '?action=painel_aparelhos' + (tokenSair ? '&token=' + encodeURIComponent(tokenSair) : ''), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ op: saindo ? 'sair' : 'retomar', credencial: credencial })
+      });
+      const dados = await resposta.json();
+      if (!saindo && resposta.status === 200) res.setHeader('Set-Cookie', cookieAparelho(credencial, DIAS_APARELHO * 86400));
+      if (!saindo && resposta.status === 401) res.setHeader('Set-Cookie', cookieAparelho('', 0));
+      res.status(resposta.status).json(dados);
+    } catch (e) {
+      res.status(502).json({ erro: 'Erro de conexao.' });
     }
     return;
   }
@@ -262,6 +318,26 @@ module.exports = async (req, res) => {
   const tokenSessao = obterToken(req);
   if (!tokenSessao) {
     res.status(401).json({ erro: 'Sessao ausente.' });
+    return;
+  }
+
+  // Aparelhos conectados do proprio usuario logado.
+  if (acao === 'aparelhos') {
+    if (req.method !== 'POST' || ['listar', 'encerrar', 'encerrar_outros'].indexOf(corpo.op) === -1) {
+      res.status(400).json({ erro: 'Operacao invalida.' });
+      return;
+    }
+    try {
+      const resposta = await fetch(base + '?action=painel_aparelhos&token=' + encodeURIComponent(tokenSessao), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ op: corpo.op, id: String(corpo.id || '') })
+      });
+      const dados = await resposta.json();
+      res.status(resposta.status).json(dados);
+    } catch (e) {
+      res.status(502).json({ erro: 'Erro de conexao ao consultar os aparelhos.' });
+    }
     return;
   }
 

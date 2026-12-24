@@ -1,0 +1,17 @@
+{
+  "id": "/painel-inicio.html",
+  "name": "Vero Jurídico",
+  "short_name": "Vero",
+  "description": "Prazos, processos, agenda e financeiro do escritório.",
+  "lang": "pt-BR",
+  "start_url": "/painel-inicio.html",
+  "scope": "/painel",
+  "display": "standalone",
+  "background_color": "#f6f4ef",
+  "theme_color": "#16213e",
+  "icons": [
+    { "src": "/icone-app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icone-app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icone-app-recorte-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

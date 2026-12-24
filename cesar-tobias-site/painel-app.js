@@ -396,7 +396,12 @@
     if (!el.title) el.title = el.textContent.trim();
   });
 
+  var saidaEmCurso = Promise.resolve();
   function sair() {
+    // encerra tambem no servidor (sessao e aparelho); a tela sai na hora, sem esperar a resposta
+    saidaEmCurso = fetch('/api/painel?acao=sessao_sair', { method: 'POST', cache: 'no-store', keepalive: true,
+      headers: { 'Authorization': 'Bearer ' + (sessionStorage.getItem('painel_token') || ''), 'Content-Type': 'application/json' }, body: '{}' }).catch(function () {});
+    localStorage.removeItem('painel_manter_conectado');
     sessionStorage.removeItem('painel_token');
     document.documentElement.removeAttribute('data-tem-sessao');
     shell.classList.add('hidden');
@@ -1404,17 +1409,58 @@
   }
 
   function apiGet(url) {
-    var token = sessionStorage.getItem('painel_token');
-    return fetch(url, { cache: 'no-store', headers: { 'Authorization': 'Bearer ' + token } });
+    return comSessaoRenovada(function () {
+      var token = sessionStorage.getItem('painel_token');
+      return fetch(url, { cache: 'no-store', headers: { 'Authorization': 'Bearer ' + token } });
+    });
   }
 
   function apiPost(url, corpo) {
-    var token = sessionStorage.getItem('painel_token');
-    return fetch(url, {
-      method: 'POST',
-      cache: 'no-store',
-      headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
-      body: JSON.stringify(corpo || {})
+    return comSessaoRenovada(function () {
+      var token = sessionStorage.getItem('painel_token');
+      return fetch(url, {
+        method: 'POST',
+        cache: 'no-store',
+        headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify(corpo || {})
+      });
+    });
+  }
+
+  // "Manter conectado neste aparelho": a credencial do aparelho fica num cookie HttpOnly (o JavaScript nao a le) e so
+  // serve para pedir uma sessao nova. Aqui fica apenas a marca de que vale a pena pedir.
+  // Resolve 'ok', 'recusado' (precisa de senha) ou 'falha' (sem internet/servidor: a marca continua, da para tentar de novo).
+  var retomadaEmCurso = null;
+  function retomarSessao() {
+    if (localStorage.getItem('painel_manter_conectado') !== '1') return Promise.resolve('recusado');
+    if (retomadaEmCurso) return retomadaEmCurso;
+    retomadaEmCurso = fetch('/api/painel?acao=sessao_retomar', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+      .then(function (r) {
+        if (r.status === 401) { localStorage.removeItem('painel_manter_conectado'); return 'recusado'; }
+        if (!r.ok) return 'falha';
+        return r.json().then(function (corpo) {
+          // a pessoa pode ter tocado em Sair enquanto a resposta vinha
+          if (!corpo.token || localStorage.getItem('painel_manter_conectado') !== '1') return 'recusado';
+          if (corpo.configurar_2fa) sessionStorage.setItem('painel_configurar_2fa', '1');
+          else sessionStorage.removeItem('painel_configurar_2fa');
+          sessionStorage.setItem('painel_token', corpo.token);
+          return 'ok';
+        });
+      })
+      .catch(function () { return 'falha'; })
+      .then(function (resultado) { retomadaEmCurso = null; return resultado; });
+    return retomadaEmCurso;
+  }
+
+  // Sessao de 8 h vencida com o app aberto: renova e repete a chamada UMA vez. So no 401 (recusada antes de executar),
+  // entao repetir nao duplica nada.
+  function comSessaoRenovada(chamar) {
+    var tokenUsado = sessionStorage.getItem('painel_token');
+    return chamar().then(function (r) {
+      if (r.status !== 401) return r;
+      var tokenAtual = sessionStorage.getItem('painel_token');
+      if (tokenAtual && tokenAtual !== tokenUsado) return chamar();
+      return retomarSessao().then(function (resultado) { return resultado === 'ok' ? chamar() : r; });
     });
   }
 
@@ -18053,6 +18099,100 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     return input;
   }
 
+  // ---- aplicativo instalado e aparelhos conectados ----
+  function appInstalado() {
+    return !!(window.navigator.standalone || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches));
+  }
+
+  function ehIos() {
+    return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+
+  function nomeDoAparelho() {
+    var ua = navigator.userAgent;
+    var nome = /iPhone|iPod/.test(ua) ? 'iPhone' : ehIos() ? 'iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac/.test(ua) ? 'Mac' : 'Computador';
+    return nome + (appInstalado() ? ' (aplicativo)' : ' (navegador)');
+  }
+
+  var campoManter = document.getElementById('gate-manter');
+  if (campoManter) {
+    if (appInstalado()) document.documentElement.setAttribute('data-app-instalado', '1');
+    campoManter.checked = appInstalado();
+  }
+
+  // Android/Chrome: guarda o convite de instalacao para mostrar so quando a pessoa pedir.
+  var conviteInstalar = null;
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); conviteInstalar = e; });
+
+  function htmlInstalar() {
+    if (appInstalado()) return '<p>O Vero já está instalado neste aparelho.</p>';
+    if (conviteInstalar) return '<p>Coloque o Vero na tela inicial, com ícone próprio e em tela cheia.</p><button type="button" class="btn-conexao" id="aparelhos-instalar">Instalar o Vero</button>';
+    if (ehIos()) return '<p>No Safari, toque em <strong>Compartilhar</strong>, depois em <strong>Adicionar à Tela de Início</strong> e em <strong>Adicionar</strong>. Na primeira vez, entre de novo pelo ícone.</p>';
+    if (/Android/.test(navigator.userAgent)) return '<p>No Chrome, toque no menu <strong>⋮</strong> e em <strong>Adicionar à tela inicial</strong> ou <strong>Instalar aplicativo</strong>.</p>';
+    return '<p>Abra este mesmo endereço no celular e volte a este menu para ver como instalar.</p>';
+  }
+
+  function wireAparelhos() {
+    var btn = document.getElementById('hdr-btn-aparelhos');
+    if (btn) btn.addEventListener('click', abrirAparelhos);
+  }
+
+  function abrirAparelhos() {
+    var menu = document.getElementById('hdr-menu-perfil');
+    if (menu) menu.classList.add('hidden');
+    var overlay = document.getElementById('aparelhos-overlay');
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'aparelhos-overlay';
+      overlay.className = 'modal-overlay hidden';
+      overlay.innerHTML = '<div class="aviso-modal-caixa aparelhos-caixa"><h3>Aplicativo e aparelhos <button type="button" class="aviso-modal-fechar" aria-label="Fechar">✕</button></h3>' +
+        '<div id="aparelhos-instalar-area"></div><h4>Aparelhos conectados</h4><div id="aparelhos-lista" aria-live="polite"></div></div>';
+      document.body.appendChild(overlay);
+      var fechar = function () { overlay.classList.add('hidden'); };
+      overlay.querySelector('.aviso-modal-fechar').addEventListener('click', fechar);
+      overlay.addEventListener('click', function (e) { if (e.target === overlay) fechar(); });
+      overlay.addEventListener('keydown', function (e) { if (e.key === 'Escape') fechar(); });
+    }
+    document.getElementById('aparelhos-instalar-area').innerHTML = htmlInstalar();
+    var btnInstalar = document.getElementById('aparelhos-instalar');
+    if (btnInstalar) btnInstalar.addEventListener('click', function () {
+      var convite = conviteInstalar;
+      conviteInstalar = null; // o navegador so aceita usar cada convite uma vez
+      if (convite) convite.prompt();
+      document.getElementById('aparelhos-instalar-area').innerHTML = htmlInstalar();
+    });
+    overlay.classList.remove('hidden');
+    carregarAparelhos();
+  }
+
+  function carregarAparelhos() {
+    var lista = document.getElementById('aparelhos-lista');
+    lista.textContent = 'Carregando...';
+    apiPostJson('/api/painel?acao=aparelhos', { op: 'listar' }).then(function (dados) {
+      var itens = dados.aparelhos || [];
+      lista.innerHTML = (itens.length ? itens.map(function (a) {
+        return '<div class="aparelho-linha"><div><strong>' + esc(a.rotulo) + '</strong>' + (a.atual ? ' <span class="chip good">este aparelho</span>' : '') +
+          '<div class="aparelho-uso">Último acesso: ' + esc(_fmtDataHoraSaoPaulo(a.visto_em)) + '</div></div>' +
+          (a.atual ? '' : '<button type="button" class="btn-remover" data-encerrar-aparelho="' + esc(a.id) + '" aria-label="Encerrar acesso de ' + esc(a.rotulo) + '">Encerrar</button>') + '</div>';
+      }).join('') : '<p>Nenhum aparelho com “Manter conectado” ligado.</p>') +
+        '<button type="button" class="btn-conexao-secundario" id="aparelhos-encerrar-outros">Sair de todos os outros acessos</button>';
+      lista.querySelectorAll('[data-encerrar-aparelho]').forEach(function (b) {
+        b.addEventListener('click', function () { encerrarAparelhos({ op: 'encerrar', id: b.getAttribute('data-encerrar-aparelho') }, 'Esse aparelho vai precisar da senha para entrar de novo.'); });
+      });
+      document.getElementById('aparelhos-encerrar-outros').addEventListener('click', function () {
+        encerrarAparelhos({ op: 'encerrar_outros' }, 'Todos os seus outros celulares e computadores vão precisar da senha para entrar de novo.');
+      });
+    }).catch(function () { lista.textContent = 'Não foi possível carregar os aparelhos agora.'; });
+  }
+
+  function encerrarAparelhos(corpo, mensagem) {
+    confirmarModal(mensagem, { titulo: 'Encerrar acesso', textoOk: 'Encerrar' }).then(function (ok) {
+      if (!ok) return;
+      apiPostJson('/api/painel?acao=aparelhos', corpo).then(carregarAparelhos)
+        .catch(function () { mostrarAviso('Não foi possível encerrar agora. Tente de novo.'); });
+    });
+  }
+
   function fazerLogin(usuario, senha) {
     gateError.textContent = '';
     var tenantId = tenantIdInput.value.trim();
@@ -18060,11 +18200,17 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     var corpoLogin = tenantId ? { tenant_id: tenantId, usuario: usuario, senha: senha } : { usuario: usuario, senha: senha };
     var campoCodigo = document.getElementById('codigo-2fa-input');
     corpoLogin.codigo = campoCodigo ? campoCodigo.value.trim() : '';
-    fetch('/api/painel?acao=' + acaoLogin, {
-      method: 'POST',
-      cache: 'no-store',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(corpoLogin)
+    var manter = !!(campoManter && campoManter.checked);
+    corpoLogin.manter = manter;
+    corpoLogin.aparelho = nomeDoAparelho();
+    // espera uma saida ainda em andamento: ela limpa o cookie e regrava as sessoes, e nao pode atropelar este login
+    saidaEmCurso.then(function () {
+      return fetch('/api/painel?acao=' + acaoLogin, {
+        method: 'POST',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(corpoLogin)
+      });
     })
       .then(function (r) {
         return r.json().then(function (corpo) { return { status: r.status, corpo: corpo }; });
@@ -18098,6 +18244,8 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         if (resultado.corpo.configurar_2fa) sessionStorage.setItem('painel_configurar_2fa', '1');
         else sessionStorage.removeItem('painel_configurar_2fa');
         sessionStorage.setItem('painel_token', resultado.corpo.token);
+        if (resultado.corpo.aparelho_conectado) localStorage.setItem('painel_manter_conectado', '1');
+        else localStorage.removeItem('painel_manter_conectado');
         if (document.getElementById('gate-lembrar') && document.getElementById('gate-lembrar').checked) {
           localStorage.setItem('painel_usuario_lembrado', usuario);
         } else {
@@ -18120,7 +18268,27 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
   wireAcessibilidadeModais();
   wireModalDrill();
   wireMenuMobile();
+  wireAparelhos();
 
   var tokenSalvo = sessionStorage.getItem('painel_token');
   if (tokenSalvo) carregarDados();
+  else if (localStorage.getItem('painel_manter_conectado') === '1') abrirComAparelho();
+
+  function abrirComAparelho() {
+    retomarSessao().then(function (resultado) {
+      if (resultado === 'ok') { carregarDados(); return; }
+      document.documentElement.removeAttribute('data-tem-sessao');
+      var carregando = document.getElementById('carregando-inicial');
+      if (carregando) carregando.classList.add('hidden');
+      gate.classList.remove('hidden');
+      if (resultado === 'recusado') { gateError.textContent = 'Por segurança, entre novamente.'; return; }
+      gateError.textContent = 'Sem conexão com o Vero agora. ';
+      var tentar = document.createElement('button');
+      tentar.type = 'button';
+      tentar.className = 'gate-toggle-parceiro';
+      tentar.textContent = 'Tentar de novo';
+      tentar.addEventListener('click', function () { location.reload(); });
+      gateError.appendChild(tentar);
+    });
+  }
 })();
