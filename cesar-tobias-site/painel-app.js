@@ -6975,6 +6975,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         '<input type="month" id="gastos-mes" value="' + esc(d.mes) + '" style="padding:8px 10px;border:1px solid var(--line);border-radius:7px;font-size:13px;background:var(--bg);color:var(--ink);">' +
         '<button type="button" class="btn-conexao-secundario" id="gastos-mes-prox" aria-label="Próximo mês">›</button>' +
         '<span style="flex:1;"></span>' +
+        (pessoal ? '<button type="button" class="btn-conexao-secundario" id="gastos-btn-atalho">Lançar pelo iPhone</button>' : '') +
         '<button type="button" class="btn-conexao" id="gastos-btn-novo">+ Novo gasto</button>' +
       '</div>' +
       '<div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:14px;">' +
@@ -6998,7 +6999,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
           var parcelado = g.total_parcelas > 1;
           return '<tr style="border-top:1px solid var(--line);">' +
             '<td style="padding:8px 6px;">' + esc(fmtDataCurta(g.vencimento)) + '</td>' +
-            '<td style="padding:8px 6px;">' + esc(g.descricao) + (g.origem === 'whatsapp' ? ' <span class="chip neutral" title="Lançado pelo WhatsApp ou Telegram">Mensagem</span>' : '') + '</td>' +
+            '<td style="padding:8px 6px;">' + esc(g.descricao) + (g.origem === 'whatsapp' ? ' <span class="chip neutral" title="Lançado pelo WhatsApp ou Telegram">Mensagem</span>' : g.origem === 'atalho' ? ' <span class="chip neutral" title="Lançado pelo Atalho do iPhone">iPhone</span>' : '') + '</td>' +
             '<td style="padding:8px 6px;">' + esc(g.categoria || '—') + '</td>' +
             '<td style="padding:8px 6px;">' + esc(GASTO_FORMAS[g.forma_pagamento] || g.forma_pagamento || '—') + '</td>' +
             '<td style="padding:8px 6px;">' + (parcelado ? g.parcela_numero + '/' + g.total_parcelas : '—') + '</td>' +
@@ -7017,6 +7018,8 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     document.getElementById('gastos-mes-prox').addEventListener('click', function () { irParaMes(_gastosMesDeslocado(gastosEstado.mes, 1)); });
     document.getElementById('gastos-mes').addEventListener('change', function () { if (this.value) irParaMes(this.value); });
     document.getElementById('gastos-btn-novo').addEventListener('click', function () { abrirModalGasto(d.categorias_sugeridas || []); });
+    var btnAtalho = document.getElementById('gastos-btn-atalho');
+    if (btnAtalho) btnAtalho.addEventListener('click', abrirModalAtalho);
     area.querySelectorAll('[data-gasto-excluir]').forEach(function (b) {
       b.addEventListener('click', function () {
         var id = b.getAttribute('data-gasto-excluir');
@@ -7207,6 +7210,118 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     }).catch(function () { selectCartao.innerHTML = '<option value="">Não foi possível carregar os cartões</option>'; });
     overlay.classList.remove('hidden');
   }
+
+  // ATALHO-IPHONE:inicio -- chave do Atalho que lanca gasto pessoal pela tela de inicio do iPhone (atalho.py).
+  // A chave so existe na tela logo apos ser gerada: nao vai para sessionStorage/localStorage nem para a URL,
+  // e some do HTML ao fechar a janela.
+  function _garantirModalAtalho() {
+    var overlay = document.getElementById('modal-atalho');
+    if (!overlay) {
+      var div = document.createElement('div');
+      div.innerHTML =
+        '<div id="modal-atalho" class="modal-overlay hidden">' +
+          '<div class="modal-drill-caixa" style="max-width:520px;">' +
+            '<div class="modal-drill-cabecalho">' +
+              '<span class="modal-drill-titulo">Lançar pelo iPhone</span>' +
+              '<button type="button" class="modal-drill-fechar" id="atalho-fechar" aria-label="Fechar">✕</button>' +
+            '</div>' +
+            '<div class="atalho-corpo">' +
+              '<p class="atalho-texto">A chave liga o Atalho do seu iPhone à sua conta, sem login. Ela só lança gasto pessoal seu, lista o nome dos cartões e mostra o total do mês.</p>' +
+              '<div id="atalho-nova"></div>' +
+              '<div id="atalho-aviso" role="status" aria-live="polite"></div>' +
+              '<div id="atalho-lista"></div>' +
+              '<div class="atalho-form">' +
+                '<label for="atalho-nome">Nome do aparelho</label>' +
+                '<div class="atalho-linha"><input type="text" id="atalho-nome" maxlength="60" placeholder="iPhone" autocomplete="off">' +
+                '<button type="button" class="btn-conexao" id="atalho-gerar">Gerar chave</button></div>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      overlay = div.firstChild;
+      document.body.appendChild(overlay);
+      document.getElementById('atalho-fechar').addEventListener('click', _fecharModalAtalho);
+      overlay.addEventListener('click', function (ev) { if (ev.target === overlay) _fecharModalAtalho(); });
+      document.getElementById('atalho-gerar').addEventListener('click', _gerarChaveAtalho);
+    }
+    // a janela de confirmacao (Revogar) precisa ficar por cima desta
+    var confirmacao = document.getElementById('confirm-modal-overlay');
+    if (confirmacao) document.body.insertBefore(overlay, confirmacao);
+    return overlay;
+  }
+
+  function _fecharModalAtalho() {
+    document.getElementById('atalho-nova').innerHTML = '';
+    document.getElementById('modal-atalho').classList.add('hidden');
+  }
+
+  function _avisoAtalho(texto) {
+    document.getElementById('atalho-aviso').innerHTML = texto ? '<div class="aviso-tenant" style="margin-bottom:12px;">' + esc(texto) + '</div>' : '';
+  }
+
+  function abrirModalAtalho() {
+    var overlay = _garantirModalAtalho();
+    document.getElementById('atalho-nova').innerHTML = '';
+    document.getElementById('atalho-nome').value = '';
+    _avisoAtalho('');
+    overlay.classList.remove('hidden');
+    _carregarChavesAtalho();
+  }
+
+  function _carregarChavesAtalho() {
+    var lista = document.getElementById('atalho-lista');
+    lista.innerHTML = '<p class="atalho-texto">Carregando…</p>';
+    apiGetJson('/api/painel?acao=atalho_chave_listar').then(function (d) {
+      var chaves = d.chaves || [];
+      lista.innerHTML = !chaves.length ? '<p class="atalho-texto">Nenhuma chave ativa.</p>' : chaves.map(function (c) {
+        return '<div class="atalho-chave"><div class="atalho-chave-dados"><strong>' + esc(c.nome) + '</strong> <span>final ' + esc(c.final) + '</span>' +
+          '<div>Criada em ' + esc(fmtDataHora(c.criada_em)) + '</div>' +
+          '<div>' + (c.ultimo_uso_em ? 'Último uso: ' + esc(fmtDataHora(c.ultimo_uso_em)) : 'Ainda não usada') + '</div></div>' +
+          '<button type="button" class="btn-conexao-secundario" data-atalho-revogar="' + esc(c.id) + '" aria-label="Revogar a chave ' + esc(c.nome) + ', final ' + esc(c.final) + '">Revogar</button></div>';
+      }).join('');
+      lista.querySelectorAll('[data-atalho-revogar]').forEach(function (b) {
+        b.addEventListener('click', function () { _revogarChaveAtalho(b.getAttribute('data-atalho-revogar')); });
+      });
+    }).catch(function () { lista.innerHTML = '<p class="atalho-texto">Não foi possível carregar as chaves agora.</p>'; });
+  }
+
+  function _revogarChaveAtalho(id) {
+    confirmarModal('O Atalho que usa esta chave para de funcionar na hora. Os gastos já lançados continuam.', { titulo: 'Revogar chave', textoOk: 'Revogar' }).then(function (ok) {
+      if (!ok) return;
+      _avisoAtalho('');
+      apiPostJson('/api/painel?acao=atalho_chave_revogar', { id: id }).then(function () {
+        document.getElementById('atalho-nova').innerHTML = '';
+        _carregarChavesAtalho();
+      }).catch(function (e) { _avisoAtalho(e.message || 'Não foi possível revogar a chave.'); });
+    });
+  }
+
+  function _gerarChaveAtalho() {
+    var btn = document.getElementById('atalho-gerar');
+    btn.disabled = true;
+    _avisoAtalho('');
+    apiPostJson('/api/painel?acao=atalho_chave_criar', { nome: document.getElementById('atalho-nome').value.trim() }).then(function (d) {
+      btn.disabled = false;
+      if (document.getElementById('modal-atalho').classList.contains('hidden')) return;
+      document.getElementById('atalho-nova').innerHTML =
+        '<div class="atalho-nova-caixa"><label for="atalho-chave-texto">Sua chave (aparece só agora)</label>' +
+        '<textarea id="atalho-chave-texto" readonly rows="3" spellcheck="false">' + esc(d.chave) + '</textarea>' +
+        '<button type="button" class="btn-conexao" id="atalho-copiar">Copiar chave</button>' +
+        '<p class="atalho-texto">No Atalho, cole na primeira ação Texto. Não compartilhe o Atalho: a chave vai junto.</p></div>';
+      document.getElementById('atalho-copiar').addEventListener('click', _copiarChaveAtalho);
+      document.getElementById('atalho-nova').scrollIntoView({ block: 'nearest' });
+      _carregarChavesAtalho();
+    }).catch(function (e) { btn.disabled = false; _avisoAtalho(e.message || 'Não foi possível gerar a chave.'); });
+  }
+
+  function _copiarChaveAtalho() {
+    var campo = document.getElementById('atalho-chave-texto');
+    var btn = document.getElementById('atalho-copiar');
+    var manual = function () { campo.focus(); campo.select(); btn.textContent = 'Selecione e copie'; };
+    if (!navigator.clipboard || !navigator.clipboard.writeText) { manual(); return; }
+    navigator.clipboard.writeText(campo.value).then(function () { btn.textContent = 'Chave copiada'; }).catch(manual);
+  }
+  // ATALHO-IPHONE:fim
 
   function wireGastos() {
     document.querySelectorAll('[data-gnat]').forEach(function (b) {

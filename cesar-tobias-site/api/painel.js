@@ -358,7 +358,7 @@ module.exports = async (req, res) => {
   }
 
   // Gastos (escritorio/pessoais) e cartoes: o corpo vai INTEIRO pra Lambda (sem lista de campos).
-  if (acao === 'gasto_listar' || acao === 'cartao_listar') {
+  if (acao === 'gasto_listar' || acao === 'cartao_listar' || acao === 'atalho_chave_listar') {
     var qsGasto = '';
     ['natureza', 'mes'].forEach(function (campo) {
       if (req.query && req.query[campo]) qsGasto += '&' + campo + '=' + encodeURIComponent(req.query[campo]);
@@ -379,6 +379,8 @@ module.exports = async (req, res) => {
     gasto_excluir: 'Erro de conexao ao excluir o gasto.',
     cartao_criar: 'Erro de conexao ao salvar o cartao.',
     cartao_atualizar: 'Erro de conexao ao atualizar o cartao.',
+    atalho_chave_criar: 'Erro de conexao ao gerar a chave.',
+    atalho_chave_revogar: 'Erro de conexao ao revogar a chave.',
   };
   if (acoesGastoPost[acao]) {
     if (req.method !== 'POST') {

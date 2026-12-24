@@ -1886,3 +1886,28 @@
     background: var(--warn-soft); color: var(--ink); font-size: 14px; line-height: 1.45;
   }
 }
+
+/* Janela "Lancar pelo iPhone" (Financeiro > Gastos > Pessoal) */
+.atalho-corpo { padding: 18px 20px; max-height: 72vh; overflow-y: auto; }
+.atalho-texto { font-size: 13px; line-height: 1.5; color: var(--ink-soft); margin: 0 0 12px; }
+.atalho-chave { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--ink-soft); }
+.atalho-chave-dados { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.5; }
+.atalho-chave-dados strong { font-size: 13.5px; color: var(--ink); }
+.atalho-form { border-top: 1px solid var(--line); padding-top: 14px; font-size: 13px; }
+.atalho-linha { display: flex; gap: 10px; margin-top: 6px; }
+.atalho-linha input, .atalho-nova-caixa textarea {
+  flex: 1; min-width: 0; width: 100%; box-sizing: border-box; padding: 9px 10px; border: 1px solid var(--line);
+  border-radius: 7px; font-size: 13.5px; background: var(--bg); color: var(--ink);
+}
+.atalho-nova-caixa { border: 1px solid var(--accent); border-radius: 10px; padding: 14px; margin-bottom: 14px; font-size: 13px; }
+.atalho-nova-caixa textarea { font-family: ui-monospace, Consolas, monospace; margin: 6px 0 10px; resize: none; overflow-wrap: anywhere; }
+.atalho-nova-caixa .atalho-texto { margin: 10px 0 0; }
+#modal-atalho .btn-conexao { margin-right: 0; }
+@media (max-width: 1024px) {
+  #modal-atalho button, #gastos-btn-atalho { min-height: 44px; }
+}
+@media (max-width: 640px) {
+  .atalho-linha { flex-direction: column; }
+  .atalho-nova-caixa .btn-conexao { width: 100%; }
+  #gastos-btn-atalho { flex: 1 1 100%; order: 1; }
+}
