@@ -64,40 +64,99 @@
       });
   }
 
-  var TITULO_TOPBAR_POR_PAGINA = {
-    inicio: 'Início', financeiro_novo: 'Financeiro', financeiro_antigo: 'Notificação Extrajudicial', pje: 'Processual (PJe)', clientes: 'Clientes', ficha_processos: 'Processos Judiciais',
-    processo_administrativo: 'Processo Administrativo',
-    importar_oab: 'Importar pela OAB', criar_processo: 'Criar Processo', novo_cliente: 'Novo Cliente', prazos: 'Prazos processuais',
-    tarefas: 'Tarefas', agenda_completa: 'Agenda', automacoes_gerais: 'Automações', procuracao_contrato: 'Procuração e Contrato', padrao_operacional: 'Padrão Operacional',
-    audiencias: 'Audiências', admin: 'Conexões do escritório', configuracoes: 'Configurações do Escritório',
-    triagem_trabalhista: 'Triagem Trabalhista', criar_triagem: 'Nova Triagem Trabalhista', calculos: 'Cálculos', jurisprudencia: 'Jurisprudência',
-    conteudo: 'Conteúdo',
-    triagem_previdenciaria: 'Triagem Previdenciária', criar_triagem_prev: 'Nova Triagem Previdenciária',
-  };
+  // Celular (ate 640px): o menu e uma gaveta escondida, aberta pelo botao do topo ou pelo "Mais" da
+  // barra de atalhos embaixo. Tablet (641 a 1024px): fica uma barra so de icones e o mesmo botao abre
+  // o menu inteiro por cima do conteudo. Nos dois, fecha tocando fora, no X ou com Esc, e a pagina de
+  // tras nao rola nem recebe foco enquanto ele esta aberto. Acima de 1024px nada disso se aplica.
+  var BARRA_INFERIOR_ITENS = [
+    { href: 'painel-inicio.html#sec-inicio', rotulo: 'Início', pagina: 'inicio' },
+    { href: 'painel-prazos.html#sec-prazos', rotulo: 'Prazos', pagina: 'prazos' },
+    { href: 'painel-agenda.html#sec-agenda-completa', rotulo: 'Agenda', pagina: 'agenda_completa' },
+    { href: 'painel-processos.html#sec-processos', rotulo: 'Processos', pagina: 'ficha_processos' },
+  ];
+
+  // Os atalhos seguem as permissoes do menu: se o item do menu lateral esta escondido, o atalho tambem.
+  function sincronizarBarraInferior() {
+    document.querySelectorAll('.barra-inferior-item[data-href]').forEach(function (item) {
+      var link = document.querySelector('#sidebar a.nav-item[href="' + item.getAttribute('data-href') + '"]');
+      item.classList.toggle('hidden', !link || link.classList.contains('hidden'));
+    });
+  }
+
+  function montarBarraInferior(sidebar, abrirMenu) {
+    var shellEl = document.getElementById('shell');
+    if (!shellEl || document.getElementById('barra-inferior')) return null;
+    var barra = document.createElement('nav');
+    barra.id = 'barra-inferior';
+    barra.className = 'barra-inferior';
+    barra.setAttribute('aria-label', 'Atalhos');
+    var arquivoAtual = window.location.pathname.split('/').pop() || 'painel.html';
+    var paginaNaBarra = false;
+    BARRA_INFERIOR_ITENS.forEach(function (it) {
+      var a = document.createElement('a');
+      a.className = 'barra-inferior-item';
+      a.href = it.href;
+      a.setAttribute('data-href', it.href);
+      var link = sidebar.querySelector('a.nav-item[href="' + it.href + '"]');
+      var icone = link && link.querySelector('svg');
+      if (icone) {
+        icone = icone.cloneNode(true);
+        icone.setAttribute('aria-hidden', 'true');
+        a.appendChild(icone);
+      }
+      var rotulo = document.createElement('span');
+      rotulo.textContent = it.rotulo;
+      a.appendChild(rotulo);
+      if (it.pagina === PAGINA_ATUAL) { a.setAttribute('aria-current', 'page'); paginaNaBarra = true; }
+      // atalho da propria pagina: volta ao topo em vez de recarregar
+      if (it.href.split('#')[0] === arquivoAtual) {
+        a.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      }
+      barra.appendChild(a);
+    });
+    var mais = document.createElement('button');
+    mais.type = 'button';
+    mais.id = 'barra-inferior-mais';
+    mais.className = 'barra-inferior-item' + (paginaNaBarra ? '' : ' ativo');
+    mais.setAttribute('aria-controls', sidebar.id);
+    mais.setAttribute('aria-expanded', 'false');
+    mais.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.9"></circle><circle cx="12" cy="12" r="1.9"></circle><circle cx="19" cy="12" r="1.9"></circle></svg><span>Mais</span>';
+    mais.addEventListener('click', abrirMenu);
+    barra.appendChild(mais);
+    shellEl.appendChild(barra);
+    return barra;
+  }
 
   function wireMenuMobile() {
-    var titulo = document.getElementById('topbar-mobile-titulo');
-    if (titulo) titulo.textContent = TITULO_TOPBAR_POR_PAGINA[PAGINA_ATUAL] || 'Painel';
-
     var sidebar = document.getElementById('sidebar');
     var backdrop = document.getElementById('sidebar-backdrop');
     var btnAbrir = document.getElementById('btn-menu-mobile');
     var btnFechar = document.getElementById('btn-fechar-menu-mobile');
     if (!sidebar || !backdrop || !btnAbrir || !btnFechar) return;
-    var mobile = window.matchMedia('(max-width: 860px)');
+    var compacto = window.matchMedia('(max-width: 1024px)');
+    var celular = window.matchMedia('(max-width: 640px)');
     var area = document.querySelector('.conteudo-area');
+    var acionador = btnAbrir;
     btnAbrir.setAttribute('aria-controls', sidebar.id);
 
     function sincronizarMenu() {
-      var aberto = mobile.matches && sidebar.classList.contains('aberta');
-      sidebar.inert = mobile.matches && !aberto;
+      var aberto = compacto.matches && sidebar.classList.contains('aberta');
+      // no tablet a barra de icones continua usavel com o menu fechado; no celular ela some
+      sidebar.inert = celular.matches && !aberto;
       if (area) area.inert = aberto;
+      if (barra) barra.inert = aberto;
+      document.documentElement.classList.toggle('menu-aberto', aberto);
     }
 
-    function abrirMenu() {
+    function abrirMenu(ev) {
+      acionador = (ev && ev.currentTarget) || btnAbrir;
       sidebar.classList.add('aberta');
       backdrop.classList.add('visivel');
       btnAbrir.setAttribute('aria-expanded', 'true');
+      if (barra) document.getElementById('barra-inferior-mais').setAttribute('aria-expanded', 'true');
       sincronizarMenu();
       btnFechar.focus();
     }
@@ -106,18 +165,21 @@
       sidebar.classList.remove('aberta');
       backdrop.classList.remove('visivel');
       btnAbrir.setAttribute('aria-expanded', 'false');
+      if (barra) document.getElementById('barra-inferior-mais').setAttribute('aria-expanded', 'false');
       sincronizarMenu();
-      if (estavaAberto && mobile.matches) btnAbrir.focus();
+      if (estavaAberto && compacto.matches && acionador && acionador.getClientRects().length) acionador.focus();
     }
+    var barra = montarBarraInferior(sidebar, abrirMenu);
     btnAbrir.addEventListener('click', abrirMenu);
     btnFechar.addEventListener('click', fecharMenu);
     backdrop.addEventListener('click', fecharMenu);
     document.addEventListener('keydown', function (ev) {
-      if (!mobile.matches || !sidebar.classList.contains('aberta')) return;
+      if (!compacto.matches || !sidebar.classList.contains('aberta')) return;
       if (ev.key === 'Escape') fecharMenu();
       if (ev.key === 'Tab') conterFoco(ev, sidebar);
     });
-    mobile.addEventListener('change', fecharMenu);
+    compacto.addEventListener('change', fecharMenu);
+    celular.addEventListener('change', sincronizarMenu);
     sincronizarMenu();
   }
 
@@ -6773,6 +6835,7 @@
       }
       // pagina diferente: deixa o navegador navegar normalmente pelo href (link de verdade)
     });
+    sincronizarBarraInferior();
 
     wireScrollSpyMenu(itensNav, arquivoAtual);
   }
@@ -15577,7 +15640,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
           var origem = btnMais.getBoundingClientRect();
           menuAlvo.style.position = 'fixed';
           menuAlvo.style.right = 'auto';
-          menuAlvo.style.maxHeight = 'calc(100vh - 16px)';
+          menuAlvo.style.maxHeight = (window.innerHeight - 16) + 'px'; // altura visivel de verdade (no celular, 100vh passa da tela)
           menuAlvo.style.overflowY = 'auto';
           var retangulo = menuAlvo.getBoundingClientRect();
           menuAlvo.style.top = Math.max(8, Math.min(origem.bottom + 4, window.innerHeight - retangulo.height - 8)) + 'px';

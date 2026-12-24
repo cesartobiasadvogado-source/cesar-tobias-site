@@ -1,7 +1,7 @@
 // Roda com: node tests/conteudo-painel.test.js
 // Painel de Conteúdo (marketing): garante a ligação entre as pontas que, se uma sair do ar, a página
 // quebra em silêncio -- nome da ação no proxy da Vercel, item no menu de TODAS as páginas, mapa de
-// permissão/título no painel-app.js e o checkbox de permissão do cadastro de usuário.
+// permissão no painel-app.js, o título da página e o checkbox de permissão do cadastro de usuário.
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
@@ -36,8 +36,9 @@ t('toda ação que o painel-app.js chama existe no proxy', () => {
   ACOES.forEach((a) => assert(usadas.has(a), 'o front nunca chama ' + a));
 });
 
-t('a página está registrada: título, conteúdo, permissão "marketing" e wire', () => {
-  assert(/conteudo: 'Conteúdo'/.test(app), 'titulo do topo');
+// (o titulo da pagina fica no <title> do html, conferido no teste seguinte: o mapa de titulos da
+// antiga barra do celular saiu quando o topo virou um so em todos os tamanhos)
+t('a página está registrada: conteúdo, permissão "marketing" e wire', () => {
   assert(/conteudo: htmlConteudo/.test(app), 'mapa de conteudo');
   assert(/conteudo: 'marketing'/.test(app), 'mapa de permissao');
   assert(app.includes("PAGINA_ATUAL === 'conteudo') { wireConteudo(); }"), 'wire da pagina');
