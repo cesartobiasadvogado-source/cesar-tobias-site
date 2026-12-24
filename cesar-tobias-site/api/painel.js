@@ -353,7 +353,7 @@ module.exports = async (req, res) => {
     }
     const envio = { op: corpo.op };
     ['endpoint', 'p256dh', 'auth'].forEach(function (c) { if (typeof corpo[c] === 'string') envio[c] = corpo[c].slice(0, 1000); });
-    ['resumo', 'movimentacoes', 'audiencias', 'prazo_aberto', 'compromissos', 'financeiro', 'falhas'].forEach(function (c) { if (typeof corpo[c] === 'boolean') envio[c] = corpo[c]; });
+    ['resumo', 'movimentacoes', 'audiencias', 'prazo_aberto', 'compromissos', 'financeiro', 'falhas', 'detalhes'].forEach(function (c) { if (typeof corpo[c] === 'boolean') envio[c] = corpo[c]; });
     try {
       const resposta = await fetch(base + '?action=painel_notificacoes&token=' + encodeURIComponent(tokenSessao), {
         method: 'POST',
