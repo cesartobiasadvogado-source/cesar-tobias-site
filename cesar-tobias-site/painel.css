@@ -1723,3 +1723,56 @@
     .subtab-btn, .pz-visoes button { min-height: 44px; }
   }
   @media print { .barra-inferior, .btn-menu-mobile, .sidebar-backdrop { display: none !important; } }
+
+/* TABELAS EM CARTOES (celular e tablet): tabelas com a classe tabela-cartoes viram um cartao por
+   linha ate 1024px, sem rolagem lateral. td.cartao-titulo abre o cartao; data-rotulo vira a legenda
+   do campo; td.cartao-sem e td.cartao-vazio nao aparecem no cartao; td.cartao-acoes fica no rodape.
+   .so-cartao so aparece no cartao e .so-tabela so na tabela. Acima de 1024px nada muda. */
+.so-cartao { display: none; }
+@media (max-width: 1024px) {
+  .so-tabela { display: none !important; }
+  .table-scroll:has(> .tabela-cartoes) { overflow: visible; }
+  .tabela-cartoes, .tabela-cartoes > tbody { display: block; width: 100%; }
+  .tabela-cartoes > thead { display: none; }
+  .tabela-cartoes > tbody { display: grid; gap: 10px; }
+  .tabela-cartoes > tbody > tr {
+    display: flex; flex-direction: column; gap: 2px; min-width: 0;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px;
+  }
+  .tabela-cartoes > tbody > tr > td {
+    display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; padding: 3px 0; border: 0;
+    text-align: left !important; font-size: 14px; color: var(--ink); white-space: normal; overflow-wrap: anywhere; min-width: 0;
+  }
+  .tabela-cartoes > tbody > tr > td[data-rotulo]::before {
+    content: attr(data-rotulo); flex: 0 0 96px; font-size: 12.5px; color: var(--ink-faint);
+  }
+  .tabela-cartoes > tbody > tr > td.cartao-titulo { display: block; font-size: 15.5px; font-weight: 600; padding-bottom: 6px; }
+  .tabela-cartoes > tbody > tr > td.cartao-sem,
+  .tabela-cartoes > tbody > tr > td.cartao-vazio { display: none; }
+  .tabela-cartoes > tbody > tr > td.cartao-acoes {
+    align-items: center; justify-content: flex-start; gap: 8px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line);
+  }
+  .tabela-cartoes td.cartao-acoes > a, .tabela-cartoes td.cartao-acoes > button {
+    min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0 16px; font-size: 14px; text-decoration: none;
+  }
+  .tabela-cartoes .so-cartao { display: inline-flex; }
+  .tabela-cartoes .cartao-contato {
+    align-items: center; min-height: 44px; color: var(--accent); font-weight: 600; text-decoration: none;
+  }
+
+  /* processos: numero, cliente, proximo prazo e status; icones de acao com area de toque de 44px */
+  .procpage-tabela-wrap:has(> #procman-lista > .tabela-cartoes) { background: none; border: 0; }
+  .procman-tabela .procpage-numero-link { font-size: 15.5px; min-height: 44px; display: inline-flex; align-items: center; overflow-wrap: anywhere; }
+  .procman-tabela .procpage-sub { font-size: 13px; font-weight: 400; margin-top: 0; }
+  .procman-tabela .procpage-proximo-prazo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 10px; font-size: 13.5px; font-weight: 400; color: var(--ink); }
+  .procman-tabela .procpage-proximo-prazo:empty { display: none; }
+  .procpage-prazo-rotulo { flex: 0 0 96px; font-size: 12.5px; color: var(--ink-faint); }
+  .procpage-prazo-nenhum { color: var(--ink-faint); }
+  .procman-tabela td.cartao-acoes { border-top: 1px solid var(--line); }
+  .procman-tabela .procpage-acoes-icones { justify-content: flex-start; gap: 4px; flex-wrap: wrap; }
+  .procman-tabela .procpage-icone-btn { min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
+  .procman-tabela .procpage-icone-btn svg { width: 20px; height: 20px; }
+}
+@media (min-width: 641px) and (max-width: 1024px) {
+  .tabela-cartoes > tbody { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

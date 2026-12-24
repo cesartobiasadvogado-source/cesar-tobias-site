@@ -851,6 +851,9 @@
       verTriagens ? buscar('/api/painel?acao=triagem_prev_listar', 'triagens').then(marcar('prev')) : Promise.resolve([]),
       verFinanceiro ? apiPostJson('/api/painel?acao=executar', { tipo: 'conta_pagar_listar' }).then(function (d) { return d.contas || []; }).catch(function () { return []; }) : Promise.resolve([]),
     ]).then(function (r) {
+      // guarda a lista de prazos para outras telas (cartao de processo) sem baixar de novo
+      sinoEstado.prazos = r[1];
+      if (typeof sinoEstado.aoCarregarPrazos === 'function') sinoEstado.aoCarregarPrazos();
       sinoEstado.itens = sinoMontarItens({ avisos: r[0], prazos: r[1], tarefas: r[2], audiencias: r[3], compromissos: r[4], whatsappEstado: r[5], triagens: r[6].concat(r[7]), contas: r[8] }, hojeIso, janela);
       // "vistos" de itens que nao existem mais (concluidos, vencidos antigos) saem do armazenamento
       var atuais = {};
@@ -8940,13 +8943,14 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
           container.innerHTML = '<div class="empty-state"><div class="msg">Nenhum cliente encontrado. Ajuste os filtros ou use "+ Novo cliente" pra adicionar.</div></div>';
           return;
         }
-        container.innerHTML = '<div class="table-scroll"><table>' +
+        container.innerHTML = '<div class="table-scroll"><table class="tabela-cartoes">' +
           '<thead><tr><th>Nome</th><th>Tipo</th><th>Telefone</th><th>E-mail</th><th>Etiquetas</th><th>Ações</th></tr></thead>' +
           '<tbody>' + lista.map(function (c) {
-            return '<tr><td>' + esc(c.nome) + '</td><td>' + esc(c.tipo || '—') + '</td>' +
-              '<td>' + esc(c.telefone || '—') + '</td><td>' + esc(c.email || '—') + '</td>' +
-              '<td>' + (c.etiquetas && c.etiquetas.length ? c.etiquetas.map(function (e) { return '<span class="chip neutral">' + esc(e) + '</span>'; }).join(' ') : '—') + '</td>' +
-              '<td><a href="painel-novo-cliente.html?cliente=' + c.id + '#sec-novo-cliente" class="btn-conexao-secundario" style="display:inline-block; text-decoration:none;">Editar</a> ' +
+            return '<tr><td class="cartao-titulo">' + esc(c.nome) + '</td><td data-rotulo="Tipo"' + _cartaoVazio(c.tipo) + '>' + esc(c.tipo || '—') + '</td>' +
+              '<td data-rotulo="Telefone"' + _cartaoVazio(c.telefone) + '>' + _contatoCartao(c.telefone, 'tel') + '</td>' +
+              '<td data-rotulo="E-mail"' + _cartaoVazio(c.email) + '>' + _contatoCartao(c.email, 'mailto') + '</td>' +
+              '<td data-rotulo="Etiquetas"' + _cartaoVazio(c.etiquetas && c.etiquetas.length) + '>' + (c.etiquetas && c.etiquetas.length ? c.etiquetas.map(function (e) { return '<span class="chip neutral">' + esc(e) + '</span>'; }).join(' ') : '—') + '</td>' +
+              '<td class="cartao-acoes"><a href="painel-novo-cliente.html?cliente=' + c.id + '#sec-novo-cliente" class="btn-conexao-secundario" style="display:inline-block; text-decoration:none;">Editar</a> ' +
                 '<button type="button" class="btn-remover" data-excluir-cliente-cadastrado="' + c.id + '" data-nome-cliente="' + esc(c.nome) + '">Excluir</button></td></tr>';
           }).join('') + '</tbody></table></div>';
         container.querySelectorAll('[data-excluir-cliente-cadastrado]').forEach(function (btn) {
@@ -8972,6 +8976,17 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
   }
 
   var clientesCarregados = [];
+
+  // Tabelas que viram cartoes ate 1024px (classe tabela-cartoes no painel.css): campo vazio
+  // some do cartao, e telefone/e-mail viram link de toque (no computador segue o texto de antes).
+  function _cartaoVazio(valor) { return valor ? '' : ' class="cartao-vazio"'; }
+  function _contatoCartao(valor, esquema) {
+    if (!valor) return '—';
+    var destino = esquema === 'tel' ? String(valor).replace(/[^\d+]/g, '') : String(valor).trim();
+    if (!destino) return esc(valor);
+    return '<span class="so-tabela">' + esc(valor) + '</span>' +
+      '<a class="so-cartao cartao-contato" href="' + esquema + ':' + esc(destino) + '">' + esc(valor) + '</a>';
+  }
 
   function carregarClientes() {
     var listaConsolidada = document.getElementById('clientes-lista');
@@ -10302,16 +10317,18 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         container.innerHTML = '<div class="empty-state"><div class="msg" style="color:var(--ink-faint);">Nenhuma tarefa encontrada.</div></div>';
         return;
       }
-      container.innerHTML = '<div class="table-scroll"><table class="aviso-tabela">' +
+      container.innerHTML = '<div class="table-scroll"><table class="aviso-tabela tabela-cartoes">' +
         '<thead><tr><th>Título</th><th>Prioridade</th><th>Status</th><th>Vencimento</th><th>Responsável</th><th>Cliente / Processo</th><th>Ações</th></tr></thead>' +
         '<tbody>' + tarefasCarregadas.map(function (t) {
-          return '<tr><td>' + esc(t.titulo) + '</td>' +
-            '<td>' + _chipPrioridadeTarefa(t.prioridade) + '</td>' +
-            '<td>' + _chipStatusTarefa(t.status) + '</td>' +
-            '<td>' + (t.vencimento ? fmtDataProcesso(t.vencimento) : '—') + '</td>' +
-            '<td>' + esc(t.responsavel || '—') + '</td>' +
-            '<td>' + esc(t.cliente_nome || t.numero_cnj || '—') + '</td>' +
-            '<td><button type="button" class="btn-conexao-secundario" data-tarefa-editar="' + t.id + '">Editar</button> ' +
+          return '<tr><td class="cartao-titulo">' + esc(t.titulo) + '</td>' +
+            '<td data-rotulo="Prioridade">' + _chipPrioridadeTarefa(t.prioridade) + '</td>' +
+            '<td data-rotulo="Status">' + _chipStatusTarefa(t.status) + '</td>' +
+            '<td data-rotulo="Vencimento"' + _cartaoVazio(t.vencimento) + '>' + (t.vencimento ? fmtDataProcesso(t.vencimento) : '—') + '</td>' +
+            '<td data-rotulo="Responsável"' + _cartaoVazio(t.responsavel) + '>' + esc(t.responsavel || '—') + '</td>' +
+            '<td data-rotulo="Cliente"' + _cartaoVazio(t.cliente_nome || t.numero_cnj) + '>' + esc(t.cliente_nome || t.numero_cnj || '—') + '</td>' +
+            '<td class="cartao-acoes">' +
+              (t.status !== 'concluida' ? '<button type="button" class="btn-conexao so-cartao" data-tarefa-concluir="' + t.id + '">Concluir</button> ' : '') +
+              '<button type="button" class="btn-conexao-secundario" data-tarefa-editar="' + t.id + '">Editar</button> ' +
               '<button type="button" class="btn-remover" data-tarefa-excluir="' + t.id + '">Excluir</button></td></tr>';
         }).join('') + '</tbody></table></div>';
 
@@ -10319,6 +10336,19 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         btn.addEventListener('click', function () {
           var t = tarefasCarregadas.filter(function (x) { return String(x.id) === btn.getAttribute('data-tarefa-editar'); })[0];
           if (t) abrirModalTarefa(t, carregar);
+        });
+      });
+      container.querySelectorAll('[data-tarefa-concluir]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          btn.disabled = true;
+          btn.textContent = 'Concluindo…';
+          apiPostJson('/api/painel?acao=tarefa_atualizar', { id: btn.getAttribute('data-tarefa-concluir'), status: 'concluida' })
+            .then(carregar)
+            .catch(function (e) {
+              btn.disabled = false;
+              btn.textContent = 'Concluir';
+              mostrarAviso((e && e.message) || 'Não foi possível concluir a tarefa agora.');
+            });
         });
       });
       container.querySelectorAll('[data-tarefa-excluir]').forEach(function (btn) {
@@ -11478,14 +11508,14 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         container.innerHTML = '<div class="empty-state"><div class="msg" style="color:var(--ink-faint);">Nenhum compromisso encontrado nos próximos 90 dias.</div></div>';
         return;
       }
-      container.innerHTML = '<div class="table-scroll"><table class="aviso-tabela">' +
+      container.innerHTML = '<div class="table-scroll"><table class="aviso-tabela tabela-cartoes">' +
         '<thead><tr><th>Título</th><th>Tipo</th><th>Data/Hora</th><th>Responsável</th><th>Local</th><th>Cliente / Processo</th><th>Ações</th></tr></thead>' +
         '<tbody>' + compromissosCarregados.map(function (c) {
-          return '<tr><td>' + esc(c.titulo) + '</td><td>' + _chipTipo(c.tipo) + '</td>' +
-            '<td>' + fmtDataProcesso(c.data_inicio.slice(0, 10)) + (_horaMinuto(c.data_inicio) ? ' · ' + _horaMinuto(c.data_inicio) : '') + '</td>' +
-            '<td>' + esc(c.responsavel || '—') + '</td><td>' + esc(c.local || '—') + '</td>' +
-            '<td>' + esc(c.cliente_nome || c.numero_cnj || '—') + '</td>' +
-            '<td>' + (_linkMeetSeguro(c.link_meet) ? '<a class="btn-conexao" href="' + esc(c.link_meet) + '" target="_blank" rel="noopener">Entrar no Meet</a> ' : '') +
+          return '<tr><td class="cartao-titulo">' + esc(c.titulo) + '</td><td data-rotulo="Tipo">' + _chipTipo(c.tipo) + '</td>' +
+            '<td data-rotulo="Quando">' + fmtDataProcesso(c.data_inicio.slice(0, 10)) + (_horaMinuto(c.data_inicio) ? ' · ' + _horaMinuto(c.data_inicio) : '') + '</td>' +
+            '<td data-rotulo="Responsável"' + _cartaoVazio(c.responsavel) + '>' + esc(c.responsavel || '—') + '</td><td data-rotulo="Local"' + _cartaoVazio(c.local) + '>' + esc(c.local || '—') + '</td>' +
+            '<td data-rotulo="Cliente"' + _cartaoVazio(c.cliente_nome || c.numero_cnj) + '>' + esc(c.cliente_nome || c.numero_cnj || '—') + '</td>' +
+            '<td class="cartao-acoes">' + (_linkMeetSeguro(c.link_meet) ? '<a class="btn-conexao" href="' + esc(c.link_meet) + '" target="_blank" rel="noopener">Entrar no Meet</a> ' : '') +
               '<button type="button" class="btn-conexao-secundario" data-ag-editar="' + c.id + '">Editar</button> ' +
               '<button type="button" class="btn-remover" data-ag-excluir="' + c.id + '">Excluir</button></td></tr>';
         }).join('') + '</tbody></table></div>';
@@ -11969,6 +11999,32 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     return true;
   }
 
+  // Proximo prazo pendente de um processo, tirado da lista de prazos que o sino ja baixa
+  // (sinoEstado.prazos): nenhuma chamada nova a API. Vazio enquanto o sino nao carregou.
+  function _htmlProximoPrazoProcesso(processoId) {
+    var prazos = sinoEstado.prazos;
+    if (!prazos) return '';
+    var proximo = null;
+    prazos.forEach(function (pz) {
+      if (String(pz.processo_id) !== String(processoId) || pz.status === 'cumprido' || pz.cumprido || !pz.data_limite) return;
+      if (!proximo || pz.data_limite < proximo.data_limite) proximo = pz;
+    });
+    if (!proximo) return '<span class="procpage-prazo-rotulo">Próximo prazo</span> <span class="procpage-prazo-nenhum">Nenhum pendente</span>';
+    var dif = _sinoDiasEntre(String(proximo.data_limite).slice(0, 10), _fmtISOData(new Date()));
+    var quando = dif < 0 ? 'venceu' : dif === 0 ? 'hoje' : dif === 1 ? 'amanhã' : 'em ' + dif + ' dias';
+    var classe = dif < 0 ? 'crit' : dif <= 1 ? 'warn' : 'neutral';
+    return '<span class="procpage-prazo-rotulo">Próximo prazo</span> ' +
+      '<span class="procpage-prazo-texto">' + esc(proximo.titulo || 'Prazo') + ' · ' + fmtDataProcesso(String(proximo.data_limite).slice(0, 10)) + '</span> ' +
+      '<span class="chip ' + classe + '">' + quando + '</span>';
+  }
+
+  function _atualizarProximosPrazosProcessos() {
+    document.querySelectorAll('[data-procpage-prazo]').forEach(function (el) {
+      el.innerHTML = _htmlProximoPrazoProcesso(el.getAttribute('data-procpage-prazo'));
+    });
+  }
+  sinoEstado.aoCarregarPrazos = _atualizarProximosPrazosProcessos;
+
   function _renderTabelaProcessosManuais(processos) {
     var lista = document.getElementById('procman-lista');
     if (!lista) return;
@@ -11982,24 +12038,26 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     var svgDocs = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h11l5 5v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"></path><path d="M14 4v5h5"></path></svg>';
     var svgMais = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="12" cy="6" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="12" cy="18" r="1.8"></circle></svg>';
 
-    lista.innerHTML = '<table><thead><tr>' +
+    lista.innerHTML = '<table class="tabela-cartoes procman-tabela"><thead><tr>' +
       '<th>Processo</th><th>Monitoramento</th><th>Status</th><th>Cadastrado em</th><th></th>' +
       '</tr></thead><tbody>' +
       processos.map(function (p, indice) {
         var monitorado = _numeroCnjValidoParaDatajud(p.numero_cnj) && !!p.tribunal;
         var importadoOab = p.origem === 'oab';
         return '<tr>' +
-          '<td>' +
+          '<td class="cartao-titulo">' +
             '<button type="button" class="procpage-numero-link" data-procpage-abrir="' + indice + '">' + esc(p.numero_cnj || 'Sem número') + '</button>' +
             '<div class="procpage-sub">' + esc(p.cliente_nome) + (p.tribunal ? ' · ' + esc(p.tribunal) : '') +
               '<span class="procpage-tag">' + (importadoOab ? 'Importado (OAB)' : 'Manual') + '</span></div>' +
+            // no celular e no tablet o cartao mostra o proximo prazo (da lista que o sino ja baixou)
+            '<div class="so-cartao procpage-proximo-prazo" data-procpage-prazo="' + esc(p.id) + '">' + _htmlProximoPrazoProcesso(p.id) + '</div>' +
           '</td>' +
-          '<td><span class="chip ' + (monitorado ? 'good' : 'neutral') + '" title="' +
+          '<td class="cartao-sem"><span class="chip ' + (monitorado ? 'good' : 'neutral') + '" title="' +
             (monitorado ? 'Número e tribunal reconhecidos — entra na sincronização diária de movimentações via DataJud (base pública do CNJ).' : 'Preencha o número do processo (formato completo) e o tribunal pra habilitar a sincronização automática via DataJud.') +
             '">' + (monitorado ? 'Monitorado automaticamente' : 'Sem monitoramento automático') + '</span></td>' +
-          '<td><span class="chip ' + _chipStatusProcesso(p.status) + '">' + esc(p.status || '—') + '</span></td>' +
-          '<td style="color:var(--ink-faint);">' + fmtDataProcesso(String(p.criado_em || '').slice(0, 10)) + '</td>' +
-          '<td>' +
+          '<td data-rotulo="Status"><span class="chip ' + _chipStatusProcesso(p.status) + '">' + esc(p.status || '—') + '</span></td>' +
+          '<td class="cartao-sem" style="color:var(--ink-faint);">' + fmtDataProcesso(String(p.criado_em || '').slice(0, 10)) + '</td>' +
+          '<td class="cartao-acoes">' +
             '<div class="procpage-acoes-icones">' +
               '<a class="procpage-icone-btn" title="Editar" href="painel-criar-processo.html?editar=' + p.id + '#sec-criar-processo">' + svgEditar + '</a>' +
               '<button type="button" class="procpage-icone-btn" title="Atos processuais" data-procman-atos="' + indice + '">' + svgAtos + '</button>' +
