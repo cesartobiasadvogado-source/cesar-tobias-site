@@ -1776,3 +1776,48 @@
 @media (min-width: 641px) and (max-width: 1024px) {
   .tabela-cartoes > tbody { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Agenda, visao do mes no celular: a celula do dia tem uns 50px, entao o
+   compromisso vira uma barrinha colorida (sem texto cortado). O dia inteiro
+   continua sendo o alvo do toque; para ler e editar, a visao Lista. */
+@media (max-width: 640px) {
+  #ag-conteudo [data-ag-dia] { min-height: 64px !important; padding: 4px !important; }
+  #ag-conteudo [data-ag-dia] [data-ag-editar] {
+    font-size: 0 !important;
+    height: 5px;
+    padding: 0 !important;
+    margin-bottom: 3px !important;
+    border-radius: 3px !important;
+    background: currentColor !important;
+    pointer-events: none;
+  }
+}
+@media (max-width: 640px) {
+  /* a barra ‹ mes › › cabe na largura do cartao: o titulo encolhe em vez de vazar */
+  #ag-nav { gap: 8px !important; }
+  #ag-nav-titulo { min-width: 0 !important; flex: 1 1 auto; }
+}
+@media (max-width: 1024px) {
+  #ag-nav .procpage-btn { min-height: 44px; min-width: 44px; }
+}
+@media (max-width: 1024px) {
+  /* botoes de acao dentro de um invólucro no rodape do cartao (financeiro): 44px de toque */
+  .tabela-cartoes td.cartao-acoes > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .tabela-cartoes td.cartao-acoes > div > button { min-height: 44px; padding: 0 16px !important; font-size: 14px !important; }
+  .tabela-cartoes .parcela-btn-mais { min-width: 44px; min-height: 44px; }
+
+  /* contas a receber: cada contrato e um tbody; os cartoes ficam todos numa grade so */
+  .tabela-cartoes.cartoes-agrupados { display: grid; gap: 10px; }
+  .tabela-cartoes.cartoes-agrupados > tbody { display: contents; }
+  .tabela-cartoes.cartoes-agrupados td.cartao-titulo { padding-left: 0 !important; }
+  .tabela-cartoes .parcela-grupo-seta { min-width: 44px; min-height: 44px; }
+  .tabela-cartoes tr.parcela-filha { border-left: 4px solid var(--line); background: var(--surface-sunken); }
+}
+@media (min-width: 641px) and (max-width: 1024px) {
+  .tabela-cartoes.cartoes-agrupados { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 1024px) {
+  .tabela-cartoes > tbody > tr > td[data-rotulo]::before { font-family: var(--font-body); }
+  .tabela-cartoes .parcela-grupo-seta { font-size: 20px !important; flex: 0 0 44px; }
+  .tabela-cartoes.cartoes-agrupados td.cartao-titulo { display: flex; align-items: center; gap: 4px; }
+}

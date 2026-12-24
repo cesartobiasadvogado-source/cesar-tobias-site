@@ -7298,27 +7298,27 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
       var statusChip = c.valor_total > 0 && pago >= c.valor_total
         ? '<span class="chip good">Quitado</span>'
         : '<span class="chip neutral">' + esc(c.status_pagamento || c.status_contrato || '—') + '</span>';
-      return '<tr><td>' + esc(c.nome_cliente) + '</td><td>' + esc(c.tipo_servico || '—') + '</td>' +
-        '<td class="num">R$ ' + fmtMoeda(c.valor_total) + '</td>' +
-        '<td class="num">R$ ' + fmtMoeda(c.valor_entrada) + '</td>' +
-        '<td>' + (c.num_parcelas || 1) + 'x</td>' +
-        '<td>' + statusChip + '</td>' +
-        '<td>' +
+      return '<tr><td class="cartao-titulo">' + esc(c.nome_cliente) + '</td><td data-rotulo="Serviço"' + _cartaoVazio(c.tipo_servico) + '>' + esc(c.tipo_servico || '—') + '</td>' +
+        '<td class="num" data-rotulo="Valor total">R$ ' + fmtMoeda(c.valor_total) + '</td>' +
+        '<td class="num" data-rotulo="Entrada">R$ ' + fmtMoeda(c.valor_entrada) + '</td>' +
+        '<td data-rotulo="Parcelas">' + (c.num_parcelas || 1) + 'x</td>' +
+        '<td data-rotulo="Status">' + statusChip + '</td>' +
+        '<td class="cartao-acoes">' +
           '<button type="button" class="btn-editar" data-editar-contrato="' + c.id + '">Editar</button> ' +
           '<button type="button" class="btn-remover" data-excluir-contrato="' + c.id + '" data-excluir-contrato-nome="' + esc(c.nome_cliente) + '">Excluir</button>' +
         '</td></tr>';
     }).join('');
     var linhasExito = exitos.map(function (e) {
-      return '<tr><td>' + esc(e.nome_cliente) + '</td><td>' + esc(e.servico || '—') + '</td>' +
-        '<td class="num">' + Math.round((e.percentual || 0) * 10000) / 100 + '%</td>' +
-        '<td class="num">—</td><td>Êxito</td>' +
-        '<td><span class="chip neutral">' + esc(e.situacao || '—') + '</span></td>' +
-        '<td>' +
+      return '<tr><td class="cartao-titulo">' + esc(e.nome_cliente) + '</td><td data-rotulo="Serviço"' + _cartaoVazio(e.servico) + '>' + esc(e.servico || '—') + '</td>' +
+        '<td class="num" data-rotulo="Êxito">' + Math.round((e.percentual || 0) * 10000) / 100 + '%</td>' +
+        '<td class="num cartao-sem">—</td><td class="cartao-sem">Êxito</td>' +
+        '<td data-rotulo="Situação"><span class="chip neutral">' + esc(e.situacao || '—') + '</span></td>' +
+        '<td class="cartao-acoes">' +
           '<button type="button" class="btn-editar" data-editar-exito="' + e.id + '">Editar</button> ' +
           '<button type="button" class="btn-remover" data-excluir-exito="' + e.id + '" data-excluir-contrato-nome="' + esc(e.nome_cliente) + '">Excluir</button>' +
         '</td></tr>';
     }).join('');
-    container.innerHTML = '<div class="table-scroll"><table>' +
+    container.innerHTML = '<div class="table-scroll"><table class="tabela-cartoes">' +
       '<thead><tr><th>Cliente</th><th>Serviço</th><th style="text-align:right">Valor total / %</th>' +
       '<th style="text-align:right">Entrada</th><th>Parcelas</th><th>Status</th><th>Ações</th></tr></thead>' +
       '<tbody>' + linhasContratos + linhasExito + '</tbody></table></div>';
@@ -7533,16 +7533,16 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
           '<button type="button" class="procman-acao-excluir" data-excluir-parcela-id="' + esc(p.id) + '">Excluir</button>' +
         '</div>' +
       '</span>';
-    return '<tr>' +
-      '<td' + (comIndentacao ? ' style="padding-left:34px; color:var(--ink-soft);"' : '') + '>' + esc(p.nome_cliente) + '</td>' +
-      '<td>' + (matchProcesso ? esc(matchProcesso[1]) : '—') + '</td>' +
-      '<td>' + esc(descricao) + '</td>' +
-      '<td class="num">R$ ' + fmtMoeda(p.status === 'Paga' ? p.valor_parcela : p.saldo) +
+    return '<tr' + (comIndentacao ? ' class="parcela-filha"' : '') + '>' +
+      '<td class="cartao-titulo"' + (comIndentacao ? ' style="padding-left:34px; color:var(--ink-soft);"' : '') + '>' + esc(p.nome_cliente) + '</td>' +
+      '<td data-rotulo="Processo"' + _cartaoVazio(matchProcesso) + '>' + (matchProcesso ? esc(matchProcesso[1]) : '—') + '</td>' +
+      '<td data-rotulo="Descrição">' + esc(descricao) + '</td>' +
+      '<td class="num" data-rotulo="Valor">R$ ' + fmtMoeda(p.status === 'Paga' ? p.valor_parcela : p.saldo) +
         (p.status !== 'Paga' && p.valor_pago > 0 ? '<div style="font-size:11px;color:var(--good);font-weight:400;">R$ ' + fmtMoeda(p.valor_pago) + ' já pago</div>' : '') +
       '</td>' +
-      '<td>' + (p.data_vencimento ? fmtDataCurta(p.data_vencimento) : '—') + '</td>' +
-      '<td>' + (CHIPS_STATUS_PARCELA[p.status] || CHIPS_STATUS_PARCELA.Aberta) + '</td>' +
-      '<td><div class="parcela-acoes-linha">' + acoesPrincipais + acoesMenu + '</div></td></tr>';
+      '<td data-rotulo="Vencimento"' + _cartaoVazio(p.data_vencimento) + '>' + (p.data_vencimento ? fmtDataCurta(p.data_vencimento) : '—') + '</td>' +
+      '<td data-rotulo="Status">' + (CHIPS_STATUS_PARCELA[p.status] || CHIPS_STATUS_PARCELA.Aberta) + '</td>' +
+      '<td class="cartao-acoes"><div class="parcela-acoes-linha">' + acoesPrincipais + acoesMenu + '</div></td></tr>';
   }
 
   // Agrupa por contrato (mesmo contrato = mesmas parcelas de um unico lancamento) -- clientes
@@ -7585,13 +7585,13 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
       var idGrupo = esc(g.chave);
       var estaAberto = !!gruposParcelasExpandidos[idGrupo];
       var linhaGrupo = '<tr class="parcela-grupo-linha" data-grupo-linha="' + idGrupo + '">' +
-        '<td><button type="button" class="parcela-grupo-seta" data-grupo-seta="' + idGrupo + '" aria-expanded="' + (estaAberto ? 'true' : 'false') + '" aria-label="Ver parcelas de ' + esc(g.nome_cliente) + '">' + (estaAberto ? '▾' : '▸') + '</button> ' + esc(g.nome_cliente) + '</td>' +
-        '<td>' + (matchProcesso ? esc(matchProcesso[1]) : '—') + '</td>' +
-        '<td>' + esc(descricaoBase) + ' (' + g.itens.length + 'x)</td>' +
-        '<td class="num">R$ ' + fmtMoeda(saldoAberto > 0 ? saldoAberto : valorTotalGrupo) + '</td>' +
-        '<td>' + (proximaAberta ? fmtDataCurta(proximaAberta.data_vencimento) : '—') + '</td>' +
-        '<td>' + chipResumo + notaPago + '</td>' +
-        '<td></td></tr>';
+        '<td class="cartao-titulo"><button type="button" class="parcela-grupo-seta" data-grupo-seta="' + idGrupo + '" aria-expanded="' + (estaAberto ? 'true' : 'false') + '" aria-label="Ver parcelas de ' + esc(g.nome_cliente) + '">' + (estaAberto ? '▾' : '▸') + '</button> ' + esc(g.nome_cliente) + '</td>' +
+        '<td data-rotulo="Processo"' + _cartaoVazio(matchProcesso) + '>' + (matchProcesso ? esc(matchProcesso[1]) : '—') + '</td>' +
+        '<td data-rotulo="Descrição">' + esc(descricaoBase) + ' (' + g.itens.length + 'x)</td>' +
+        '<td class="num" data-rotulo="Valor">R$ ' + fmtMoeda(saldoAberto > 0 ? saldoAberto : valorTotalGrupo) + '</td>' +
+        '<td data-rotulo="Próx. venc."' + _cartaoVazio(proximaAberta) + '>' + (proximaAberta ? fmtDataCurta(proximaAberta.data_vencimento) : '—') + '</td>' +
+        '<td data-rotulo="Status">' + chipResumo + notaPago + '</td>' +
+        '<td class="cartao-sem"></td></tr>';
 
       var linhasFilhas = g.itens.map(function (p) {
         return linhaParcelaHtml(p, true);
@@ -7613,7 +7613,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
           container.innerHTML = '<div class="empty-state"><div class="msg">Nenhuma conta a receber ainda. Cadastre um contrato em "Honorários e Contratos" que ela aparece aqui.</div></div>';
           return;
         }
-        container.innerHTML = '<div class="table-scroll"><table>' +
+        container.innerHTML = '<div class="table-scroll"><table class="tabela-cartoes cartoes-agrupados">' +
           '<thead><tr><th>Cliente/Contrato</th><th>Processo</th><th>Descrição</th>' +
           '<th style="text-align:right">Valor</th><th>Vencimento</th><th>Status</th><th></th></tr></thead>' +
           renderParcelasAgrupadas(parcelas) + '</table></div>';
@@ -7891,18 +7891,18 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
       return;
     }
     var linhas = despesas.map(function (d) {
-      return '<tr><td>' + esc(d.processo_numero) + '</td>' +
-        '<td>' + esc(d.tipo) + '</td>' +
-        '<td>' + esc(d.descricao || '—') + '</td>' +
-        '<td>' + (d.data ? fmtDataCurta(d.data) : '—') + '</td>' +
-        '<td class="num">R$ ' + fmtMoeda(d.valor) + '</td>' +
-        '<td>' + (d.reembolsavel ? '<span class="chip neutral">Sim</span>' : '<span class="chip neutral">Não</span>') + '</td>' +
-        '<td><div style="display:flex; flex-wrap:wrap; gap:6px;">' +
+      return '<tr><td class="cartao-titulo">' + esc(d.processo_numero) + '</td>' +
+        '<td data-rotulo="Tipo">' + esc(d.tipo) + '</td>' +
+        '<td data-rotulo="Descrição"' + _cartaoVazio(d.descricao) + '>' + esc(d.descricao || '—') + '</td>' +
+        '<td data-rotulo="Data"' + _cartaoVazio(d.data) + '>' + (d.data ? fmtDataCurta(d.data) : '—') + '</td>' +
+        '<td class="num" data-rotulo="Valor">R$ ' + fmtMoeda(d.valor) + '</td>' +
+        '<td data-rotulo="Reembolsável">' + (d.reembolsavel ? '<span class="chip neutral">Sim</span>' : '<span class="chip neutral">Não</span>') + '</td>' +
+        '<td class="cartao-acoes"><div style="display:flex; flex-wrap:wrap; gap:6px;">' +
           '<button type="button" class="btn-editar" data-editar-despesa-id="' + esc(d.id) + '">Editar</button>' +
           '<button type="button" class="btn-remover" data-excluir-despesa-id="' + esc(d.id) + '">Excluir</button>' +
         '</div></td></tr>';
     }).join('');
-    container.innerHTML = '<div class="table-scroll"><table>' +
+    container.innerHTML = '<div class="table-scroll"><table class="tabela-cartoes">' +
       '<thead><tr><th>Processo</th><th>Tipo</th><th>Descrição</th><th>Data</th>' +
       '<th style="text-align:right">Valor</th><th>Reemb.</th><th>Ações</th></tr></thead>' +
       '<tbody>' + linhas + '</tbody></table></div>';
@@ -8123,15 +8123,15 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
       acoes +=
         '<button type="button" class="btn-editar" data-editar-conta-id="' + esc(c.id) + '">Editar</button>' +
         '<button type="button" class="btn-remover" data-excluir-conta-id="' + esc(c.id) + '">Excluir</button>';
-      return '<tr><td>' + esc(c.descricao) + '</td>' +
-        '<td>' + esc(c.categoria || '—') + '</td>' +
-        '<td class="num">R$ ' + fmtMoeda(c.valor) + '</td>' +
-        '<td>' + (c.vencimento ? fmtDataCurta(c.vencimento) : '—') + '</td>' +
-        '<td class="num">R$ ' + fmtMoeda(c.valor_pago) + '</td>' +
-        '<td>' + (CHIPS_STATUS_CONTA_PAGAR[c.status_exibicao] || CHIPS_STATUS_CONTA_PAGAR.Aberta) + '</td>' +
-        '<td><div style="display:flex; flex-wrap:wrap; gap:6px;">' + acoes + '</div></td></tr>';
+      return '<tr><td class="cartao-titulo">' + esc(c.descricao) + '</td>' +
+        '<td data-rotulo="Categoria"' + _cartaoVazio(c.categoria) + '>' + esc(c.categoria || '—') + '</td>' +
+        '<td class="num" data-rotulo="Valor">R$ ' + fmtMoeda(c.valor) + '</td>' +
+        '<td data-rotulo="Vencimento"' + _cartaoVazio(c.vencimento) + '>' + (c.vencimento ? fmtDataCurta(c.vencimento) : '—') + '</td>' +
+        '<td class="num" data-rotulo="Pago">R$ ' + fmtMoeda(c.valor_pago) + '</td>' +
+        '<td data-rotulo="Status">' + (CHIPS_STATUS_CONTA_PAGAR[c.status_exibicao] || CHIPS_STATUS_CONTA_PAGAR.Aberta) + '</td>' +
+        '<td class="cartao-acoes"><div style="display:flex; flex-wrap:wrap; gap:6px;">' + acoes + '</div></td></tr>';
     }).join('');
-    container.innerHTML = '<div class="table-scroll"><table>' +
+    container.innerHTML = '<div class="table-scroll"><table class="tabela-cartoes">' +
       '<thead><tr><th>Descrição</th><th>Categoria</th><th style="text-align:right">Valor</th>' +
       '<th>Vencimento</th><th style="text-align:right">Pago</th><th>Status</th><th>Ações</th></tr></thead>' +
       '<tbody>' + linhas + '</tbody></table></div>';
@@ -8341,20 +8341,20 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
       return;
     }
     var linhas = contas.map(function (c) {
-      return '<tr><td>' + esc(c.descricao) + '</td>' +
-        '<td>' + esc(c.categoria || '—') + '</td>' +
-        '<td class="num">R$ ' + fmtMoeda(c.valor) + '</td>' +
-        '<td>' + esc(c.periodicidade) + '</td>' +
-        '<td>' + esc(c.dia_vencimento) + '</td>' +
-        '<td>' + (c.data_inicio ? fmtDataCurta(c.data_inicio) : '—') + '</td>' +
-        '<td>' + (c.data_termino ? fmtDataCurta(c.data_termino) : '—') + '</td>' +
-        '<td>' + (c.status === 'Ativa' ? '<span class="chip good">Ativa</span>' : '<span class="chip neutral">Pausada</span>') + '</td>' +
-        '<td><div style="display:flex; flex-wrap:wrap; gap:6px;">' +
+      return '<tr><td class="cartao-titulo">' + esc(c.descricao) + '</td>' +
+        '<td data-rotulo="Categoria"' + _cartaoVazio(c.categoria) + '>' + esc(c.categoria || '—') + '</td>' +
+        '<td class="num" data-rotulo="Valor">R$ ' + fmtMoeda(c.valor) + '</td>' +
+        '<td data-rotulo="Periodicidade">' + esc(c.periodicidade) + '</td>' +
+        '<td data-rotulo="Dia venc.">' + esc(c.dia_vencimento) + '</td>' +
+        '<td data-rotulo="Início"' + _cartaoVazio(c.data_inicio) + '>' + (c.data_inicio ? fmtDataCurta(c.data_inicio) : '—') + '</td>' +
+        '<td data-rotulo="Término"' + _cartaoVazio(c.data_termino) + '>' + (c.data_termino ? fmtDataCurta(c.data_termino) : '—') + '</td>' +
+        '<td data-rotulo="Status">' + (c.status === 'Ativa' ? '<span class="chip good">Ativa</span>' : '<span class="chip neutral">Pausada</span>') + '</td>' +
+        '<td class="cartao-acoes"><div style="display:flex; flex-wrap:wrap; gap:6px;">' +
           '<button type="button" class="btn-editar" data-editar-conta-rec-id="' + esc(c.id) + '">Editar</button>' +
           '<button type="button" class="btn-remover" data-excluir-conta-rec-id="' + esc(c.id) + '">Excluir</button>' +
         '</div></td></tr>';
     }).join('');
-    container.innerHTML = '<div class="table-scroll"><table>' +
+    container.innerHTML = '<div class="table-scroll"><table class="tabela-cartoes">' +
       '<thead><tr><th>Descrição</th><th>Categoria</th><th style="text-align:right">Valor</th>' +
       '<th>Periodicidade</th><th>Dia Venc.</th><th>Início</th><th>Término</th><th>Status</th><th>Ações</th></tr></thead>' +
       '<tbody>' + linhas + '</tbody></table></div>';
