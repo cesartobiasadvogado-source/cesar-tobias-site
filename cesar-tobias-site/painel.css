@@ -1821,3 +1821,59 @@
   .tabela-cartoes .parcela-grupo-seta { font-size: 20px !important; flex: 0 0 44px; }
   .tabela-cartoes.cartoes-agrupados td.cartao-titulo { display: flex; align-items: center; gap: 4px; }
 }
+
+/* FORMULARIOS E JANELAS (celular e tablet). Acima de 1024px nada muda.
+   - campos com 44px de altura ate 1024px; no celular, letra de 16px (o iPhone nao da zoom ao tocar)
+     e um campo por linha;
+   - no celular, as janelas (.modal-overlay) viram uma folha que sobe de baixo, ocupando no maximo a
+     tela inteira, com o titulo e o X sempre visiveis; o fundo nao rola (html.modal-aberto, ver
+     wireAcessibilidadeModais em painel-app.js). */
+@media (max-width: 1024px) {
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]):not([type=hidden]),
+  select, textarea { min-height: 44px; }
+  html.modal-aberto, html.modal-aberto body { overflow: hidden; }
+  .modal-overlay { overscroll-behavior: contain; }
+}
+@media (max-width: 640px) {
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]):not([type=hidden]),
+  select, textarea { font-size: 16px !important; }
+
+  /* um campo por linha */
+  .ncontrato-linha2 { flex-direction: column; gap: 0; }
+  .proposta-form > * { grid-column: auto !important; }
+  :is(.modal-overlay, .conteudo-area) [style*="display:flex"]:has(> :is(input, select, textarea):not([type=checkbox]):not([type=radio]), > div > :is(input, select, textarea):not([type=checkbox]):not([type=radio])),
+  :is(.modal-overlay, .conteudo-area) [style*="display: flex"]:has(> :is(input, select, textarea):not([type=checkbox]):not([type=radio]), > div > :is(input, select, textarea):not([type=checkbox]):not([type=radio])) {
+    flex-wrap: wrap !important;
+  }
+  :is(.modal-overlay, .conteudo-area) :is([style*="display:flex"], [style*="display: flex"]):has(> :is(input, select, textarea):not([type=checkbox]):not([type=radio]), > div > :is(input, select, textarea):not([type=checkbox]):not([type=radio]))
+    > :is(input:not([type=checkbox]):not([type=radio]), select, textarea, div:has(> :is(input, select, textarea):not([type=checkbox]):not([type=radio]))) {
+    flex: 1 1 100% !important; width: 100% !important; max-width: none !important;
+  }
+  :is(.modal-overlay, .conteudo-area) :is([style*="display:flex"], [style*="display: flex"]):has(> :is(input, select, textarea):not([type=checkbox]):not([type=radio]), > div > :is(input, select, textarea):not([type=checkbox]):not([type=radio]))
+    > div > :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { width: 100% !important; box-sizing: border-box; }
+  :is(.modal-overlay, .conteudo-area) :is([style*="display:flex"], [style*="display: flex"]):has(> :is(input, select, textarea):not([type=checkbox]):not([type=radio]))
+    > button { flex: 1 1 0; min-height: 44px; }
+
+  /* janelas: folha de baixo */
+  .modal-overlay { padding: 0; align-items: flex-end; }
+  .modal-overlay > :is(.modal-drill-caixa, .ncontrato-modal-caixa, .aviso-modal-caixa, .confirm-modal-caixa) {
+    width: 100%; max-width: none !important; border-radius: 16px 16px 0 0; border-bottom: 0;
+    max-height: calc(100dvh - 8px - env(safe-area-inset-top)) !important;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .modal-overlay > .modal-drill-caixa { min-height: 0; }
+  .modal-overlay > .modal-drill-caixa > :not(.modal-drill-cabecalho):not(.modal-drill-busca) {
+    max-height: none !important; overflow-y: auto; flex: 0 1 auto; min-height: 0; overscroll-behavior: contain;
+  }
+  .modal-overlay > :is(.ncontrato-modal-caixa, .aviso-modal-caixa) {
+    overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+  /* titulo com o X preso no topo enquanto o formulario rola */
+  .modal-overlay > :is(.ncontrato-modal-caixa, .aviso-modal-caixa) > h3 {
+    position: sticky; top: -20px; z-index: 2; background: var(--surface);
+    margin: -20px -20px 12px; padding: 10px 10px 10px 20px; border-bottom: 1px solid var(--line);
+  }
+  .modal-drill-cabecalho { padding: 8px 10px 8px 20px; }
+  .confirm-modal-acoes, .aviso-modal-acoes, .ncontrato-acoes { flex-wrap: wrap; }
+  .confirm-modal-acoes > button, .aviso-modal-acoes > button, .ncontrato-acoes > button { flex: 1 1 0; min-height: 44px; }
+}

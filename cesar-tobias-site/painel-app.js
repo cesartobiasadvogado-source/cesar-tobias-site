@@ -225,6 +225,8 @@
       var novo = abertos.filter(function (el) { return !anteriores.includes(el); }).pop();
       var proximo = novo || (abertos.includes(ativo) ? ativo : abertos[abertos.length - 1]) || null;
       anteriores = abertos;
+      // trava a rolagem do fundo enquanto ha janela aberta (o CSS so aplica ate 1024px)
+      document.documentElement.classList.toggle('modal-aberto', abertos.length > 0);
       if (proximo === ativo) return;
       var anterior = ativo;
       restaurarFundo();
