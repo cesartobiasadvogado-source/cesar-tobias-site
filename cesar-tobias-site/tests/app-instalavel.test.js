@@ -66,8 +66,10 @@ const limpa = (c) => /^vj_aparelho=; /.test(c) && /Max-Age=0;/.test(c);
     assert(paginas.length >= 26);
     paginas.forEach((f) => ['/painel.webmanifest', '/icone-app-180.png', 'id="gate-manter"', 'id="hdr-btn-aparelhos"', "localStorage.getItem('painel_manter_conectado')"].forEach((x) => assert(ler(f).includes(x), f + ': ' + x)));
   });
-  await t('nenhum service worker: dado de cliente nao fica guardado no aparelho', async () => {
-    assert(!ler('painel-app.js').includes('serviceWorker'));
+  await t('service worker so recebe notificacao: nao intercepta paginas nem guarda dado de cliente no aparelho', async () => {
+    const eventos = [...ler('painel-sw.js').matchAll(/addEventListener\('(\w+)'/g)].map((m) => m[1]).sort();
+    assert.deepStrictEqual(eventos, ['activate', 'install', 'notificationclick', 'push']);
+    assert(!/caches\b|indexedDB|importScripts/.test(ler('painel-sw.js')));
   });
   process.exit(falhas ? 1 : 0);
 })();

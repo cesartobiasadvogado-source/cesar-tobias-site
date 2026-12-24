@@ -1928,6 +1928,10 @@
   .aparelho-linha { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
   .aparelho-uso { font-size: 12.5px; color: var(--ink-soft); margin-top: 2px; }
   #aparelhos-encerrar-outros { margin-top: 14px; }
+  .aviso-modal-caixa .notificacao-opcao { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 9px 0; font-weight: 400; font-size: 13.5px; line-height: 1.45; color: var(--ink-soft); cursor: pointer; }
+  .notificacao-opcao strong { color: var(--ink); }
+  .aviso-modal-caixa .notificacao-opcao input { flex: none; width: auto; margin: 3px 0 0; }
+  .notificacao-botoes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
   @media (max-width: 1024px) { .aparelhos-caixa button { min-height: 44px; } #aparelhos-encerrar-outros { width: 100%; } }
 
 /* CAIXAS DE SELECAO (todas as telas do painel). O visual padrao do navegador nao aparece mais em lugar nenhum:

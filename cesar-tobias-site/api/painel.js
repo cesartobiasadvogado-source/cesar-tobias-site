@@ -341,6 +341,34 @@ module.exports = async (req, res) => {
     return;
   }
 
+  // Notificacoes no celular: so para o proprio aparelho da sessao. Sem as chaves VAPID na Vercel, a tela esconde o recurso.
+  if (acao === 'notificacoes') {
+    if (req.method !== 'POST' || ['status', 'ligar', 'desligar', 'preferencias', 'teste'].indexOf(corpo.op) === -1) {
+      res.status(400).json({ erro: 'Operacao invalida.' });
+      return;
+    }
+    if (!process.env.VAPID_PUBLICA || !process.env.VAPID_PRIVADA) {
+      res.status(200).json({ disponivel: false });
+      return;
+    }
+    const envio = { op: corpo.op };
+    ['endpoint', 'p256dh', 'auth'].forEach(function (c) { if (typeof corpo[c] === 'string') envio[c] = corpo[c].slice(0, 1000); });
+    ['resumo', 'movimentacoes', 'audiencias'].forEach(function (c) { if (typeof corpo[c] === 'boolean') envio[c] = corpo[c]; });
+    try {
+      const resposta = await fetch(base + '?action=painel_notificacoes&token=' + encodeURIComponent(tokenSessao), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(envio)
+      });
+      const dados = await resposta.json();
+      if (resposta.status === 200) { dados.disponivel = true; dados.chave_publica = process.env.VAPID_PUBLICA; }
+      res.status(resposta.status).json(dados);
+    } catch (e) {
+      res.status(502).json({ erro: 'Erro de conexao ao consultar as notificacoes.' });
+    }
+    return;
+  }
+
   // Verificacao em duas etapas do proprio usuario logado: status, iniciar, confirmar, desativar.
   if (acao === 'seguranca_2fa') {
     if (req.method !== 'POST') {

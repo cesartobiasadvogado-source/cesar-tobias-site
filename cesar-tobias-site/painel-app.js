@@ -402,6 +402,7 @@
     saidaEmCurso = fetch('/api/painel?acao=sessao_sair', { method: 'POST', cache: 'no-store', keepalive: true,
       headers: { 'Authorization': 'Bearer ' + (sessionStorage.getItem('painel_token') || ''), 'Content-Type': 'application/json' }, body: '{}' }).catch(function () {});
     localStorage.removeItem('painel_manter_conectado');
+    esquecerNotificacoes();
     sessionStorage.removeItem('painel_token');
     document.documentElement.removeAttribute('data-tem-sessao');
     shell.classList.add('hidden');
@@ -18236,7 +18237,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
       overlay.id = 'aparelhos-overlay';
       overlay.className = 'modal-overlay hidden';
       overlay.innerHTML = '<div class="aviso-modal-caixa aparelhos-caixa"><h3>Aplicativo e aparelhos <button type="button" class="aviso-modal-fechar" aria-label="Fechar">✕</button></h3>' +
-        '<div id="aparelhos-instalar-area"></div><h4>Aparelhos conectados</h4><div id="aparelhos-lista" aria-live="polite"></div></div>';
+        '<div id="aparelhos-instalar-area"></div><div id="notificacoes-area" aria-live="polite"></div><h4>Aparelhos conectados</h4><div id="aparelhos-lista" aria-live="polite"></div></div>';
       document.body.appendChild(overlay);
       var fechar = function () { overlay.classList.add('hidden'); };
       overlay.querySelector('.aviso-modal-fechar').addEventListener('click', fechar);
@@ -18253,6 +18254,148 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     });
     overlay.classList.remove('hidden');
     carregarAparelhos();
+    carregarNotificacoes();
+  }
+
+  // ---- notificacoes no celular ----
+  // A marca local guarda so as preferencias, para religar sozinho quando o celular troca o endereco ou a pessoa entra de novo.
+  var MARCA_NOTIFICACOES = 'painel_notificacoes';
+  var OPCOES_NOTIFICACAO = [
+    ['resumo', 'Resumo do dia', 'Pela manhã: prazos, tarefas e audiências.'],
+    ['movimentacoes', 'Movimentação nova', 'Intimações e andamentos, das 7h às 21h. Os da noite chegam pela manhã.'],
+    ['audiencias', 'Audiência chegando', 'De 45 minutos a duas horas antes.']
+  ];
+
+  function podeNotificar() {
+    return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  }
+
+  function apiNotificacoes(op, extra) {
+    return apiPostJson('/api/painel?acao=notificacoes', Object.assign({ op: op }, extra || {}));
+  }
+
+  // recriar: joga fora o endereco antigo (o servidor ja o descartou) e pede outro ao navegador.
+  function inscreverAparelho(chavePublica, preferencias, recriar) {
+    var base64 = chavePublica.replace(/-/g, '+').replace(/_/g, '/');
+    var chave = Uint8Array.from(atob(base64 + '='.repeat((4 - base64.length % 4) % 4)), function (c) { return c.charCodeAt(0); });
+    return navigator.serviceWorker.register('/painel-sw.js', { scope: '/painel' })
+      .then(function () { return navigator.serviceWorker.ready; })
+      .then(function (registro) {
+        return registro.pushManager.getSubscription().then(function (atual) {
+          if (atual && !recriar) return atual;
+          return (atual ? atual.unsubscribe() : Promise.resolve()).then(function () {
+            return registro.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chave });
+          });
+        });
+      })
+      .then(function (inscricao) {
+        var dados = inscricao.toJSON();
+        return apiNotificacoes('ligar', Object.assign({}, preferencias, { endpoint: dados.endpoint, p256dh: dados.keys.p256dh, auth: dados.keys.auth }))
+          .then(function (resposta) { lembrarNotificacoes(resposta.preferencias, dados.endpoint); return resposta; });
+      });
+  }
+
+  function lembrarNotificacoes(preferencias, endpoint) {
+    localStorage.setItem(MARCA_NOTIFICACOES, JSON.stringify({ preferencias: preferencias, endpoint: endpoint || (lerMarcaNotificacoes() || {}).endpoint }));
+  }
+
+  function lerMarcaNotificacoes() {
+    try { return JSON.parse(localStorage.getItem(MARCA_NOTIFICACOES)); } catch (e) { return null; }
+  }
+
+  function esquecerNotificacoes() {
+    localStorage.removeItem(MARCA_NOTIFICACOES);
+    sessionStorage.removeItem('painel_notificacoes_conferidas');
+    if (!podeNotificar()) return;
+    navigator.serviceWorker.getRegistration('/painel').then(function (r) { return r && r.pushManager.getSubscription(); })
+      .then(function (s) { if (s) return s.unsubscribe(); }).catch(function () {});
+  }
+
+  // Uma vez por abertura, e so para quem ja ativou: confere se o servidor ainda tem este aparelho.
+  function conferirNotificacoes() {
+    var marca = lerMarcaNotificacoes();
+    if (!marca || !podeNotificar() || Notification.permission !== 'granted' || sessionStorage.getItem('painel_notificacoes_conferidas')) return;
+    setTimeout(function () {
+      if (!sessionStorage.getItem('painel_token') || !lerMarcaNotificacoes()) return;
+      sessionStorage.setItem('painel_notificacoes_conferidas', '1');
+      apiNotificacoes('status').then(function (estado) {
+        if (!estado.disponivel || !estado.aparelho_conectado) return;
+        return navigator.serviceWorker.getRegistration('/painel').then(function (r) { return r && r.pushManager.getSubscription(); }).then(function (atual) {
+          if (estado.ligado && atual && atual.endpoint === marca.endpoint) return;
+          return inscreverAparelho(estado.chave_publica, marca.preferencias, !estado.ligado);
+        });
+      }).catch(function () {});
+    }, 3000);
+  }
+
+  function carregarNotificacoes() {
+    var area = document.getElementById('notificacoes-area');
+    var titulo = '<h4>Notificações</h4>';
+    area.innerHTML = '';
+    apiNotificacoes('status').then(function (estado) {
+      if (estado.disponivel) mostrarNotificacoes(estado);
+    }).catch(function () { area.innerHTML = titulo + '<p>Não foi possível consultar as notificações agora.</p>'; });
+
+    function explicar(texto) { area.innerHTML = titulo + '<p>' + texto + '</p>'; }
+
+    function mostrarNotificacoes(estado) {
+      if (!podeNotificar()) {
+        return explicar(ehIos() && !appInstalado() ? 'No iPhone e no iPad, as notificações funcionam depois de instalar o Vero na tela de início, como explicado acima.' : 'Este navegador não oferece notificações.');
+      }
+      if (!estado.aparelho_conectado) {
+        return explicar(campoManter && (appInstalado() || window.innerWidth <= 1024)
+          ? 'Para receber notificações, saia e entre de novo com <strong>Manter conectado neste aparelho</strong> marcado.'
+          : 'As notificações funcionam no celular ou com o Vero instalado neste computador.');
+      }
+      if (Notification.permission === 'denied') {
+        return explicar('As notificações do Vero estão bloqueadas neste aparelho. Libere nos ajustes do aparelho, em Notificações, e volte aqui.');
+      }
+      if (!estado.ligado) {
+        area.innerHTML = titulo + '<p>Receba avisos de prazos, movimentações e audiências. Por sigilo, a mensagem mostra só quantidades e horários, sem nomes nem números de processo.</p>' +
+          '<button type="button" class="btn-conexao" id="notificacoes-ativar">Ativar notificações</button>';
+        document.getElementById('notificacoes-ativar').addEventListener('click', function () {
+          var botao = this;
+          botao.disabled = true;
+          botao.textContent = 'Ativando...';
+          // o pedido de permissao precisa sair direto do toque
+          Promise.resolve(Notification.requestPermission()).then(function (permissao) {
+            if (permissao !== 'granted') return mostrarNotificacoes(estado);
+            return inscreverAparelho(estado.chave_publica, {}, true).then(mostrarNotificacoes);
+          }).catch(function () {
+            mostrarNotificacoes(estado);
+            mostrarAviso('Não foi possível ativar agora. Tente de novo.');
+          });
+        });
+        return;
+      }
+      area.innerHTML = titulo + OPCOES_NOTIFICACAO.map(function (o) {
+        return '<label class="notificacao-opcao"><input type="checkbox" data-notificacao="' + o[0] + '"' + (estado.preferencias[o[0]] ? ' checked' : '') + '><span><strong>' + o[1] + '</strong><br>' + o[2] + '</span></label>';
+      }).join('') + '<div class="notificacao-botoes"><button type="button" class="btn-conexao-secundario" id="notificacoes-teste">Enviar teste</button>' +
+        '<button type="button" class="btn-remover" id="notificacoes-desligar">Desativar</button></div>';
+      area.querySelectorAll('[data-notificacao]').forEach(function (caixa) {
+        caixa.addEventListener('change', function () {
+          var mudanca = {};
+          mudanca[caixa.getAttribute('data-notificacao')] = caixa.checked;
+          caixa.disabled = true;
+          apiNotificacoes('preferencias', mudanca).then(function (r) { lembrarNotificacoes(r.preferencias); })
+            .catch(function () { caixa.checked = !caixa.checked; mostrarAviso('Não foi possível salvar agora. Tente de novo.'); })
+            .then(function () { caixa.disabled = false; });
+        });
+      });
+      document.getElementById('notificacoes-teste').addEventListener('click', function () {
+        var botao = this;
+        botao.disabled = true;
+        apiNotificacoes('teste').then(function () { botao.textContent = 'Teste enviado'; })
+          .catch(function () { mostrarAviso('O teste não foi entregue. Desative e ative as notificações de novo.'); })
+          .then(function () { botao.disabled = false; });
+      });
+      document.getElementById('notificacoes-desligar').addEventListener('click', function () {
+        var botao = this;
+        botao.disabled = true;
+        apiNotificacoes('desligar').then(function (r) { esquecerNotificacoes(); mostrarNotificacoes(r); })
+          .catch(function () { botao.disabled = false; mostrarAviso('Não foi possível desativar agora. Tente de novo.'); });
+      });
+    }
   }
 
   function carregarAparelhos() {
@@ -18342,6 +18485,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
           localStorage.removeItem('painel_usuario_lembrado');
         }
         carregarDados();
+        conferirNotificacoes();
       })
       .catch(function () {
         gateError.textContent = 'Não foi possível entrar agora. Tente novamente.';
@@ -18361,12 +18505,12 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
   wireAparelhos();
 
   var tokenSalvo = sessionStorage.getItem('painel_token');
-  if (tokenSalvo) carregarDados();
+  if (tokenSalvo) { carregarDados(); conferirNotificacoes(); }
   else if (localStorage.getItem('painel_manter_conectado') === '1') abrirComAparelho();
 
   function abrirComAparelho() {
     retomarSessao().then(function (resultado) {
-      if (resultado === 'ok') { carregarDados(); return; }
+      if (resultado === 'ok') { carregarDados(); conferirNotificacoes(); return; }
       document.documentElement.removeAttribute('data-tem-sessao');
       var carregando = document.getElementById('carregando-inicial');
       if (carregando) carregando.classList.add('hidden');
