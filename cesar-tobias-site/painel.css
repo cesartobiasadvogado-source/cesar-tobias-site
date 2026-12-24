@@ -1942,7 +1942,6 @@ select:not([multiple]) {
 select:not([multiple]):hover:not(:disabled) { border-color: var(--accent) !important; }
 select:not([multiple]):focus-visible { outline: none; border-color: var(--accent) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
 select:disabled { opacity: .6; cursor: not-allowed; }
-.procoab-cliente-select { width: 100%; min-width: 190px; max-width: 320px !important; }
 /* A lista que abre: no computador, Chrome e Edge novos deixam desenhar; nos outros navegadores e no celular continua a
    lista do proprio aparelho (no iPhone, a roleta), que e a mais facil de usar com o dedo. */
 @media (hover: hover) and (pointer: fine) and (min-width: 1025px) {
@@ -1962,3 +1961,24 @@ select:disabled { opacity: .6; cursor: not-allowed; }
     select:not([multiple]) option::checkmark { order: 1; margin-left: auto; padding-left: 12px; font-size: 12px; }
   }
 }
+
+/* Importar pela OAB: um cartao por processo, com as partes como botoes */
+.procoab-cartao { display: flex; gap: 14px; align-items: flex-start; border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; margin-top: 12px; background: var(--surface); }
+.procoab-cartao.pendente { border-color: var(--warn); }
+.procoab-cartao.hidden { display: none; }
+.procoab-check { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--accent-fill); }
+.procoab-dados { flex: 1; min-width: 0; }
+.procoab-topo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; font-size: 14px; color: var(--ink); }
+.procoab-sub { font-size: 12px; color: var(--ink-faint); margin-top: 2px; }
+.procoab-pergunta { font-size: 12.5px; color: var(--ink-soft); margin: 10px 0 6px; }
+.procoab-partes { display: flex; flex-wrap: wrap; gap: 8px; }
+.procoab-parte { max-width: 100%; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--ink-soft); padding: 7px 14px; min-height: 34px; font: 500 12.5px var(--font-body); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.procoab-parte:hover:not(:disabled) { border-color: var(--accent); color: var(--ink); }
+.procoab-parte[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.procoab-parte[aria-pressed="true"]::before { content: "✓ "; }
+.procoab-parte:disabled { cursor: default; opacity: .65; }
+.procoab-outro { border-style: dashed; }
+.procoab-outro-nome { display: block; width: 100%; box-sizing: border-box; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); font: 13px var(--font-body); }
+.procoab-outro-caixa { max-width: 420px; margin-top: 10px; }
+.procoab-outro-caixa.hidden { display: none; }
+@media (max-width: 1024px) { .procoab-parte { min-height: 44px; border-radius: 22px; } .procoab-check { width: 24px; height: 24px; } }

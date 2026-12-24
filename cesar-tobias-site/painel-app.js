@@ -16018,6 +16018,52 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
       .catch(function () { /* aviso e so um "plus" -- se falhar, nao atrapalha a lista principal */ });
   }
 
+  // CLIENTE-OAB:inicio -- quem e o cliente em cada processo achado pela OAB. A base do CNJ nao diz: devolve as partes de
+  // cada polo, as vezes com o nome repetido em iniciais, e as vezes com o proprio advogado entre elas.
+  function _palavrasNome(nome) { return normalizarBusca(nome).split(/[^a-z0-9]+/).filter(Boolean); }
+  function _soIniciais(nome) { var p = _palavrasNome(nome); return p.length > 1 && p.every(function (x) { return x.length === 1; }); }
+  function _iniciaisDe(nome) {
+    return _soIniciais(nome) ? _palavrasNome(nome).join('') : normalizarBusca(nome).split(/\s+/).filter(Boolean).map(function (x) { return x[0]; }).join('');
+  }
+  function _ehAdvogado(nome, advogado) {
+    var alvo = _palavrasNome(advogado), partes = _palavrasNome(nome), i = 0;
+    if (alvo.length < 2) return false;
+    partes.forEach(function (x) { if (x === alvo[i]) i += 1; });
+    return i === alvo.length;
+  }
+
+  // Devolve [{ partes: [{nome, voce}], sugerido, situacao: 'pronto' | 'confira' | 'falta' }], um por processo.
+  function sugerirClientesOab(processos, advogado, cadastrados) {
+    var nomesDe = function (texto) { return String(texto || '').split(' / ').map(function (n) { return n.trim(); }).filter(Boolean); };
+    var chave = function (n) { return _palavrasNome(n).join(' '); };
+    var jaCliente = {}, iniciaisAdv = {};
+    (cadastrados || []).forEach(function (n) { jaCliente[chave(n)] = true; });
+    if (_palavrasNome(advogado).length > 2) iniciaisAdv[_iniciaisDe(advogado)] = true;
+    processos.forEach(function (p) {
+      nomesDe(p.polo_ativo).concat(nomesDe(p.polo_passivo)).forEach(function (n) { if (!_soIniciais(n) && _ehAdvogado(n, advogado)) iniciaisAdv[_iniciaisDe(n)] = true; });
+    });
+    return processos.map(function (p) {
+      var ativo = nomesDe(p.polo_ativo), todos = ativo.concat(nomesDe(p.polo_passivo)), vistos = {}, completas = {};
+      todos.forEach(function (n) { if (!_soIniciais(n)) completas[_iniciaisDe(n)] = true; });
+      var partes = todos.filter(function (n) {
+        if (vistos[chave(n)] || (_soIniciais(n) && completas[_iniciaisDe(n)])) return false;
+        return (vistos[chave(n)] = true);
+      }).map(function (n) {
+        return { nome: n, voce: _soIniciais(n) ? !!iniciaisAdv[_iniciaisDe(n)] : _ehAdvogado(n, advogado), ativo: ativo.indexOf(n) !== -1 };
+      });
+      partes.sort(function (a, b) { return (a.voce ? 1 : 0) - (b.voce ? 1 : 0); });      // o advogado vai para o fim
+      var candidatos = partes.filter(function (x) { return !x.voce && !_soIniciais(x.nome); });
+      var conhecidos = candidatos.filter(function (x) { return jaCliente[chave(x.nome)]; });
+      if (conhecidos.length === 1) return { partes: partes, sugerido: conhecidos[0].nome, situacao: 'pronto' };
+      if (!candidatos.length) return { partes: partes, sugerido: '', situacao: 'falta' };
+      // Sem cliente ja cadastrado, o polo ativo e so um palpite quando ha mais de uma parte: pede conferencia.
+      var palpite = candidatos.filter(function (x) { return x.ativo; })[0] || candidatos[0];
+      var outras = partes.filter(function (x) { return !x.voce && x !== palpite; });
+      return { partes: partes, sugerido: palpite.nome, situacao: outras.length || !palpite.ativo ? 'confira' : 'pronto' };
+    });
+  }
+  // CLIENTE-OAB:fim
+
   function wireImportarOab(dados) {
     var btnBuscar = document.getElementById('procoab-btn-buscar');
     if (!btnBuscar) return;
@@ -16027,25 +16073,30 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     if (dados.oab_numero) inputNumero.value = dados.oab_numero;
     if (dados.oab_uf) inputUf.value = dados.oab_uf;
 
-    function linhaResultado(p, indice) {
-      var opcoesCliente = [];
-      (p.polo_ativo || '').split(' / ').forEach(function (n) { if (n.trim()) opcoesCliente.push(n.trim()); });
-      (p.polo_passivo || '').split(' / ').forEach(function (n) { if (n.trim()) opcoesCliente.push(n.trim()); });
-      var selectCliente = '<select class="procoab-cliente-select" data-indice="' + indice + '">' +
-        opcoesCliente.map(function (n) { return '<option value="' + esc(n) + '">' + esc(n) + '</option>'; }).join('') +
-        '</select>';
-      // data-busca junta tudo que aparece na linha (sem acento, minusculo) pra o filtro de texto
-      // achar por numero do processo, classe, tribunal ou nome de qualquer uma das partes.
-      var textoBusca = normalizarBusca([p.numero_cnj, p.classe_processual, p.tribunal, p.polo_ativo, p.polo_passivo]
-        .filter(Boolean).join(' '));
-      return '<tr data-busca="' + esc(textoBusca) + '">' +
-        '<td><input type="checkbox" class="procoab-check" data-indice="' + indice + '" checked></td>' +
-        '<td>' + esc(p.numero_cnj || '—') + '<div style="font-size:11px;color:var(--ink-faint);">' + esc(p.classe_processual || '') + '</div></td>' +
-        '<td>' + esc(p.tribunal || '—') + '</td>' +
-        '<td>' + esc(p.polo_ativo || '—') + '</td>' +
-        '<td>' + esc(p.polo_passivo || '—') + '</td>' +
-        '<td>' + selectCliente + '</td>' +
-        '</tr>';
+    var CHIPS_OAB = { pronto: ['good', 'Pronto'], confira: ['warn', 'Confira o cliente'], falta: ['warn', 'Escolha o cliente'],
+      importado: ['good', 'Importado'], existia: ['neutral', 'Já estava cadastrado'], falhou: ['crit', 'Não importou'] };
+    var clientesOab = apiGetJson('/api/painel?acao=clientes')
+      .then(function (d) { return (d.clientes || []).map(function (c) { return c.nome; }); })
+      .catch(function () { return []; });      // sem a lista, so a sugestao fica menos certa
+
+    function cartaoResultado(p, indice, escolha) {
+      // data-busca junta tudo que aparece no cartao (sem acento, minusculo) pro filtro de texto achar por numero do
+      // processo, classe, tribunal ou nome de qualquer uma das partes.
+      var textoBusca = normalizarBusca([p.numero_cnj, p.classe_processual, p.tribunal, p.polo_ativo, p.polo_passivo].filter(Boolean).join(' '));
+      return '<div class="procoab-cartao" data-busca="' + esc(textoBusca) + '" data-indice="' + indice + '">' +
+        '<input type="checkbox" class="procoab-check" data-indice="' + indice + '" aria-label="Importar o processo ' + esc(p.numero_cnj || '') + '">' +
+        '<div class="procoab-dados">' +
+          '<div class="procoab-topo"><strong>' + esc(p.numero_cnj || '—') + '</strong><span class="procoab-situacao"></span></div>' +
+          '<div class="procoab-sub">' + esc([p.tribunal, p.classe_processual].filter(Boolean).join(' · ')) + '</div>' +
+          '<div class="procoab-pergunta" id="procoab-pergunta-' + indice + '">Quem é o seu cliente?</div>' +
+          '<div class="procoab-partes" role="group" aria-labelledby="procoab-pergunta-' + indice + '">' +
+            escolha.partes.map(function (x) {
+              return '<button type="button" class="procoab-parte" data-cliente="' + esc(x.nome) + '" aria-pressed="false">' + esc(x.nome) + (x.voce ? ' (você)' : '') + '</button>';
+            }).join('') +
+            '<button type="button" class="procoab-parte procoab-outro" data-outro="1" aria-pressed="false">Outro nome</button>' +
+          '</div>' +
+          '<div class="procoab-outro-caixa hidden"><input type="text" class="procoab-outro-nome" maxlength="200" list="procoab-clientes" placeholder="Nome completo do cliente" aria-label="Nome completo do cliente" autocomplete="off"></div>' +
+        '</div></div>';
     }
 
     btnBuscar.addEventListener('click', function () {
@@ -16068,6 +16119,15 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
             resultadoDiv.innerHTML = '<div class="empty-state"><div class="msg">Nenhum processo com comunicação recente encontrado pra essa OAB.</div></div>';
             return;
           }
+          return clientesOab.then(function (cadastrados) { mostrarResultado(processos, cadastrados); });
+        })
+        .catch(function (e) {
+          btnBuscar.disabled = false; btnBuscar.textContent = 'Buscar processos';
+          erroDiv.innerHTML = '<div class="aviso-tenant">' + esc(e.message || 'Não foi possível buscar agora. Tente de novo.') + '</div>';
+        });
+
+      function mostrarResultado(processos, cadastrados) {
+          var escolhas = sugerirClientesOab(processos, dados.nome_advogado || '', cadastrados);
           resultadoDiv.innerHTML =
             '<div style="margin-top:14px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">' +
               '<input type="text" id="procoab-filtro" class="conexao-input" style="margin-bottom:0; max-width:280px;" ' +
@@ -16078,16 +16138,13 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
               '<button type="button" id="procoab-desmarcar-todos" class="btn-conexao-secundario" style="padding:8px 12px; font-size:12.5px;">Desmarcar todos</button>' +
               '<span id="procoab-contador" style="font-size:12.5px; color:var(--ink-soft); margin-left:auto;"></span>' +
             '</div>' +
-            '<div class="table-scroll" style="margin-top:10px;"><table><thead><tr>' +
-              '<th></th><th>Processo</th><th>Tribunal</th><th>Polo ativo</th><th>Polo passivo</th><th>Cliente (confirme)</th>' +
-            '</tr></thead><tbody>' +
-            processos.map(linhaResultado).join('') +
-            '</tbody></table></div>' +
+            '<datalist id="procoab-clientes">' + cadastrados.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>' +
+            processos.map(function (p, indice) { return cartaoResultado(p, indice, escolhas[indice]); }).join('') +
             '<div style="margin-top:12px;"><button id="procoab-btn-importar" style="padding:9px 16px;border:none;' +
               'border-radius:7px;background:var(--good);color:#fff;font-size:13px;font-weight:600;cursor:pointer;">Importar selecionados</button>' +
               '<span id="procoab-status-importar" style="margin-left:10px;font-size:12.5px;color:var(--ink-soft);"></span></div>';
 
-          var todasLinhas = Array.prototype.slice.call(resultadoDiv.querySelectorAll('tbody tr'));
+          var todasLinhas = Array.prototype.slice.call(resultadoDiv.querySelectorAll('.procoab-cartao'));
           var todosChecks = Array.prototype.slice.call(resultadoDiv.querySelectorAll('.procoab-check'));
           var campoFiltro = document.getElementById('procoab-filtro');
           var contadorEl = document.getElementById('procoab-contador');
@@ -16096,12 +16153,48 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
             return todasLinhas.filter(function (tr) { return !tr.classList.contains('hidden'); });
           }
           function checkDaLinha(tr) { return tr.querySelector('.procoab-check'); }
+          var encerradas = { importado: 1, existia: 1 };
+          function pintar(indice) {
+            var cartao = todasLinhas[indice], e = escolhas[indice], chip = CHIPS_OAB[e.situacao], fim = !!encerradas[e.situacao];
+            cartao.classList.toggle('pendente', e.situacao === 'falta');
+            cartao.querySelector('.procoab-situacao').innerHTML = '<span class="chip ' + chip[0] + '">' + chip[1] + '</span>';
+            cartao.querySelectorAll('.procoab-parte').forEach(function (b) {
+              b.setAttribute('aria-pressed', String(b.hasAttribute('data-outro') ? !!e.outro : !e.outro && !!e.sugerido && b.getAttribute('data-cliente') === e.sugerido));
+              b.disabled = fim;
+            });
+            var campo = cartao.querySelector('.procoab-outro-nome'), check = checkDaLinha(cartao);
+            cartao.querySelector('.procoab-outro-caixa').classList.toggle('hidden', !e.outro); campo.disabled = fim;
+            check.disabled = fim || !e.sugerido;      // sem cliente escolhido nao da pra importar
+            if (check.disabled) check.checked = false;
+          }
+          function escolher(indice, nome, outro) {
+            var e = escolhas[indice], tinha = !!e.sugerido;
+            e.sugerido = nome; e.outro = outro; e.situacao = nome ? 'pronto' : 'falta';
+            pintar(indice);
+            if (nome && !tinha) checkDaLinha(todasLinhas[indice]).checked = true;
+            atualizarContador();
+          }
           function atualizarContador() {
             var marcados = todosChecks.filter(function (c) { return c.checked; }).length;
+            var quantos = function (s) { return escolhas.filter(function (e) { return e.situacao === s; }).length; };
             var visiveis = linhasVisiveis().length;
-            contadorEl.textContent = marcados + ' de ' + todosChecks.length + ' selecionado(s)' +
-              (visiveis < todasLinhas.length ? ' · ' + visiveis + ' visível(is) com o filtro' : '');
+            contadorEl.textContent = [marcados + ' de ' + todosChecks.length + ' selecionado(s)',
+              quantos('confira') ? quantos('confira') + ' para conferir' : '', quantos('falta') ? quantos('falta') + ' sem cliente' : '',
+              visiveis < todasLinhas.length ? visiveis + ' visível(is) com o filtro' : ''].filter(Boolean).join(' · ');
+            document.getElementById('procoab-btn-importar').textContent = marcados ? 'Importar ' + marcados + (marcados === 1 ? ' processo' : ' processos') : 'Importar selecionados';
           }
+          todasLinhas.forEach(function (cartao, indice) {
+            pintar(indice);
+            var check = checkDaLinha(cartao); check.checked = !check.disabled;
+            cartao.addEventListener('click', function (ev) {
+              var b = ev.target.closest('.procoab-parte');
+              if (!b) return;
+              var campo = cartao.querySelector('.procoab-outro-nome');
+              if (b.hasAttribute('data-outro')) { escolher(indice, campo.value.trim(), true); campo.focus(); }
+              else escolher(indice, b.getAttribute('data-cliente'), false);
+            });
+            cartao.querySelector('.procoab-outro-nome').addEventListener('input', function () { escolher(indice, this.value.trim(), true); });
+          });
 
           campoFiltro.addEventListener('input', function () {
             var termo = normalizarBusca(campoFiltro.value.trim());
@@ -16113,7 +16206,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
           });
 
           document.getElementById('procoab-marcar-visiveis').addEventListener('click', function () {
-            linhasVisiveis().forEach(function (tr) { checkDaLinha(tr).checked = true; });
+            linhasVisiveis().forEach(function (tr) { var c = checkDaLinha(tr); c.checked = !c.disabled; });
             atualizarContador();
           });
           document.getElementById('procoab-desmarcar-visiveis').addEventListener('click', function () {
@@ -16121,7 +16214,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
             atualizarContador();
           });
           document.getElementById('procoab-marcar-todos').addEventListener('click', function () {
-            todosChecks.forEach(function (c) { c.checked = true; });
+            todosChecks.forEach(function (c) { c.checked = !c.disabled; });
             atualizarContador();
           });
           document.getElementById('procoab-desmarcar-todos').addEventListener('click', function () {
@@ -16152,6 +16245,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
             function importarProximo(pos) {
               if (pos >= linhasSelecionadas.length) {
                 btnImportar.disabled = false;
+                atualizarContador();
                 // "pula os repetidos e segue com os demais" -- cada linha e uma chamada
                 // independente (uma por processo selecionado), entao um 409 numa nao interrompe
                 // as seguintes; o resumo final separa "ja existia" de falha de verdade, em vez de
@@ -16165,27 +16259,23 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
               }
               var indice = parseInt(linhasSelecionadas[pos].getAttribute('data-indice'), 10);
               var p = processos[indice];
-              var selectEl = document.querySelector('.procoab-cliente-select[data-indice="' + indice + '"]');
-              var clienteEscolhido = selectEl ? selectEl.value : '';
+              var clienteEscolhido = escolhas[indice].sugerido;
+              var marcar = function (situacao) { escolhas[indice].situacao = situacao; pintar(indice); };
               statusEl.textContent = 'Importando ' + (pos + 1) + ' de ' + total + '...';
               apiPostJson('/api/painel?acao=processo_manual_criar', {
                 cliente_nome: clienteEscolhido, numero_cnj: p.numero_cnj, tribunal: p.tribunal,
                 classe_processual: p.classe_processual, orgao_julgador: p.orgao_julgador,
                 origem: 'oab',
               })
-                .then(function () { concluidos += 1; importarProximo(pos + 1); })
+                .then(function () { concluidos += 1; marcar('importado'); importarProximo(pos + 1); })
                 .catch(function (e) {
-                  if (e.status === 409) jaExistiam += 1; else falhas += 1;
+                  if (e.status === 409) { jaExistiam += 1; marcar('existia'); } else { falhas += 1; marcar('falhou'); }
                   importarProximo(pos + 1);
                 });
             }
             importarProximo(0);
           });
-        })
-        .catch(function (e) {
-          btnBuscar.disabled = false; btnBuscar.textContent = 'Buscar processos';
-          erroDiv.innerHTML = '<div class="aviso-tenant">' + esc(e.message || 'Não foi possível buscar agora. Tente de novo.') + '</div>';
-        });
+      }
     });
   }
 

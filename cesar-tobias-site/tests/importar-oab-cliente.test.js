@@ -1,0 +1,23 @@
+// Roda com: node tests/importar-oab-cliente.test.js
+const fs = require('fs'), path = require('path'), assert = require('assert');
+const js = fs.readFileSync(path.join(__dirname, '..', 'painel-app.js'), 'utf8');
+const norm = /function normalizarBusca[\s\S]*?\n  \}/.exec(js.replace(/\r/g, ''))[0];
+const bloco = js.slice(js.indexOf('// CLIENTE-OAB:inicio'), js.indexOf('// CLIENTE-OAB:fim'));
+const sugerir = new Function(norm + '\n' + bloco + '; return sugerirClientesOab;')();
+const ADV = 'José Modelo da Silva Prado';
+const um = (a, b, cad, adv) => sugerir([{ polo_ativo: a, polo_passivo: b }], adv || ADV, cad || [])[0];
+const nomes = (r) => r.partes.map((x) => x.nome);
+let r = um('JOSE MODELO DA SILVA PRADO / ANTONIA EXEMPLO', '');
+assert.deepStrictEqual([r.sugerido, r.situacao, r.partes[1].voce], ['ANTONIA EXEMPLO', 'pronto', true], 'advogado nunca e sugerido');
+r = um('JOSE MODELO DA SILVA PRADO', ''); assert.deepStrictEqual([r.sugerido, r.situacao], ['', 'falta'], 'nem quando esta sozinho');
+r = um('J. M. D. S. P. / T. R. M.', ''); assert.deepStrictEqual([r.sugerido, r.situacao, nomes(r)[0], r.partes[1].voce], ['', 'falta', 'T. R. M.', true]);
+r = um('ANA BEATRIZ LEAL / A.B.L.', 'LOJA DE PRESENTES S.A. / L.D.P.S.'); assert.deepStrictEqual(nomes(r), ['ANA BEATRIZ LEAL', 'LOJA DE PRESENTES S.A.'], 'iniciais repetidas somem');
+assert.deepStrictEqual([r.sugerido, r.situacao], ['ANA BEATRIZ LEAL', 'confira']);
+r = um('FULANO AUTOR', 'EMPRESA RÉ LTDA', ['Empresa Re Ltda']); assert.deepStrictEqual([r.sugerido, r.situacao], ['EMPRESA RÉ LTDA', 'pronto'], 'cliente ja cadastrado vence o polo ativo');
+r = um('KARINA TESTE', ''); assert.strictEqual(r.situacao, 'pronto');
+r = um('', 'EMPRESA RÉ LTDA'); assert.deepStrictEqual([r.sugerido, r.situacao], ['EMPRESA RÉ LTDA', 'confira']);
+r = um('JOSE MODELO DA SILVA PRADO / MARIA', '', [], 'José Prado'); assert.strictEqual(r.sugerido, 'MARIA', 'nome curto do advogado');
+r = um('MARIA DA SILVA', '', [], ''); assert.strictEqual(r.sugerido, 'MARIA DA SILVA');
+r = um('', ''); assert.strictEqual(r.situacao, 'falta');
+assert(!js.includes('procoab-cliente-select'));
+console.log('todos passaram');
