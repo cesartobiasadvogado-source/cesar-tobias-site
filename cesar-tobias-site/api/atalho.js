@@ -14,6 +14,15 @@ function responder(res, status, mensagem) {
   res.status(status).json({ ok: false, mensagem: mensagem });
 }
 
+// Diz o que ha de errado com o FORMATO da chave, sem nunca repetir o que chegou.
+function defeitoDaChave(chave) {
+  if (!chave) return 'A chave não chegou. Refaça o cabeçalho: à esquerda X-Atalho-Chave, à direita a sua chave.';
+  if (chave.indexOf('vja_') !== 0) return 'No lugar da chave chegou outro texto, com ' + chave.length + ' caracteres. A chave começa com vja_.';
+  if (/^vja_[A-Za-z0-9_-]{1,120}\.[A-Za-z0-9_-]{43}$/.test(chave)) return '';
+  const depoisDoPonto = chave.split('.').slice(1).join('.').length;
+  return 'A chave chegou errada: depois do ponto vieram ' + depoisDoPonto + ' caracteres e deveriam ser 43. Copie de novo pelo botão Copiar chave.';
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (!process.env.DASHBOARD_SECRET) return responder(res, 500, 'Configuração ausente no servidor.');
@@ -27,10 +36,10 @@ module.exports = async (req, res) => {
   }
   if (req.method !== acao.metodo) return responder(res, 405, 'Método errado: use ' + acao.metodo + '.');
 
-  const chave = String((req.headers || {})['x-atalho-chave'] || '').trim();
-  if (!/^vja_[A-Za-z0-9_-]{1,120}\.[A-Za-z0-9_-]{43}$/.test(chave)) {
-    return responder(res, 401, 'Chave ausente ou incompleta. Confira o cabeçalho X-Atalho-Chave.');
-  }
+  // Espacos, quebras de linha e caracteres invisiveis colados junto com a chave sao ignorados.
+  const chave = String((req.headers || {})['x-atalho-chave'] || '').replace(/[\s\u00ad\u200b-\u200f\ufeff]/g, '');
+  const defeito = defeitoDaChave(chave);
+  if (defeito) return responder(res, 401, defeito);
 
   const opcoes = { method: acao.metodo, headers: { 'X-Atalho-Chave': chave } };
   if (acao.metodo === 'POST') {

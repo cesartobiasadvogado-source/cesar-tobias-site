@@ -40,6 +40,15 @@ async function t(nome, fn) { try { await fn(); console.log('ok  ' + nome); } cat
       assert([400, 401].includes(r.status) && r.corpo.ok === false && r.corpo.mensagem && chamadas.length === 0, JSON.stringify(req));
     }
   });
+  await t('a recusa diz o que chegou, sem repetir a chave, e espacos colados sao ignorados', async () => {
+    const pedir = (k) => chamar(rota, { query: { acao: 'total' }, headers: k === null ? {} : { 'x-atalho-chave': k } });
+    assert((await pedir(null)).corpo.mensagem.includes('não chegou'));
+    assert((await pedir('Chave')).corpo.mensagem.includes('outro texto, com 5'));
+    const r = await pedir(CHAVE + 'bb');
+    assert(r.status === 401 && r.corpo.mensagem.includes('vieram 45') && !r.corpo.mensagem.includes('aaa') && chamadas.length === 0);
+    assert.strictEqual((await pedir(CHAVE.slice(0, 20) + '\n ' + CHAVE.slice(20) + '\u00ad')).status, 200);
+    assert.strictEqual(chamadas[0].opcoes.headers['X-Atalho-Chave'], CHAVE);
+  });
   await t('nenhuma outra acao passa por esta rota', async () => {
     for (const acao of ['gasto_listar', 'gasto_excluir', 'processo_manual_listar', 'atalho_chave_criar', 'dados', '', 'constructor', '__proto__']) {
       const r = await chamar(rota, { method: 'POST', query: { acao }, headers: { 'x-atalho-chave': CHAVE }, body: {} });
