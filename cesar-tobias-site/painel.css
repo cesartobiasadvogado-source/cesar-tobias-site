@@ -1903,6 +1903,11 @@
 .atalho-nova-caixa textarea { font-family: ui-monospace, Consolas, monospace; margin: 6px 0 10px; resize: none; overflow-wrap: anywhere; }
 .atalho-nova-caixa .atalho-texto { margin: 10px 0 0; }
 #modal-atalho .btn-conexao { margin-right: 0; }
+.parcela-quando { font-size: 11.5px; color: var(--ink-soft); margin-top: 3px; }
+.pagamento-pago { color: var(--good); }
+.pagamento-vencido { color: var(--crit); }
+.pagamento-valor { flex: none; font-size: 14px; color: var(--ink); font-variant-numeric: tabular-nums; }
+#modal-pagamentos-contrato .modal-drill-fechar { min-width: 44px; min-height: 44px; }
 .atalho-permissao { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 14px; line-height: 1.45; color: var(--ink-soft); cursor: pointer; }
 .atalho-permissao input { flex: none; width: 20px; height: 20px; margin: 0; }
 @media (max-width: 1024px) {

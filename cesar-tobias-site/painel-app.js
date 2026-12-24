@@ -7431,6 +7431,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         '<td data-rotulo="Parcelas">' + (c.num_parcelas || 1) + 'x</td>' +
         '<td data-rotulo="Status">' + statusChip + '</td>' +
         '<td class="cartao-acoes">' +
+          '<button type="button" class="btn-editar" data-pagamentos-contrato="' + c.id + '">Pagamentos</button> ' +
           '<button type="button" class="btn-editar" data-editar-contrato="' + c.id + '">Editar</button> ' +
           '<button type="button" class="btn-remover" data-excluir-contrato="' + c.id + '" data-excluir-contrato-nome="' + esc(c.nome_cliente) + '">Excluir</button>' +
         '</td></tr>';
@@ -7478,6 +7479,12 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     container.querySelectorAll('[data-excluir-exito]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         excluirRegistro('exito', btn.getAttribute('data-excluir-exito'), btn.getAttribute('data-excluir-contrato-nome'), btn);
+      });
+    });
+    container.querySelectorAll('[data-pagamentos-contrato]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var item = honorariosContratosCache.contratos.filter(function (c) { return String(c.id) === btn.getAttribute('data-pagamentos-contrato'); })[0];
+        if (item) abrirPagamentosContrato(item);
       });
     });
     container.querySelectorAll('[data-editar-contrato]').forEach(function (btn) {
@@ -7641,6 +7648,59 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     Aberta: '<span class="chip neutral">Aberta</span>',
   };
 
+  // PAGAMENTOS-CONTRATO:inicio -- quando cada parcela foi paga. O banco guarda uma data por parcela, a do ultimo
+  // pagamento; contratos vindos da planilha antiga e a entrada antiga (contratos.entrada_recebida) nao tem data.
+  function quandoPagouParcela(p) {
+    if (!(p.valor_pago > 0)) return '';
+    if (!p.data_pagamento) return 'data não registrada';
+    return (p.status === 'Paga' ? 'em ' : 'último pagamento em ') + fmtDataCurta(p.data_pagamento);
+  }
+
+  function pagamentosContratoHtml(contrato, todas) {
+    var parcelas = todas.filter(function (p) { return p.contrato_id === contrato.id; })
+      .sort(function (a, b) { return (a.numero_parcela || 0) - (b.numero_parcela || 0); });
+    var linhas = parcelas.map(function (p) {
+      var nome = p.numero_parcela === 0 ? 'Entrada' : 'Parcela ' + p.numero_parcela + (p.total_parcelas ? '/' + p.total_parcelas : '');
+      var situacao = p.status === 'Paga' ? 'Paga ' + quandoPagouParcela(p)
+        : (p.status === 'Vencida' ? 'Vencida' : 'Em aberto') + (p.valor_pago > 0 ? ', R$ ' + fmtMoeda(p.valor_pago) + ' já pago, ' + quandoPagouParcela(p) : '');
+      if (p.status === 'Paga' && !p.data_pagamento) situacao = 'Paga, data não registrada';
+      return { nome: nome, valor: p.valor_parcela, vence: p.data_vencimento, situacao: situacao, status: p.status };
+    });
+    if ((contrato.entrada_recebida || 0) > 0) {
+      linhas.unshift({ nome: 'Entrada', valor: contrato.entrada_recebida, vence: contrato.data_vencimento_entrada, situacao: 'Paga, data não registrada', status: 'Paga' });
+    }
+    if (!linhas.length) return '<p class="atalho-texto">Este contrato não tem parcelas lançadas.</p>';
+    return linhas.map(function (l) {
+      return '<div class="atalho-chave"><div class="atalho-chave-dados"><strong>' + esc(l.nome) + '</strong>' +
+        (l.vence ? '<div>Vencimento: ' + esc(fmtDataCurta(l.vence)) + '</div>' : '') +
+        '<div class="pagamento-' + (l.status === 'Paga' ? 'pago' : l.status === 'Vencida' ? 'vencido' : 'aberto') + '">' + esc(l.situacao) + '</div></div>' +
+        '<strong class="pagamento-valor">R$ ' + fmtMoeda(l.valor) + '</strong></div>';
+    }).join('');
+  }
+
+  function abrirPagamentosContrato(contrato) {
+    var overlay = document.createElement('div');
+    overlay.id = 'modal-pagamentos-contrato';
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML = '<div class="modal-drill-caixa" role="dialog" aria-modal="true" aria-label="Pagamentos do contrato" style="max-width:520px;">' +
+      '<div class="modal-drill-cabecalho"><span class="modal-drill-titulo">Pagamentos: ' + esc(contrato.nome_cliente) + '</span>' +
+      '<button type="button" class="modal-drill-fechar" aria-label="Fechar">✕</button></div>' +
+      '<div class="atalho-corpo"><p class="atalho-texto">' + esc(contrato.tipo_servico || 'Honorários') + ', total de R$ ' + fmtMoeda(contrato.valor_total) + '</p>' +
+      '<div data-lista-pagamentos><p class="atalho-texto">Carregando…</p></div></div></div>';
+    function fechar() { overlay.remove(); document.removeEventListener('keydown', aoTeclar); }
+    function aoTeclar(ev) { if (ev.key === 'Escape') fechar(); }
+    overlay.addEventListener('click', function (ev) { if (ev.target === overlay) fechar(); });
+    overlay.querySelector('.modal-drill-fechar').addEventListener('click', fechar);
+    document.addEventListener('keydown', aoTeclar);
+    document.body.appendChild(overlay);
+    overlay.querySelector('.modal-drill-fechar').focus();
+    var lista = overlay.querySelector('[data-lista-pagamentos]');
+    apiPostJson('/api/painel?acao=executar', { tipo: 'financeiro_parcelas_listar' })
+      .then(function (d) { lista.innerHTML = pagamentosContratoHtml(contrato, d.parcelas || []); })
+      .catch(function () { lista.innerHTML = '<p class="atalho-texto">Não foi possível carregar os pagamentos agora.</p>'; });
+  }
+  // PAGAMENTOS-CONTRATO:fim
+
   function linhaParcelaHtml(p, comIndentacao) {
     var matchProcesso = /Processo (\S+)/.exec(p.tipo_servico || '');
     var descricao = (p.tipo_servico || 'Honorários').replace(/\s*—\s*Processo \S+/, '');
@@ -7668,7 +7728,8 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         (p.status !== 'Paga' && p.valor_pago > 0 ? '<div style="font-size:11px;color:var(--good);font-weight:400;">R$ ' + fmtMoeda(p.valor_pago) + ' já pago</div>' : '') +
       '</td>' +
       '<td data-rotulo="Vencimento"' + _cartaoVazio(p.data_vencimento) + '>' + (p.data_vencimento ? fmtDataCurta(p.data_vencimento) : '—') + '</td>' +
-      '<td data-rotulo="Status">' + (CHIPS_STATUS_PARCELA[p.status] || CHIPS_STATUS_PARCELA.Aberta) + '</td>' +
+      '<td data-rotulo="Status">' + (CHIPS_STATUS_PARCELA[p.status] || CHIPS_STATUS_PARCELA.Aberta) +
+        (p.valor_pago > 0 ? '<div class="parcela-quando">' + esc(quandoPagouParcela(p)) + '</div>' : '') + '</td>' +
       '<td class="cartao-acoes"><div class="parcela-acoes-linha">' + acoesPrincipais + acoesMenu + '</div></td></tr>';
   }
 
