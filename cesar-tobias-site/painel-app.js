@@ -18261,9 +18261,13 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
   // A marca local guarda so as preferencias, para religar sozinho quando o celular troca o endereco ou a pessoa entra de novo.
   var MARCA_NOTIFICACOES = 'painel_notificacoes';
   var OPCOES_NOTIFICACAO = [
-    ['resumo', 'Resumo do dia', 'Pela manhã: prazos, tarefas e audiências.'],
+    ['resumo', 'Resumo do dia', 'Pela manhã: prazos, tarefas, audiências e compromissos.'],
+    ['prazo_aberto', 'Prazo de hoje em aberto', 'Perto das 16h, se ainda não foi marcado como cumprido.'],
     ['movimentacoes', 'Movimentação nova', 'Intimações e andamentos, das 7h às 21h. Os da noite chegam pela manhã.'],
-    ['audiencias', 'Audiência chegando', 'De 45 minutos a duas horas antes.']
+    ['audiencias', 'Audiência chegando', 'De 45 minutos a duas horas antes.'],
+    ['compromissos', 'Compromisso da agenda', 'De 45 minutos a duas horas antes.'],
+    ['financeiro', 'Financeiro do dia', 'Perto das 9h: o que vence hoje e o que ficou sem baixa. Sem valores.'],
+    ['falhas', 'Falha no Vero', 'WhatsApp fora do ar ou busca de intimações parada.']
   ];
 
   function podeNotificar() {
@@ -18368,7 +18372,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         });
         return;
       }
-      area.innerHTML = titulo + OPCOES_NOTIFICACAO.map(function (o) {
+      area.innerHTML = titulo + OPCOES_NOTIFICACAO.filter(function (o) { return o[0] in estado.preferencias; }).map(function (o) {
         return '<label class="notificacao-opcao"><input type="checkbox" data-notificacao="' + o[0] + '"' + (estado.preferencias[o[0]] ? ' checked' : '') + '><span><strong>' + o[1] + '</strong><br>' + o[2] + '</span></label>';
       }).join('') + '<div class="notificacao-botoes"><button type="button" class="btn-conexao-secundario" id="notificacoes-teste">Enviar teste</button>' +
         '<button type="button" class="btn-remover" id="notificacoes-desligar">Desativar</button></div>';

@@ -52,9 +52,9 @@ async function t(n, fn) { try { await fn(); console.log('ok  ' + n); } catch (e)
     status = 200;
     assert((await chamar(painel, { headers: {}, query: { acao: 'notificacoes' }, body: { op: 'status' } })).status === 401);
     assert((await pedir({ op: 'rodada' })).status === 400 && chamadas.length === 0);
-    const r = await pedir({ op: 'ligar', ...INSC, resumo: false, usuario: 'outro', tenant_id: 'ap2' });
+    const r = await pedir({ op: 'ligar', ...INSC, resumo: false, prazo_aberto: true, compromissos: false, financeiro: true, falhas: false, noite: true, usuario: 'outro', tenant_id: 'ap2' });
     assert(r.corpo.disponivel === true && r.corpo.chave_publica === PUBLICA && !JSON.stringify(r.corpo).includes(jwk.d));
-    assert.deepStrictEqual(JSON.parse(chamadas[0].o.body), { op: 'ligar', ...INSC, resumo: false });
+    assert.deepStrictEqual(JSON.parse(chamadas[0].o.body), { op: 'ligar', ...INSC, resumo: false, prazo_aberto: true, compromissos: false, financeiro: true, falhas: false });
   });
   process.exit(falhas ? 1 : 0);
 })();

@@ -1923,6 +1923,7 @@
   .gate-manter-row { display: none; }
   html[data-app-instalado] .gate-manter-row { display: flex; }
   @media (max-width: 1024px) { .gate-manter-row { display: flex; } .gate-lembrar-row { min-height: 44px; margin-bottom: 4px; } }
+  @media (min-width: 641px) { .aparelhos-caixa { max-height: calc(100vh - 40px); overflow-y: auto; } }
   .aparelhos-caixa p { margin: 0 0 12px; font-size: 13.5px; line-height: 1.55; color: var(--ink-soft); }
   .aparelhos-caixa h4 { margin: 18px 0 6px; font-size: 13.5px; color: var(--ink); }
   .aparelho-linha { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
