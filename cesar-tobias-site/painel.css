@@ -2017,3 +2017,7 @@ select:disabled { opacity: .6; cursor: not-allowed; }
 .triagem-simnao button.ativo { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
 td > input[type="time"] { padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); font: 13px var(--font-body); }
 @media (max-width: 1024px) { .triagem-simnao button { min-height: 44px; border-radius: 22px; } }
+/* clique fora de uma janela com formulario: ela fica, com um leve movimento */
+@keyframes janela-fica { 40% { transform: scale(1.012); } }
+.janela-fica { animation: janela-fica .22s ease; }
+@media (prefers-reduced-motion: reduce) { .janela-fica { animation: none; } }

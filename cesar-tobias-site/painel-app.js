@@ -201,9 +201,43 @@
     }
   }
 
+  // JANELA-FORMULARIO:inicio -- janela com campos para preencher nao fecha com clique fora (nem com texto arrastado para
+  // fora dela): perdia tudo o que foi digitado. Sai so pelo X, por Cancelar ou por Salvar. Esc fecha enquanto nada foi
+  // mexido. Vale para toda .modal-overlay, atual ou futura: escuta na window, antes do codigo de cada janela.
+  function janelaTemFormulario(overlay) {
+    return Array.prototype.some.call(overlay.querySelectorAll('input:not([type="hidden"], [type="search"]), textarea, select'), function (el) {
+      return !/busca/.test(el.id) && !el.readOnly && (el.getClientRects().length > 0 || (el.nextElementSibling && el.nextElementSibling.classList.contains('escolha') && el.nextElementSibling.getClientRects().length > 0));
+    });
+  }
+  function protegerJanelasComFormulario() {
+    window.addEventListener('click', function (ev) {
+      var overlay = ev.target;
+      if (!overlay.classList || !overlay.classList.contains('modal-overlay') || !janelaTemFormulario(overlay)) return;
+      ev.stopImmediatePropagation();
+      var caixa = overlay.firstElementChild;      // um leve movimento mostra que o clique fora nao fecha
+      if (!caixa) return;
+      caixa.classList.remove('janela-fica');
+      void caixa.offsetWidth;
+      caixa.classList.add('janela-fica');
+    }, true);
+    function marcar(ev) { var overlay = ev.target.closest && ev.target.closest('.modal-overlay'); if (overlay) overlay._mexido = true; }
+    window.addEventListener('input', marcar, true);
+    window.addEventListener('change', marcar, true);
+    window.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Escape') return;
+      var abertas = Array.prototype.filter.call(document.querySelectorAll('.modal-overlay:not(.hidden)'), function (el) { return el.getClientRects().length > 0; });
+      var overlay = (ev.target.closest && ev.target.closest('.modal-overlay')) || abertas[abertas.length - 1];
+      if (!overlay || !overlay._mexido || !janelaTemFormulario(overlay)) return;
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+    }, true);
+  }
+  // JANELA-FORMULARIO:fim
+
   // Os modais existentes abrem e fecham pela classe hidden, inclusive os criados depois
   // do carregamento. Centraliza apenas semantica e foco, preservando seus handlers.
   function wireAcessibilidadeModais() {
+    protegerJanelasComFormulario();
     var ativo = null;
     var anteriores = [];
     var inativos = [];
@@ -235,7 +269,7 @@
         if (anterior && anterior._acionadorModal && anterior._acionadorModal.isConnected && !anterior._acionadorModal.closest('[inert]')) anterior._acionadorModal.focus();
         return;
       }
-      if (novo) ativo._acionadorModal = ultimoFoco;
+      if (novo) { ativo._acionadorModal = ultimoFoco; ativo._mexido = false; }
       ativo.setAttribute('role', 'dialog');
       ativo.setAttribute('aria-modal', 'true');
       ativo.tabIndex = -1;
