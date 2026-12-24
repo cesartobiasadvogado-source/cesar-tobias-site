@@ -11532,7 +11532,8 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         (porDia[chave] = porDia[chave] || []).push(c);
       });
 
-      var html = '<div style="display:grid; grid-template-columns:repeat(7,1fr); border:1px solid var(--line); border-radius:8px; overflow:hidden;">';
+      // minmax(0,1fr): um compromisso de titulo longo nao estica o dia nem empurra o sabado para fora
+      var html = '<div style="display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); border:1px solid var(--line); border-radius:8px; overflow:hidden;">';
       NOMES_DIA_SEMANA.forEach(function (n) {
         html += '<div style="padding:8px; text-align:center; font-size:11px; font-weight:700; color:var(--ink-faint); background:var(--surface-sunken); border-bottom:1px solid var(--line);">' + n.toUpperCase() + '</div>';
       });
@@ -11579,7 +11580,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         (porDia[chave] = porDia[chave] || []).push(c);
       });
 
-      var html = '<div style="display:grid; grid-template-columns:56px repeat(7,1fr); border:1px solid var(--line); border-radius:8px; overflow:hidden;">';
+      var html = '<div style="display:grid; grid-template-columns:56px repeat(7,minmax(0,1fr)); border:1px solid var(--line); border-radius:8px; overflow:hidden;">';
       html += '<div style="background:var(--surface-sunken); border-bottom:1px solid var(--line);"></div>';
       for (var d = 0; d < 7; d++) {
         var dia = new Date(inicioSem);
@@ -11590,7 +11591,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         '</div>';
       }
       // linhas de hora + coluna de rotulo
-      html += '<div style="position:relative; grid-column:1 / span 8; display:grid; grid-template-columns:56px repeat(7,1fr);">';
+      html += '<div style="position:relative; grid-column:1 / span 8; display:grid; grid-template-columns:56px repeat(7,minmax(0,1fr));">';
       html += '<div>';
       for (var h = horaInicioGrid; h <= horaFimGrid; h++) {
         html += '<div style="height:' + alturaHora + 'px; font-size:10.5px; color:var(--ink-faint); text-align:right; padding-right:6px; border-top:1px solid var(--line);">' + String(h).padStart(2, '0') + ':00</div>';
