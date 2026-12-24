@@ -3779,12 +3779,12 @@
               '<div><label for="procman-orgao">Órgão julgador / Vara</label><input id="procman-orgao" placeholder="Ex: 1ª Vara Cível"></div>' +
             '</div>' +
             '<div class="procman-linha">' +
-              '<div><label for="procman-tribunal">Tribunal</label><select id="procman-tribunal">' + htmlOpcoesTribunal('') + '</select></div>' +
+              '<div><label for="procman-tribunal">Tribunal</label><select data-escolha="busca" id="procman-tribunal">' + htmlOpcoesTribunal('') + '</select></div>' +
               '<div><label for="procman-comarca">Comarca / Foro</label><input id="procman-comarca" placeholder="Ex: São Paulo"></div>' +
             '</div>' +
             '<div class="procman-linha">' +
-              '<div><label for="procman-grau">Grau</label><select id="procman-grau"><option value="">Selecione...</option><option>1º Grau</option><option>2º Grau</option><option>Tribunal Superior</option></select></div>' +
-              '<div><label for="procman-status">Status</label><select id="procman-status"><option>Em andamento</option><option>Suspenso</option><option>Finalizado</option><option>Arquivado</option></select></div>' +
+              '<div><label for="procman-grau">Grau</label><select data-escolha="auto" data-vazio="Não definido" id="procman-grau"><option value="">Selecione...</option><option>1º Grau</option><option>2º Grau</option><option>Tribunal Superior</option></select></div>' +
+              '<div><label for="procman-status">Status</label><select data-escolha="auto" id="procman-status"><option>Em andamento</option><option>Suspenso</option><option>Finalizado</option><option>Arquivado</option></select></div>' +
             '</div>' +
 
             '<p class="section-label" style="margin:18px 0 8px;">Cliente vinculado</p>' +
@@ -3808,8 +3808,8 @@
 
             '<p class="section-label" style="margin:18px 0 8px;">Classificações e organização</p>' +
             '<div class="procman-linha">' +
-              '<div><label for="procman-risco">Risco do processo</label><select id="procman-risco"><option value="">—</option><option>Baixo</option><option>Médio</option><option>Alto</option></select></div>' +
-              '<div><label for="procman-sigilo">Nível de sigilo</label><select id="procman-sigilo"><option value="">—</option><option>Público</option><option>Restrito</option><option>Segredo de justiça</option></select></div>' +
+              '<div><label for="procman-risco">Risco do processo</label><select data-escolha="auto" data-vazio="Não definido" id="procman-risco"><option value="">—</option><option>Baixo</option><option>Médio</option><option>Alto</option></select></div>' +
+              '<div><label for="procman-sigilo">Nível de sigilo</label><select data-escolha="auto" data-vazio="Não definido" id="procman-sigilo"><option value="">—</option><option>Público</option><option>Restrito</option><option>Segredo de justiça</option></select></div>' +
             '</div>' +
             '<label for="procman-obs">Observações internas</label>' +
             '<textarea id="procman-obs" rows="3" placeholder="Anotações internas sobre o processo..." ' +
@@ -3860,7 +3860,7 @@
                 '<p class="procficha-painel-titulo">Dados Pessoais</p>' +
                 '<p class="procficha-painel-sub">Informações básicas do cliente</p>' +
                 '<div class="procficha-editar-grid">' +
-                  '<div><label for="cliente-tipo">Tipo *</label><select id="cliente-tipo"><option>Pessoa Física</option><option>Pessoa Jurídica</option></select></div>' +
+                  '<div><label for="cliente-tipo">Tipo *</label><select data-escolha="auto" id="cliente-tipo"><option>Pessoa Física</option><option>Pessoa Jurídica</option></select></div>' +
                   '<div><label for="cliente-nome">Nome / Razão Social *</label><input id="cliente-nome" placeholder="Digite o nome completo ou razão social"></div>' +
                   '<div><label id="cliente-label-cpf" for="cliente-cpf-cnpj">CPF</label><input id="cliente-cpf-cnpj" placeholder="000.000.000-00"></div>' +
                   '<div><label for="cliente-email">E-mail</label><input type="email" id="cliente-email" placeholder="cliente@exemplo.com"></div>' +
@@ -9408,12 +9408,12 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
           '<div id="atos-modal-corpo-form" class="hidden" style="padding:18px 20px;">' +
             '<div id="atos-form-erro" role="status" aria-live="polite"></div>' +
             '<label for="atos-form-origem">Origem</label>' +
-            '<select id="atos-form-origem" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
+            '<select data-escolha="auto" id="atos-form-origem" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
               '<option value="Tribunal">Tribunal</option>' +
               '<option value="Escritorio">Escritório</option>' +
             '</select>' +
             '<label for="atos-form-tipo">Tipo</label>' +
-            '<select id="atos-form-tipo" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
+            '<select data-escolha="auto" id="atos-form-tipo" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
               TIPOS_ATO_PROCESSUAL.map(function (t) { return '<option value="' + esc(t) + '">' + esc(t) + '</option>'; }).join('') +
             '</select>' +
             '<label for="atos-form-descricao">Descrição</label>' +
@@ -12521,9 +12521,9 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
               '<div><label for="procficha-edit-classe">Classe processual</label><input id="procficha-edit-classe" value="' + esc(p.classe_processual || '') + '"></div>' +
               '<div><label for="procficha-edit-area">Área do direito</label><input id="procficha-edit-area" value="' + esc(p.area_direito || '') + '"></div>' +
               '<div><label for="procficha-edit-orgao">Órgão julgador / Vara</label><input id="procficha-edit-orgao" value="' + esc(p.orgao_julgador || '') + '"></div>' +
-              '<div><label for="procficha-edit-tribunal">Tribunal</label><select id="procficha-edit-tribunal">' + htmlOpcoesTribunal(p.tribunal || '') + '</select></div>' +
+              '<div><label for="procficha-edit-tribunal">Tribunal</label><select data-escolha="busca" id="procficha-edit-tribunal">' + htmlOpcoesTribunal(p.tribunal || '') + '</select></div>' +
               '<div><label for="procficha-edit-comarca">Comarca / Foro</label><input id="procficha-edit-comarca" value="' + esc(p.comarca || '') + '"></div>' +
-              '<div><label for="procficha-edit-grau">Grau</label><select id="procficha-edit-grau"><option value="">Selecione...</option>' +
+              '<div><label for="procficha-edit-grau">Grau</label><select data-escolha="auto" data-vazio="Não definido" id="procficha-edit-grau"><option value="">Selecione...</option>' +
                 ['1º Grau', '2º Grau', 'Tribunal Superior'].map(function (g) { return '<option' + (p.grau === g ? ' selected' : '') + '>' + g + '</option>'; }).join('') +
               '</select></div>' +
             '</div>' +
@@ -12535,7 +12535,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
 
             '<p class="procficha-painel-titulo" style="margin-top:18px;">Situação do processo</p>' +
             '<div class="procficha-editar-grid">' +
-              '<div><label for="procficha-edit-status">Status</label><select id="procficha-edit-status">' +
+              '<div><label for="procficha-edit-status">Status</label><select data-escolha="auto" id="procficha-edit-status">' +
                 ['Em andamento', 'Suspenso', 'Finalizado', 'Arquivado'].map(function (s) { return '<option' + (p.status === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') +
               '</select></div>' +
               '<div><label for="procficha-edit-fase">Fase processual</label><input id="procficha-edit-fase" value="' + esc(p.fase_processual || '') + '"></div>' +
@@ -12548,10 +12548,10 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
 
             '<p class="procficha-painel-titulo" style="margin-top:18px;">Classificações e organização</p>' +
             '<div class="procficha-editar-grid">' +
-              '<div><label for="procficha-edit-risco">Risco do processo</label><select id="procficha-edit-risco"><option value="">—</option>' +
+              '<div><label for="procficha-edit-risco">Risco do processo</label><select data-escolha="auto" data-vazio="Não definido" id="procficha-edit-risco"><option value="">—</option>' +
                 ['Baixo', 'Médio', 'Alto'].map(function (r) { return '<option' + (p.risco_processo === r ? ' selected' : '') + '>' + r + '</option>'; }).join('') +
               '</select></div>' +
-              '<div><label for="procficha-edit-sigilo">Nível de sigilo</label><select id="procficha-edit-sigilo"><option value="">—</option>' +
+              '<div><label for="procficha-edit-sigilo">Nível de sigilo</label><select data-escolha="auto" data-vazio="Não definido" id="procficha-edit-sigilo"><option value="">—</option>' +
                 ['Público', 'Restrito', 'Segredo de justiça'].map(function (s) { return '<option' + (p.nivel_sigilo === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') +
               '</select></div>' +
             '</div>' +
@@ -17295,8 +17295,8 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     function lerOpcoes(sel) {
       return Array.prototype.map.call(sel.options, function (o) {
         var texto = o.textContent.trim();
-        var guia = !o.value && /^selecione/i.test(texto);      // "Selecione" nao e uma escolha: botao "Nenhum" ou campo vazio
-        return { valor: o.value, texto: guia ? 'Nenhum' : texto, guia: guia, inativa: o.disabled, grupo: o.parentNode.tagName === 'OPTGROUP' ? o.parentNode.label : '' };
+        var guia = !o.value && /^(selecione|—$)/i.test(texto);      // "Selecione" nao e uma escolha: botao "Nenhum" (ou data-vazio) ou campo vazio
+        return { valor: o.value, texto: guia ? sel.getAttribute('data-vazio') || 'Nenhum' : texto, guia: guia, inativa: o.disabled, grupo: o.parentNode.tagName === 'OPTGROUP' ? o.parentNode.label : '' };
       });
     }
 

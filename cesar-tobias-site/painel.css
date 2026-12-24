@@ -2010,3 +2010,4 @@ select:disabled { opacity: .6; cursor: not-allowed; }
 :is([style*="display:flex"], [style*="display: flex"], .ncontrato-linha2):has(> div > .escolha > .escolha-botoes) { flex-wrap: wrap; }
 :is([style*="display:flex"], [style*="display: flex"], .ncontrato-linha2) > div:has(> .escolha > .escolha-botoes) { flex: 1 1 100% !important; }
 .escolha-grupo { padding: 10px 10px 4px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-faint); }
+@media (min-width: 641px) { .procficha-editar-grid > div:has(> .escolha > .escolha-botoes) { grid-column: span 2; } }
