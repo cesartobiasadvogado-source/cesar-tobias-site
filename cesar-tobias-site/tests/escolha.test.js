@@ -1,0 +1,11 @@
+// Roda com: node tests/escolha.test.js
+const fs = require('fs'), path = require('path'), assert = require('assert');
+const js = fs.readFileSync(path.join(__dirname, '..', 'painel-app.js'), 'utf8').replace(/\r/g, '');
+const norm = /function normalizarBusca[\s\S]*?\n  \}/.exec(js)[0], filtro = /function escolhaFiltrar[\s\S]*?\n  \}/.exec(js)[0];
+const filtrar = new Function(norm + '\n' + filtro + '; return escolhaFiltrar;')();
+const op = ['0000001 — JOÃO MODELO', '0000002 — MARIA JOANA'].map((texto) => ({ texto }));
+assert.deepStrictEqual(filtrar(op, 'modelo joao').map((o) => o.texto), [op[0].texto], 'sem acento e em qualquer ordem');
+assert.strictEqual(filtrar(op, '  ').length, 2); assert.strictEqual(filtrar(op, 'xyz').length, 0);
+['prazo-form-processo', 'prazo-form-tipo', 'prazo-form-responsavel', 'prazo-form-prioridade', 'tarefa-form-responsavel', 'tarefa-form-prioridade', 'tarefa-form-status', 'tarefa-form-processo',
+  'ag-form-tipo', 'ag-form-responsavel', 'ag-form-repetir', 'ag-form-processo'].forEach((id) => assert(new RegExp('<select data-escolha="(auto|busca)" id="' + id + '"').test(js), id));
+console.log('todos passaram');

@@ -4829,11 +4829,11 @@
               '<input type="text" id="ag-form-titulo" placeholder="Ex.: Dentista, Audiência de instrução..." style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
               '<div style="display:flex; gap:10px;">' +
                 '<div style="flex:1;"><label for="ag-form-tipo">Tipo *</label>' +
-                  '<select id="ag-form-tipo" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
+                  '<select data-escolha="auto" id="ag-form-tipo" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
                     TIPOS_COMPROMISSO.map(function (t) { return '<option value="' + t[0] + '"' + (t[0] === 'reuniao' ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') +
                   '</select></div>' +
                 '<div style="flex:1;"><label for="ag-form-responsavel">Responsável</label>' +
-                  '<select id="ag-form-responsavel" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
+                  '<select data-escolha="auto" id="ag-form-responsavel" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
                     '<option value="">Selecione</option>' +
                   '</select></div>' +
               '</div>' +
@@ -4848,7 +4848,7 @@
                 '<div style="flex:1;"><label for="ag-form-hora-fim">Término</label>' +
                   '<input type="time" id="ag-form-hora-fim" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);"></div>' +
                 '<div style="flex:1;"><label for="ag-form-repetir">Repetir</label>' +
-                  '<select id="ag-form-repetir" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);">' +
+                  '<select data-escolha="auto" id="ag-form-repetir" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);">' +
                     '<option value="nao_repete">Não repetir</option><option value="diariamente">Diariamente</option>' +
                     '<option value="semanalmente">Semanalmente</option><option value="mensalmente">Mensalmente</option>' +
                   '</select></div>' +
@@ -4864,7 +4864,7 @@
                 '<label for="ag-form-cliente">Cliente</label>' +
                 '<input type="text" id="ag-form-cliente" placeholder="Opcional" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
                 '<label for="ag-form-processo">Processo</label>' +
-                '<select id="ag-form-processo" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
+                '<select data-escolha="busca" id="ag-form-processo" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
                   '<option value="">Nenhum</option>' +
                 '</select>' +
                 '<label for="ag-form-descricao">Descrição</label>' +
@@ -9573,7 +9573,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
       '<button type="button" id="' + p + '-rec-abrir" style="background:none;border:none;padding:0;color:var(--accent);font-size:13px;cursor:pointer;">+ Adicionar recorrência</button>' +
       '<div id="' + p + '-rec-campos" class="hidden" style="margin-top:10px;padding:12px 12px 4px;border:1px solid var(--line);border-radius:7px;background:var(--surface-sunken);">' +
         '<label for="' + p + '-rec-freq">Repete</label>' +
-        '<select id="' + p + '-rec-freq" style="' + estiloCampo + '">' +
+        '<select data-escolha="auto" id="' + p + '-rec-freq" style="' + estiloCampo + '">' +
           _OPCOES_RECORRENCIA.map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') +
         '</select>' +
         '<label for="' + p + '-rec-termina">Termina</label>' +
@@ -9633,7 +9633,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
             '<div id="prazo-form-erro" role="status" aria-live="polite"></div>' +
             '<div id="prazo-form-processo-select-wrap">' +
               '<label for="prazo-form-processo">Processo <span style="font-weight:400;color:var(--ink-faint);">(opcional)</span></label>' +
-              '<select id="prazo-form-processo" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
+              '<select data-escolha="busca" id="prazo-form-processo" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
                 '<option value="">Sem processo (prazo avulso)</option>' +
               '</select>' +
             '</div>' +
@@ -9647,16 +9647,16 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
             '</div>' +
             _htmlRecorrencia('prazo') +
             '<label for="prazo-form-tipo">Tipo</label>' +
-            '<select id="prazo-form-tipo" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
+            '<select data-escolha="auto" id="prazo-form-tipo" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
               '<option value="legal">Legal</option>' +
               '<option value="interno">Interno</option>' +
             '</select>' +
             '<label for="prazo-form-responsavel">Responsável</label>' +
-            '<select id="prazo-form-responsavel" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
+            '<select data-escolha="auto" id="prazo-form-responsavel" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
               '<option value="">Selecione</option>' +
             '</select>' +
             '<label for="prazo-form-prioridade">Prioridade</label>' +
-            '<select id="prazo-form-prioridade" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
+            '<select data-escolha="auto" id="prazo-form-prioridade" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
               '<option value="baixa" selected>Baixa</option><option value="media">Média</option><option value="alta">Alta</option>' +
             '</select>' +
             '<label for="prazo-form-observacao">Observação</label>' +
@@ -10376,16 +10376,16 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
             '<label for="tarefa-form-titulo">Título</label>' +
             '<input type="text" id="tarefa-form-titulo" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
             '<label for="tarefa-form-responsavel">Responsável</label>' +
-            '<select id="tarefa-form-responsavel" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
+            '<select data-escolha="auto" id="tarefa-form-responsavel" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
               '<option value="">Selecione</option>' +
             '</select>' +
             '<div style="display:flex; gap:10px;">' +
               '<div style="flex:1;"><label for="tarefa-form-prioridade">Prioridade</label>' +
-                '<select id="tarefa-form-prioridade" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
+                '<select data-escolha="auto" id="tarefa-form-prioridade" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
                   '<option value="baixa">Baixa</option><option value="media" selected>Média</option><option value="alta">Alta</option>' +
                 '</select></div>' +
               '<div id="tarefa-form-status-wrap" class="hidden" style="flex:1;"><label for="tarefa-form-status">Status</label>' +
-                '<select id="tarefa-form-status" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
+                '<select data-escolha="auto" id="tarefa-form-status" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
                   '<option value="pendente">Pendente</option><option value="em_andamento">Em andamento</option><option value="concluida">Concluída</option>' +
                 '</select></div>' +
             '</div>' +
@@ -10398,7 +10398,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
             '<label for="tarefa-form-cliente">Cliente</label>' +
             '<input type="text" id="tarefa-form-cliente" placeholder="Opcional" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
             '<label for="tarefa-form-processo">Processo</label>' +
-            '<select id="tarefa-form-processo" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
+            '<select data-escolha="busca" id="tarefa-form-processo" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
               '<option value="">Nenhum</option>' +
             '</select>' +
             '<label for="tarefa-form-observacao">Observação</label>' +
@@ -17272,6 +17272,163 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
       });
     }).observe(document.body, { childList: true, subtree: true });
   })();
+
+  // ESCOLHA:inicio -- padrao da VERO para escolher uma opcao num formulario. Basta por data-escolha no <select>:
+  //   data-escolha="auto"   ate 5 opcoes viram botoes; acima disso, um campo de digitar e encontrar;
+  //   data-escolha="busca"  sempre o campo de digitar e encontrar (processo, cliente: a lista cresce).
+  // O <select> continua na pagina, escondido, e e ele que guarda o valor: quem le ou grava .value, troca as opcoes por
+  // innerHTML ou escuta "change" nao precisa mudar nada.
+  var ESCOLHA_MAX_BOTOES = 5, ESCOLHA_MAX_LISTA = 60;
+
+  function escolhaFiltrar(opcoes, texto) {
+    var palavras = normalizarBusca(texto).split(/\s+/).filter(Boolean);
+    return opcoes.filter(function (o) {
+      var alvo = normalizarBusca(o.texto);
+      return palavras.every(function (p) { return alvo.indexOf(p) !== -1; });
+    });
+  }
+
+  (function () {
+    var contador = 0, listaAberta = null;
+
+    function lerOpcoes(sel) {
+      return Array.prototype.map.call(sel.options, function (o) {
+        var texto = o.textContent.trim();
+        return { valor: o.value, texto: !o.value && /^selecione/i.test(texto) ? 'Nenhum' : texto, inativa: o.disabled };
+      });
+    }
+
+    function ativar(sel) {
+      if (sel._escolha) return;
+      contador += 1;
+      var caixa = document.createElement('div'), assinatura = null, opcoes = [], campo = null, lista = null, foco = -1;
+      caixa.className = 'escolha';
+      caixa.style.marginBottom = sel.style.marginBottom;
+      sel.parentNode.insertBefore(caixa, sel.nextSibling);
+      sel.classList.add('escolha-original');
+      sel.tabIndex = -1;
+      var rotulo = sel.id ? document.querySelector('label[for="' + sel.id + '"]') : null;
+      if (rotulo && !rotulo.id) rotulo.id = 'escolha-rotulo-' + contador;
+
+      function atual() { return opcoes[sel.selectedIndex] || null; }
+      function definir(valor) {
+        if (sel.value === valor) { pintar(); return; }
+        sel.value = valor;
+        sel.dispatchEvent(new Event('input', { bubbles: true }));
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+
+      function montarBotoes() {
+        caixa.innerHTML = '<div class="escolha-botoes" role="group">' + opcoes.map(function (o, i) {
+          return '<button type="button" class="escolha-botao" data-i="' + i + '" aria-pressed="false">' + esc(o.texto) + '</button>';
+        }).join('') + '</div>';
+        if (rotulo) { caixa.firstChild.setAttribute('aria-labelledby', rotulo.id); rotulo.removeAttribute('for'); }
+        campo = lista = null;
+      }
+
+      function montarBusca() {
+        var idCampo = 'escolha-campo-' + contador, idLista = 'escolha-lista-' + contador;
+        caixa.innerHTML = '<input type="text" class="escolha-campo" id="' + idCampo + '" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="' + idLista +
+          '" autocomplete="off" spellcheck="false" placeholder="Digite para encontrar"><div class="escolha-lista hidden" id="' + idLista + '" role="listbox"></div>';
+        campo = caixa.firstChild; lista = caixa.lastChild;
+        if (rotulo) { rotulo.setAttribute('for', idCampo); lista.setAttribute('aria-labelledby', rotulo.id); }
+        campo.addEventListener('click', function () { if (lista.classList.contains('hidden')) { campo.select(); abrir(''); } });
+        campo.addEventListener('input', function () { abrir(campo.value); });
+        campo.addEventListener('keydown', aoTeclar);
+        campo.addEventListener('blur', function () {
+          if (lista.classList.contains('hidden')) return;
+          // apagou tudo: volta para "nenhum", quando essa opcao existe. Texto pela metade nao vale: volta o que estava
+          var vazia = opcoes.filter(function (o) { return !o.valor; })[0];
+          fechar();
+          if (!campo.value.trim() && vazia) definir(''); else pintar();
+        });
+        // o toque numa opcao nao pode tirar o foco do campo antes do clique
+        lista.addEventListener('mousedown', function (ev) { ev.preventDefault(); });
+        lista.addEventListener('click', function (ev) { var b = ev.target.closest('[data-i]'); if (b) escolherItem(+b.getAttribute('data-i')); });
+      }
+
+      function escolherItem(i) { fechar(); definir(opcoes[i].valor); campo.focus(); }
+      function abrir(texto) {
+        var achadas = escolhaFiltrar(opcoes, texto).filter(function (o) { return !o.inativa; });
+        lista.innerHTML = !achadas.length ? '<div class="escolha-vazio">Nada encontrado.</div>' : achadas.slice(0, ESCOLHA_MAX_LISTA).map(function (o) {
+          var i = opcoes.indexOf(o);
+          return '<div class="escolha-item" role="option" id="' + lista.id + '-' + i + '" data-i="' + i + '" aria-selected="' + (i === sel.selectedIndex) + '">' + esc(o.texto) + '</div>';
+        }).join('') + (achadas.length > ESCOLHA_MAX_LISTA ? '<div class="escolha-vazio">Mais ' + (achadas.length - ESCOLHA_MAX_LISTA) + '. Continue digitando.</div>' : '');
+        lista.classList.remove('hidden');
+        campo.setAttribute('aria-expanded', 'true');
+        listaAberta = { fechar: function () { fechar(); pintar(); } };
+        focar(texto.trim() ? 0 : Math.max(0, achadas.indexOf(atual())));
+      }
+      function fechar() {
+        lista.classList.add('hidden'); lista.innerHTML = ''; foco = -1; listaAberta = null;
+        campo.setAttribute('aria-expanded', 'false'); campo.removeAttribute('aria-activedescendant');
+      }
+      function focar(n) {
+        var itens = lista.querySelectorAll('.escolha-item');
+        if (!itens.length) { foco = -1; campo.removeAttribute('aria-activedescendant'); return; }
+        foco = Math.min(itens.length - 1, Math.max(0, n));
+        itens.forEach(function (el, i) { el.classList.toggle('foco', i === foco); });
+        var el = itens[foco];
+        campo.setAttribute('aria-activedescendant', el.id);
+        if (el.offsetTop < lista.scrollTop) lista.scrollTop = el.offsetTop;
+        else if (el.offsetTop + el.offsetHeight > lista.scrollTop + lista.clientHeight) lista.scrollTop = el.offsetTop + el.offsetHeight - lista.clientHeight;
+      }
+      function aoTeclar(ev) {
+        var aberta = !lista.classList.contains('hidden');
+        if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+          ev.preventDefault();
+          if (!aberta) abrir(''); else focar(foco + (ev.key === 'ArrowDown' ? 1 : -1));
+        } else if (ev.key === 'Enter' && aberta) {
+          ev.preventDefault();
+          var item = lista.querySelectorAll('.escolha-item')[foco];
+          if (item) escolherItem(+item.getAttribute('data-i'));
+        }
+      }
+
+      function pintar() {
+        opcoes = lerOpcoes(sel);
+        var botoes = sel.getAttribute('data-escolha') !== 'busca' && opcoes.length <= ESCOLHA_MAX_BOTOES;
+        var nova = (botoes ? 'b' : 'c') + JSON.stringify(botoes ? opcoes : 0);
+        if (nova !== assinatura) { assinatura = nova; if (botoes) montarBotoes(); else montarBusca(); }
+        if (botoes) {
+          caixa.querySelectorAll('.escolha-botao').forEach(function (b, i) { b.setAttribute('aria-pressed', String(i === sel.selectedIndex)); b.disabled = sel.disabled || opcoes[i].inativa; });
+        } else {
+          campo.disabled = sel.disabled;
+          if (lista.classList.contains('hidden')) campo.value = atual() ? atual().texto : '';
+        }
+      }
+
+      caixa.addEventListener('click', function (ev) {
+        var b = ev.target.closest('.escolha-botao');
+        if (b) definir(opcoes[+b.getAttribute('data-i')].valor);
+      });
+      ['value', 'selectedIndex'].forEach(function (nome) {      // mudar o valor por codigo nao dispara evento nenhum
+        var nativo = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, nome);
+        Object.defineProperty(sel, nome, { configurable: true, get: function () { return nativo.get.call(sel); }, set: function (v) { nativo.set.call(sel, v); pintar(); } });
+      });
+      new MutationObserver(pintar).observe(sel, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['disabled'] });
+      sel._escolha = true;
+      pintar();
+    }
+
+    function escanear(raiz) { raiz.querySelectorAll('select[data-escolha]').forEach(ativar); }
+    escanear(document);
+    new MutationObserver(function (mudancas) {
+      mudancas.forEach(function (m) {
+        m.addedNodes.forEach(function (n) {
+          if (n.nodeType !== 1) return;
+          if (n.matches('select[data-escolha]')) ativar(n); else escanear(n);
+        });
+      });
+    }).observe(document.body, { childList: true, subtree: true });
+    // Esc com a lista aberta fecha so a lista: na window, para chegar antes do Esc que fecha a janela
+    window.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Escape' || !listaAberta) return;
+      ev.preventDefault(); ev.stopImmediatePropagation();
+      listaAberta.fechar();
+    }, true);
+  })();
+  // ESCOLHA:fim
 
   function wireAssinaturaDireta() {
     var card = document.getElementById('card-assinatura');
