@@ -7231,10 +7231,10 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
               '<div id="atalho-aviso" role="status" aria-live="polite"></div>' +
               '<div id="atalho-lista"></div>' +
               '<div class="atalho-form">' +
+                '<label class="atalho-permissao"><input type="checkbox" id="atalho-pode-baixar"> <span>Também dar baixa em pagamentos (a receber e a pagar). O iPhone passa a mostrar nome de cliente e valores em aberto.</span></label>' +
                 '<label for="atalho-nome">Nome do aparelho</label>' +
                 '<div class="atalho-linha"><input type="text" id="atalho-nome" maxlength="60" placeholder="iPhone" autocomplete="off">' +
                 '<button type="button" class="btn-conexao" id="atalho-gerar">Gerar chave</button></div>' +
-                '<label class="atalho-permissao"><input type="checkbox" id="atalho-pode-baixar"> <span>Também dar baixa em pagamentos (a receber e a pagar). O iPhone passa a mostrar nome de cliente e valores em aberto.</span></label>' +
               '</div>' +
             '</div>' +
           '</div>' +
