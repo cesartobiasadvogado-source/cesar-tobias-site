@@ -40,6 +40,20 @@ const TELA = { 'x-lancar': '1' }, COM_COOKIE = { 'x-lancar': '1', cookie: 'a=1; 
   await t('o cookie nao abre o painel', async () => {
     assert.strictEqual((await chamar(painel, { query: { acao: 'gasto_listar' }, headers: COM_COOKIE })).status, 401);
   });
+  await t('baixas: so pela tela, com o cookie, e so os campos previstos', async () => {
+    let r = await chamar(rota, { query: { acao: 'baixas' }, headers: COM_COOKIE });
+    assert(r.status === 200 && chamadas[0].url.endsWith('?action=atalho_baixas') && !r.cab['Set-Cookie']);
+    r = await chamar(rota, { method: 'POST', query: { acao: 'baixar' }, headers: COM_COOKIE, body: { pedido_id: 'p', tipo: 'pagar', id: 3, valor: '1', saldo_visto: 1, data: 'd', status: 'x', tenant_id: 'y' } });
+    assert.deepStrictEqual(Object.keys(JSON.parse(chamadas[0].opcoes.body)), ['pedido_id', 'tipo', 'id', 'valor', 'saldo_visto', 'data']);
+    r = await chamar(rota, { method: 'POST', query: { acao: 'desfazer' }, headers: COM_COOKIE, body: { baixa_id: 9, id: 1 } });
+    assert.deepStrictEqual(JSON.parse(chamadas[0].opcoes.body), { baixa_id: 9 });
+    for (const acao of ['baixas', 'baixar', 'desfazer']) {
+      const pedido = { method: acao === 'baixas' ? 'GET' : 'POST', query: { acao } };
+      assert.strictEqual((await chamar(rota, { ...pedido, headers: { cookie: COM_COOKIE.cookie } })).status, 404);
+      assert.strictEqual((await chamar(rota, { ...pedido, headers: { 'x-atalho-chave': CHAVE } })).status, 404);
+      assert.strictEqual((await chamar(rota, { ...pedido, headers: TELA })).status, 401);
+    }
+  });
   await t('desligar apaga o cookie', async () => {
     const r = await chamar(rota, { method: 'POST', query: { acao: 'esquecer' }, headers: TELA });
     assert(r.status === 200 && r.cab['Set-Cookie'].includes('Max-Age=0'));

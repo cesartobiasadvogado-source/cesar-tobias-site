@@ -7226,7 +7226,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
               '<button type="button" class="modal-drill-fechar" id="atalho-fechar" aria-label="Fechar">✕</button>' +
             '</div>' +
             '<div class="atalho-corpo">' +
-              '<p class="atalho-texto">A chave liga o seu iPhone à sua conta, sem login. Ela só lança gasto pessoal seu, lista o nome dos cartões e mostra o total do mês.</p>' +
+              '<p class="atalho-texto">A chave liga o seu iPhone à sua conta, sem login. Ela lança gasto pessoal seu, lista o nome dos cartões e mostra o total do mês. Só dá baixa em pagamentos se você permitir ao gerar.</p>' +
               '<div id="atalho-nova"></div>' +
               '<div id="atalho-aviso" role="status" aria-live="polite"></div>' +
               '<div id="atalho-lista"></div>' +
@@ -7234,6 +7234,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
                 '<label for="atalho-nome">Nome do aparelho</label>' +
                 '<div class="atalho-linha"><input type="text" id="atalho-nome" maxlength="60" placeholder="iPhone" autocomplete="off">' +
                 '<button type="button" class="btn-conexao" id="atalho-gerar">Gerar chave</button></div>' +
+                '<label class="atalho-permissao"><input type="checkbox" id="atalho-pode-baixar"> <span>Também dar baixa em pagamentos (a receber e a pagar). O iPhone passa a mostrar nome de cliente e valores em aberto.</span></label>' +
               '</div>' +
             '</div>' +
           '</div>' +
@@ -7263,6 +7264,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     var overlay = _garantirModalAtalho();
     document.getElementById('atalho-nova').innerHTML = '';
     document.getElementById('atalho-nome').value = '';
+    document.getElementById('atalho-pode-baixar').checked = false;
     _avisoAtalho('');
     overlay.classList.remove('hidden');
     _carregarChavesAtalho();
@@ -7275,6 +7277,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
       var chaves = d.chaves || [];
       lista.innerHTML = !chaves.length ? '<p class="atalho-texto">Nenhuma chave ativa.</p>' : chaves.map(function (c) {
         return '<div class="atalho-chave"><div class="atalho-chave-dados"><strong>' + esc(c.nome) + '</strong> <span>final ' + esc(c.final) + '</span>' +
+          '<div>' + (c.pode_baixar ? 'Gastos e baixas de pagamentos' : 'Só gastos pessoais') + '</div>' +
           '<div>Criada em ' + esc(fmtDataHora(c.criada_em)) + '</div>' +
           '<div>' + (c.ultimo_uso_em ? 'Último uso: ' + esc(fmtDataHora(c.ultimo_uso_em)) : 'Ainda não usada') + '</div></div>' +
           '<button type="button" class="btn-conexao-secundario" data-atalho-revogar="' + esc(c.id) + '" aria-label="Revogar a chave ' + esc(c.nome) + ', final ' + esc(c.final) + '">Revogar</button></div>';
@@ -7286,7 +7289,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
   }
 
   function _revogarChaveAtalho(id) {
-    confirmarModal('O iPhone que usa esta chave para de lançar na hora. Os gastos já lançados continuam.', { titulo: 'Revogar chave', textoOk: 'Revogar' }).then(function (ok) {
+    confirmarModal('O iPhone que usa esta chave para de funcionar na hora. Os gastos e as baixas já feitos continuam.', { titulo: 'Revogar chave', textoOk: 'Revogar' }).then(function (ok) {
       if (!ok) return;
       _avisoAtalho('');
       apiPostJson('/api/painel?acao=atalho_chave_revogar', { id: id }).then(function () {
@@ -7300,14 +7303,17 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     var btn = document.getElementById('atalho-gerar');
     btn.disabled = true;
     _avisoAtalho('');
-    apiPostJson('/api/painel?acao=atalho_chave_criar', { nome: document.getElementById('atalho-nome').value.trim() }).then(function (d) {
+    apiPostJson('/api/painel?acao=atalho_chave_criar', {
+      nome: document.getElementById('atalho-nome').value.trim(),
+      pode_baixar: document.getElementById('atalho-pode-baixar').checked,
+    }).then(function (d) {
       btn.disabled = false;
       if (document.getElementById('modal-atalho').classList.contains('hidden')) return;
       document.getElementById('atalho-nova').innerHTML =
         '<div class="atalho-nova-caixa"><label for="atalho-chave-texto">Sua chave (aparece só agora)</label>' +
         '<textarea id="atalho-chave-texto" readonly rows="3" spellcheck="false">' + esc(d.chave) + '</textarea>' +
         '<button type="button" class="btn-conexao" id="atalho-copiar">Copiar chave</button>' +
-        '<p class="atalho-texto">Agora abra a tela <a href="/lancar.html" target="_blank" rel="noopener">Lançar gasto</a> no iPhone, coloque na Tela de Início e cole a chave. Não mostre a chave a ninguém.</p></div>';
+        '<p class="atalho-texto">Agora abra a tela <a href="/lancar.html" target="_blank" rel="noopener">Gastos e baixas</a> no iPhone, coloque na Tela de Início e cole a chave. Não mostre a chave a ninguém.</p></div>';
       document.getElementById('atalho-copiar').addEventListener('click', _copiarChaveAtalho);
       document.getElementById('atalho-nova').scrollIntoView({ block: 'nearest' });
       _carregarChavesAtalho();

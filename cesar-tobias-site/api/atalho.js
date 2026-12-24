@@ -1,4 +1,4 @@
-// Rota do Atalho do iPhone e da tela lancar.html (gasto pessoal). Aceita SO as acoes abaixo.
+// Rota do Atalho do iPhone e da tela lancar.html (gasto pessoal e, com chave que permite, baixas). Aceita SO as acoes abaixo.
 // A chave vem no cabecalho X-Atalho-Chave (Atalho) ou no cookie HttpOnly gravado por "autorizar" (tela). O cookie
 // nao e legivel por JavaScript, so viaja para /api/atalho e so em pedido feito pelo proprio site (SameSite=Strict
 // mais o cabecalho X-Lancar, que outro site nao consegue enviar).
@@ -13,6 +13,10 @@ const ACOES = {
   // confere a chave no servidor e, se valer, grava o cookie deste aparelho
   autorizar: { action: 'atalho_total', metodo: 'POST', metodoLambda: 'GET', soTela: true },
 };
+// baixas de pagamento: so pela tela, e o servidor ainda exige uma chave com essa permissao
+ACOES.baixas = { action: 'atalho_baixas', metodo: 'GET', soTela: true, usaCookie: true };
+ACOES.baixar = { action: 'atalho_baixar', metodo: 'POST', soTela: true, usaCookie: true, campos: ['pedido_id', 'tipo', 'id', 'valor', 'saldo_visto', 'data'] };
+ACOES.desfazer = { action: 'atalho_desfazer', metodo: 'POST', soTela: true, usaCookie: true, campos: ['baixa_id'] };
 const CAMPOS = ['pedido_id', 'valor', 'descricao', 'categoria', 'forma_pagamento', 'cartao', 'parcelas'];
 
 const COOKIE = 'vj_atalho';
@@ -56,7 +60,7 @@ module.exports = async (req, res) => {
   if (req.method !== acao.metodo) return responder(res, 405, 'Método errado: use ' + acao.metodo + '.');
 
   // Espacos, quebras de linha e caracteres invisiveis colados junto com a chave sao ignorados.
-  const chave = String((req.headers || {})['x-atalho-chave'] || (daTela && !acao.soTela ? chaveDoCookie(req) : ''))
+  const chave = String((req.headers || {})['x-atalho-chave'] || (daTela && (!acao.soTela || acao.usaCookie) ? chaveDoCookie(req) : ''))
     .replace(/[\s\u00ad\u200b-\u200f\ufeff]/g, '');
   if (!chave && daTela) return responder(res, 401, 'Cole a sua chave para ligar este aparelho.');
   const defeito = defeitoDaChave(chave);
@@ -67,7 +71,7 @@ module.exports = async (req, res) => {
   if (metodo === 'POST') {
     const corpo = (req.body && typeof req.body === 'object') ? req.body : {};
     const limpo = {};
-    CAMPOS.forEach(function (c) {
+    (acao.campos || CAMPOS).forEach(function (c) {
       if (typeof corpo[c] === 'string') limpo[c] = corpo[c].slice(0, 300);
       else if (typeof corpo[c] === 'number') limpo[c] = corpo[c];
     });
@@ -77,7 +81,7 @@ module.exports = async (req, res) => {
   try {
     const resposta = await fetchLambda(BASE_LAMBDA + '?action=' + acao.action, opcoes);
     const dados = await resposta.json();
-    if (acao.soTela && resposta.status === 200) res.setHeader('Set-Cookie', cookie(chave, 400 * 24 * 3600));
+    if (nomeAcao === 'autorizar' && resposta.status === 200) res.setHeader('Set-Cookie', cookie(chave, 400 * 24 * 3600));
     res.status(resposta.status).json(dados);
   } catch (e) {
     responder(res, 502, 'Sem resposta do servidor. Confira no painel antes de lançar de novo.');

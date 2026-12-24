@@ -1,14 +1,19 @@
-// Tela "Lancar gasto" (lancar.html): abre pelo icone da Tela de Inicio e lanca gasto PESSOAL com a chave do Atalho.
+// Tela lancar.html: abre pelo icone da Tela de Inicio, lanca gasto PESSOAL e, se a chave permitir, da baixa em contas.
 // A chave fica num cookie HttpOnly gravado por api/atalho.js: este arquivo nao consegue le-la e nao a guarda.
 (function () {
   var CATEGORIAS = ['Moradia', 'Alimentação', 'Saúde', 'Transporte', 'Lazer', 'Educação', 'Vestuário', 'Outros'];
   var FORMAS = ['Pix', 'Débito', 'Dinheiro', 'Cartão de crédito', 'Boleto', 'Outro'];
   var MAX_PARCELAS = 60;
+  var GRUPOS = { vencidas: 'Vencidas', hoje: 'Vencem hoje', proximas: 'Próximos 30 dias', sem_data: 'Sem data' };
   var parcelas = 1, pedido = '', enviando = false;
+  var podeBaixar = false, dados = null, tipo = 'receber', atual = null, pedidoBaixa = '', leitura = 0;
   function el(id) { return document.getElementById(id); }
 
   function mostrar(tela) {
-    ['abrindo', 'tela-chave', 'tela-gasto', 'tela-pronto'].forEach(function (id) { el(id).hidden = id !== tela; });
+    ['abrindo', 'tela-chave', 'tela-gasto', 'tela-pronto', 'tela-sem-baixa', 'tela-baixas', 'tela-baixa'].forEach(function (id) { el(id).hidden = id !== tela; });
+    var fora = tela === 'abrindo' || tela === 'tela-chave', gasto = tela === 'tela-gasto' || tela === 'tela-pronto';
+    el('titulo').hidden = !fora; el('abas').hidden = fora;
+    el('aba-gasto').setAttribute('aria-pressed', String(gasto)); el('aba-baixas').setAttribute('aria-pressed', String(!gasto));
   }
   function avisar(texto, tipo) {
     var a = el('aviso');
@@ -31,11 +36,12 @@
 
   // O MESMO numero de pedido acompanha o formulario ate o servidor confirmar: tocar de novo depois de uma queda de
   // rede nunca lanca duas vezes. So muda depois de um lancamento confirmado.
-  function novoPedido() {
+  function sortear() {
     var n = new Uint32Array(4);
     crypto.getRandomValues(n);
-    pedido = 'tela-' + Array.prototype.map.call(n, function (x) { return x.toString(36); }).join('-');
+    return 'tela-' + Array.prototype.map.call(n, function (x) { return x.toString(36); }).join('-');
   }
+  function novoPedido() { pedido = sortear(); }
   function opcoes(caixa, nome, itens) {
     el(caixa).textContent = '';
     itens.forEach(function (texto) {
@@ -50,13 +56,13 @@
 
   function limpar() {
     el('valor').value = ''; el('descricao').value = '';
-    document.querySelectorAll('input[type=radio]').forEach(function (r) { r.checked = false; });
+    document.querySelectorAll('#tela-gasto input[type=radio]').forEach(function (r) { r.checked = false; });
     document.querySelector('input[name="forma"]').checked = true;      // Pix, como no painel
     var cartoes = document.querySelectorAll('input[name="cartao"]');
     if (cartoes.length === 1) cartoes[0].checked = true;
     mudarParcelas(1); atualizarCredito(); novoPedido();
   }
-  function pedirChave(texto) { avisar(texto || ''); el('chave').value = ''; mostrar('tela-chave'); }
+  function pedirChave(texto, trocando) { avisar(texto || ''); el('chave').value = ''; el('manter').hidden = !trocando; mostrar('tela-chave'); }
 
   function receberCartoes(d) {
     var nomes = d.cartoes || [];
@@ -69,7 +75,9 @@
     return chamar('cartoes', 'GET').then(function (r) {
       if (r.status === 401) { pedirChave(/^Cole/.test(r.dados.mensagem || '') ? '' : r.dados.mensagem); return; }
       if (r.status !== 200) avisar(r.dados.mensagem || 'Não foi possível abrir agora.');
+      podeBaixar = r.dados.pode_baixar === true; dados = null; contarVencidas();
       receberCartoes(r.dados); limpar(); mostrar('tela-gasto');
+      if (podeBaixar) lerBaixas().catch(function () {});      // so para mostrar quantas venceram, ao lado de "Baixas"
     }).catch(function () {
       receberCartoes({ mensagem: 'Sem internet: a lista de cartões não carregou. Feche e abra de novo.' });
       limpar(); mostrar('tela-gasto'); avisar('Sem conexão agora. Confira a internet antes de lançar.', 'atencao');
@@ -85,7 +93,7 @@
     chamar('autorizar', 'POST', {}, chave).then(function (r) {
       if (r.status !== 200) { avisar(r.dados.mensagem || 'Não foi possível ligar este aparelho.'); return; }
       el('chave').value = '';
-      return abrir().then(function () { if (!el('tela-gasto').hidden) avisar('Aparelho ligado. Pode lançar.', 'bom'); });
+      return abrir().then(function () { if (!el('tela-gasto').hidden) avisar(podeBaixar ? 'Aparelho ligado. Pode lançar gastos e dar baixas.' : 'Aparelho ligado. Pode lançar.', 'bom'); });
     }).catch(function () { avisar('Sem conexão. Tente de novo.'); }).then(function () { el('ligar').disabled = false; });
   });
   el('colar').addEventListener('click', function () {
@@ -129,6 +137,118 @@
     chamar('esquecer', 'POST').then(function () { pedirChave(); avisar('Aparelho desligado. Se o perdeu ou vai passar adiante, revogue a chave no painel.', 'atencao'); })
       .catch(function () { avisar('Sem conexão. Tente de novo.'); });
   });
+
+  // ------------------------------------------------------------------ baixas
+  function dinheiro(v) { return Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function dia(iso) { var p = String(iso || '').split('-'); return p[2] + '/' + p[1] + '/' + p[0].slice(2); }
+  function novo(tag, classe, texto) { var n = document.createElement(tag); if (classe) n.className = classe; if (texto) n.textContent = texto; return n; }
+  function botao(texto, nome, aoTocar) { var b = novo('button', '', texto); b.type = 'button'; b.setAttribute('aria-label', nome); b.addEventListener('click', aoTocar); return b; }
+
+  function contarVencidas() {
+    var n = 0;
+    ['receber', 'pagar'].forEach(function (t) { ((dados && dados[t].grupos) || []).forEach(function (g) { if (g.chave === 'vencidas') n += g.itens.length; }); });
+    el('vencidas').textContent = n; el('vencidas').hidden = !n;
+    el('aba-baixas').setAttribute('aria-label', n ? 'Baixas, ' + n + (n === 1 ? ' vencida' : ' vencidas') : 'Baixas');
+  }
+  function guardar(b) { leitura++; dados = b; contarVencidas(); }
+  function lerBaixas() {
+    var minha = ++leitura;
+    return chamar('baixas', 'GET').then(function (r) {
+      // uma baixa confirmada enquanto esta leitura viajava ja trouxe uma lista mais nova
+      if (r.status === 200 && r.dados.baixas && minha === leitura) guardar(r.dados.baixas);
+      return r;
+    });
+  }
+  function dadosDoItem(i, comPrazo) {
+    var d = novo('div'), prazo = '';
+    d.appendChild(novo('strong', '', i.titulo));
+    if (i.detalhe) d.appendChild(novo('small', '', i.detalhe));
+    if (comPrazo && i.vencimento) prazo = i.dias_vencida ? 'Venceu ' + dia(i.vencimento) + ', há ' + i.dias_vencida + (i.dias_vencida === 1 ? ' dia' : ' dias') : 'Vence ' + dia(i.vencimento);
+    if (prazo) d.appendChild(novo('small', i.dias_vencida ? 'atraso' : '', prazo));
+    if (i.pago > 0) d.appendChild(novo('small', '', 'Já ' + (tipo === 'receber' ? 'recebido' : 'pago') + ': R$\u00a0' + dinheiro(i.pago)));
+    d.appendChild(novo('b', '', 'R$\u00a0' + dinheiro(i.saldo)));
+    return d;
+  }
+  function desenhar() {
+    var lista = el('lista'), lado = dados[tipo], verbo = tipo === 'receber' ? 'Recebi' : 'Paguei';
+    lista.textContent = '';
+    ['receber', 'pagar'].forEach(function (t) { el('ver-' + t).setAttribute('aria-pressed', String(t === tipo)); });
+    if (!lado.grupos.length) lista.appendChild(novo('p', '', tipo === 'receber' ? 'Nada a receber nos próximos 30 dias.' : 'Nada a pagar nos próximos 30 dias.'));
+    lado.grupos.forEach(function (g) {
+      var titulo = novo('div', 'grupo ' + g.chave);
+      titulo.appendChild(novo('span', '', GRUPOS[g.chave])); titulo.appendChild(novo('span', '', 'R$\u00a0' + dinheiro(g.total)));
+      lista.appendChild(titulo);
+      g.itens.forEach(function (i) {
+        var linha = novo('div', 'item');
+        linha.appendChild(dadosDoItem(i, true)); linha.appendChild(botao(verbo, verbo + ': ' + i.titulo + ', ' + dinheiro(i.saldo) + ' reais', function () { abrirBaixa(i); }));
+        lista.appendChild(linha);
+      });
+    });
+    if (lado.depois) lista.appendChild(novo('p', '', 'Mais ' + lado.depois + (lado.depois === 1 ? ' vence' : ' vencem') + ' depois de 30 dias. Para adiantar, use o painel.'));
+    var feitas = (dados.ultimas || []).filter(function (u) { return u.tipo === tipo; });
+    if (feitas.length) lista.appendChild(novo('div', 'grupo', 'Últimas baixas'));
+    feitas.forEach(function (u) {
+      var linha = novo('div', 'item'), d = novo('div');
+      d.appendChild(novo('strong', '', u.descricao)); d.appendChild(novo('small', '', 'R$\u00a0' + dinheiro(u.valor) + ' em ' + dia(u.data)));
+      linha.appendChild(d); linha.appendChild(botao('Desfazer', 'Desfazer a baixa de ' + u.descricao, function () { desfazer(u, this); }));
+      lista.appendChild(linha);
+    });
+  }
+  function abrirBaixas() {
+    avisar('');
+    if (!podeBaixar) { mostrar('tela-sem-baixa'); return; }
+    if (dados) desenhar(); else { el('lista').textContent = ''; el('lista').appendChild(novo('p', '', 'Carregando…')); }
+    mostrar('tela-baixas');
+    lerBaixas().then(function (r) {
+      if (r.status === 401) { pedirChave(r.dados.mensagem); return; }
+      if (el('tela-baixas').hidden) return;
+      if (r.status !== 200) avisar(r.dados.mensagem || 'Não foi possível carregar agora.');
+      if (dados) desenhar(); else el('lista').textContent = '';
+    }).catch(function () { if (!el('tela-baixas').hidden) { if (!dados) el('lista').textContent = ''; avisar('Sem conexão. Toque em Baixas para tentar de novo.', 'atencao'); } });
+  }
+  function abrirBaixa(i) {
+    atual = i; pedidoBaixa = sortear(); avisar('');
+    el('baixa-dados').textContent = ''; el('baixa-dados').appendChild(dadosDoItem(i, true));
+    el('baixa-rotulo').textContent = tipo === 'receber' ? 'Valor recebido' : 'Valor pago';
+    el('baixa-valor').value = dinheiro(i.saldo);
+    el('baixa-quando').hidden = tipo !== 'receber';
+    el('baixa-data').value = dados.hoje; el('baixa-data').max = dados.hoje;
+    el('confirmar').textContent = tipo === 'receber' ? 'Confirmar recebimento' : 'Confirmar pagamento';
+    mostrar('tela-baixa'); window.scrollTo(0, 0);
+  }
+  // resposta do servidor a uma baixa ou a um desfazer
+  function concluir(r) {
+    if (r.status === 401) { pedirChave(r.dados.mensagem); return; }
+    if (r.status !== 200) { avisar(r.dados.mensagem || 'Não foi possível agora.'); return; }
+    if (r.dados.baixas) { guardar(r.dados.baixas); desenhar(); mostrar('tela-baixas'); } else { dados = null; abrirBaixas(); }
+    avisar(r.dados.mensagem, r.dados.ok ? 'bom' : 'atencao');
+  }
+  function desfazer(u, b) {
+    if (enviando || !window.confirm('Desfazer a baixa de R$ ' + dinheiro(u.valor) + ', ' + u.descricao + '? A conta volta a ficar em aberto.')) return;
+    enviando = true; b.disabled = true; avisar('');
+    chamar('desfazer', 'POST', { baixa_id: u.id }).then(concluir)
+      .catch(function () { avisar('A resposta não chegou. Toque em Desfazer de novo.', 'atencao'); })
+      .then(function () { enviando = false; b.disabled = false; });
+  }
+  el('tela-baixa').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    if (enviando || !atual) return;
+    var corpo = { pedido_id: pedidoBaixa, tipo: tipo, id: atual.id, valor: el('baixa-valor').value.trim(), saldo_visto: atual.saldo };
+    if (!corpo.valor) { avisar('Digite o valor.'); return; }
+    if (tipo === 'receber') { corpo.data = el('baixa-data').value; if (!corpo.data) { avisar('Escolha a data.'); return; } }
+    var texto = el('confirmar').textContent;
+    enviando = true; el('confirmar').disabled = true; el('voltar').disabled = true; el('confirmar').textContent = 'Salvando…'; avisar('');
+    chamar('baixar', 'POST', corpo).then(concluir)
+      .catch(function () { avisar('A resposta não chegou. Toque em confirmar de novo: se já entrou, não soma duas vezes.', 'atencao'); })
+      .then(function () { enviando = false; el('confirmar').disabled = false; el('voltar').disabled = false; el('confirmar').textContent = texto; });
+  });
+  el('tela-baixa').addEventListener('input', function () { if (!enviando) avisar(''); });
+  el('voltar').addEventListener('click', abrirBaixas);
+  el('aba-baixas').addEventListener('click', function () { if (!enviando) abrirBaixas(); });
+  el('aba-gasto').addEventListener('click', function () { if (enviando) return; avisar(''); mostrar('tela-gasto'); });
+  ['receber', 'pagar'].forEach(function (t) { el('ver-' + t).addEventListener('click', function () { if (enviando || !dados) return; tipo = t; avisar(''); desenhar(); }); });
+  el('trocar').addEventListener('click', function () { pedirChave('', true); });
+  el('manter').addEventListener('click', function () { avisar(''); mostrar('tela-gasto'); });
 
   opcoes('categorias', 'categoria', CATEGORIAS);
   opcoes('formas', 'forma', FORMAS);

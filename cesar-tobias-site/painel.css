@@ -1903,6 +1903,8 @@
 .atalho-nova-caixa textarea { font-family: ui-monospace, Consolas, monospace; margin: 6px 0 10px; resize: none; overflow-wrap: anywhere; }
 .atalho-nova-caixa .atalho-texto { margin: 10px 0 0; }
 #modal-atalho .btn-conexao { margin-right: 0; }
+.atalho-permissao { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; line-height: 1.45; color: var(--ink-soft); cursor: pointer; }
+.atalho-permissao input { flex: none; width: 20px; height: 20px; margin: 0; }
 @media (max-width: 1024px) {
   #modal-atalho button, #gastos-btn-atalho { min-height: 44px; }
 }
