@@ -956,6 +956,13 @@
     box-shadow: 0 20px 60px rgba(0,0,0,0.3); border: 1px solid var(--line); padding: 22px; }
   .confirm-modal-titulo { font-size: 15px; font-weight: 600; color: var(--ink); margin-bottom: 8px; }
   .confirm-modal-msg { font-size: 13.5px; color: var(--ink-soft); line-height: 1.55; }
+  #confirm-digitando-overlay .confirm-modal-caixa { max-width: 520px; max-height: 90vh; overflow-y: auto; }
+  .confirm-digitando-secao { font-size: 13px; font-weight: 600; color: var(--ink); margin-top: 14px; }
+  .confirm-digitando-lista { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--ink-soft); line-height: 1.5; }
+  .confirm-digitando-ciencia { display: flex; align-items: flex-start; gap: 8px; margin-top: 16px; font-size: 13px; color: var(--ink); line-height: 1.5; cursor: pointer; }
+  .confirm-digitando-ciencia.hidden { display: none; }
+  .confirm-digitando-ciencia input { flex: none; margin-top: 3px; }
+  #confirm-digitando-ok:disabled { opacity: 0.45; cursor: not-allowed; }
   .confirm-modal-acoes { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
   .btn-conexao-perigo {
     padding: 8px 16px; border: none; border-radius: 7px; background: var(--crit-fill); color: #fff;
@@ -1861,6 +1868,7 @@
     max-height: calc(100dvh - 8px - env(safe-area-inset-top)) !important;
     padding-bottom: env(safe-area-inset-bottom);
   }
+  #confirm-digitando-overlay .confirm-modal-caixa { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
   .modal-overlay > .modal-drill-caixa { min-height: 0; }
   .modal-overlay > .modal-drill-caixa > :not(.modal-drill-cabecalho):not(.modal-drill-busca) {
     max-height: none !important; overflow-y: auto; flex: 0 1 auto; min-height: 0; overscroll-behavior: contain;

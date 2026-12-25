@@ -1378,7 +1378,9 @@
 
   // Confirmacao "reforcada" pra acao sem volta nenhuma (apagar definitivamente): so libera o
   // botao quando a pessoa digita o texto exigido, igual GitHub/AWS pedem digitar o nome do
-  // recurso antes de apagar de vez.
+  // recurso antes de apagar de vez. Opcionais: `secoes` ([{ titulo, itens }], listas abaixo da mensagem)
+  // e `ciencia` (texto de uma caixa que tambem precisa ser marcada para liberar o botao).
+  // CONFIRMAR-DIGITANDO:inicio (trecho extraido pelo teste tests/exclusao-escritorio.test.js)
   function confirmarDigitando(mensagem, textoEsperado, opcoes) {
     opcoes = opcoes || {};
     return new Promise(function (resolve) {
@@ -1391,7 +1393,12 @@
           '<div class="confirm-modal-caixa">' +
             '<div class="confirm-modal-titulo" id="confirm-digitando-titulo"></div>' +
             '<div class="confirm-modal-msg" id="confirm-digitando-msg"></div>' +
+            '<div id="confirm-digitando-secoes"></div>' +
+            '<label class="confirm-digitando-ciencia hidden" id="confirm-digitando-ciencia-linha">' +
+              '<input type="checkbox" id="confirm-digitando-ciencia"><span id="confirm-digitando-ciencia-texto"></span>' +
+            '</label>' +
             '<div class="ncontrato-campo" style="margin-top:14px;">' +
+              '<label for="confirm-digitando-input" id="confirm-digitando-rotulo"></label>' +
               '<input type="text" id="confirm-digitando-input" autocomplete="off">' +
             '</div>' +
             '<div class="confirm-modal-acoes">' +
@@ -1406,14 +1413,36 @@
       var input = document.getElementById('confirm-digitando-input');
       var btnOk = document.getElementById('confirm-digitando-ok');
       var btnCancelar = document.getElementById('confirm-digitando-cancelar');
+      var ciencia = document.getElementById('confirm-digitando-ciencia');
+      var secoes = document.getElementById('confirm-digitando-secoes');
+      secoes.textContent = '';
+      (opcoes.secoes || []).forEach(function (secao) {
+        var titulo = document.createElement('div');
+        titulo.className = 'confirm-digitando-secao';
+        titulo.textContent = secao.titulo;
+        var ul = document.createElement('ul');
+        ul.className = 'confirm-digitando-lista';
+        secao.itens.forEach(function (item) {
+          var li = document.createElement('li');
+          li.textContent = item;
+          ul.appendChild(li);
+        });
+        secoes.appendChild(titulo);
+        secoes.appendChild(ul);
+      });
+      document.getElementById('confirm-digitando-ciencia-linha').classList.toggle('hidden', !opcoes.ciencia);
+      document.getElementById('confirm-digitando-ciencia-texto').textContent = opcoes.ciencia || '';
+      document.getElementById('confirm-digitando-rotulo').textContent = 'Para confirmar, digite: ' + textoEsperado;
+      ciencia.checked = false;
       input.value = '';
       btnOk.textContent = opcoes.textoOk || 'Apagar definitivamente';
       btnOk.disabled = true;
 
-      function onInput() { btnOk.disabled = input.value !== textoEsperado; }
+      function onInput() { btnOk.disabled = input.value !== textoEsperado || (!!opcoes.ciencia && !ciencia.checked); }
       function limpar(resultado) {
         overlay.classList.add('hidden');
         input.removeEventListener('input', onInput);
+        ciencia.removeEventListener('change', onInput);
         btnOk.removeEventListener('click', onOk);
         btnCancelar.removeEventListener('click', onCancelar);
         overlay.removeEventListener('click', onOverlay);
@@ -1426,6 +1455,7 @@
       function onEsc(e) { if (e.key === 'Escape') limpar(false); }
 
       input.addEventListener('input', onInput);
+      ciencia.addEventListener('change', onInput);
       btnOk.addEventListener('click', onOk);
       btnCancelar.addEventListener('click', onCancelar);
       overlay.addEventListener('click', onOverlay);
@@ -1434,6 +1464,7 @@
       input.focus();
     });
   }
+  // CONFIRMAR-DIGITANDO:fim
 
   function linkCliente(nome) {
     return '<a class="link-original" href="painel-clientes.html?cliente=' + encodeURIComponent(nome) + '">' + esc(nome) + '</a>';
@@ -6095,6 +6126,80 @@
     });
   }
 
+  // EXCLUSAO-ESCRITORIO:inicio (trecho extraido pelo teste tests/exclusao-escritorio.test.js)
+  // Estes textos descrevem o que exclusao_escritorio.py (repositorio da Lambda) faz de verdade: se a rotina mudar la,
+  // mude aqui junto. O prazo de 30 dias e o prometido ao cliente nos termos, na privacidade e no DPA (item 9).
+  var DIAS_COPIA_DADOS_ESCRITORIO = 30;
+
+  function textoExcluirEscritorio(nome) {
+    return 'Excluir o escritório "' + nome + '" da plataforma? Ele perde o acesso imediatamente e as rotinas automáticas param. ' +
+      'Nenhum dado é apagado nesta etapa: tudo continua guardado e dá para restaurar depois.';
+  }
+
+  // Dias completos desde a exclusao, ou null se a data faltar ou for invalida. A Lambda grava em UTC, sem o "Z".
+  function _diasDesdeExclusao(excluidoEm, agoraMs) {
+    var texto = String(excluidoEm || '');
+    if (!texto) return null;
+    var ms = Date.parse(/(Z|[+-]\d{2}:\d{2})$/.test(texto) ? texto : texto + 'Z');
+    return isNaN(ms) ? null : Math.max(0, Math.floor((agoraMs - ms) / 86400000));
+  }
+
+  function textoApagarEscritorio(nome, excluidoEm, agoraMs) {
+    var dias = _diasDesdeExclusao(excluidoEm, agoraMs);
+    var mensagem = 'Isso apaga o escritório "' + nome + '" e os dados dele guardados na plataforma. Não dá para desfazer nem restaurar.';
+    if (dias === null) {
+      mensagem += ' A data da exclusão não está registrada: confira se já passaram os ' + DIAS_COPIA_DADOS_ESCRITORIO +
+        ' dias que o cliente tem para pedir cópia dos dados.';
+    } else if (dias < DIAS_COPIA_DADOS_ESCRITORIO) {
+      mensagem += ' Atenção: ele foi excluído há ' + (dias === 0 ? 'menos de 1 dia' : dias === 1 ? '1 dia' : dias + ' dias') +
+        ', e os termos dão ' + DIAS_COPIA_DADOS_ESCRITORIO + ' dias para o cliente pedir cópia dos dados. Antes disso, só apague a pedido dele.';
+    }
+    return {
+      mensagem: mensagem,
+      secoes: [
+        { titulo: 'Será apagado', itens: [
+          'Todos os dados do escritório no banco: clientes, processos, prazos, agenda, tarefas, contratos, financeiro, cálculos, triagens e auditoria.',
+          'As cópias de segurança do banco desse escritório.',
+          'O acesso ao Google, a chave do Asaas guardada aqui e a conexão do WhatsApp.',
+          'O cadastro do escritório, por último e só se todo o resto der certo.',
+        ] },
+        { titulo: 'Não será apagado', itens: [
+          'O que está na conta Google do advogado, como os arquivos no Drive.',
+          'O que está na conta Asaas do cliente. A chave continua válida lá até ele revogar.',
+          'E-mails do PJe Push já recebidos na caixa da plataforma e registros técnicos do sistema.',
+        ] },
+      ],
+      ciencia: 'Confirmo que o cliente já recebeu a cópia dos dados, não a pediu no prazo ou pediu a exclusão antecipada.',
+    };
+  }
+
+  var NOMES_PASSOS_EXCLUSAO = {
+    google: 'acesso ao Google', asaas: 'chave do Asaas', whatsapp: 'conexão do WhatsApp',
+    banco: 'dados do banco', backups: 'cópias de segurança', cadastro: 'cadastro',
+  };
+
+  // Mensagem de erro do "Apagar definitivamente". A Lambda responde 502 com `passos` quando so parte foi apagada.
+  function textoFalhaApagarEscritorio(erro) {
+    var passos = erro && erro.dados && Array.isArray(erro.dados.passos) ? erro.dados.passos : null;
+    if (!passos) {
+      if (erro && erro.status >= 400 && erro.status < 500) return erro.message;  // recusado antes de apagar qualquer coisa
+      return 'Não foi possível confirmar o resultado, e parte dos dados pode já ter sido apagada. ' +
+        'Se o escritório ainda aparecer na lista, repita "Apagar definitivamente" e não use "Restaurar".';
+    }
+    function nomes(ok) {
+      return passos.filter(function (p) { return p.passo !== 'cadastro' && !!p.ok === ok; })
+        .map(function (p) { return NOMES_PASSOS_EXCLUSAO[p.passo] || p.passo; }).join(', ');
+    }
+    var feitos = nomes(true);
+    var falhas = nomes(false) || NOMES_PASSOS_EXCLUSAO.cadastro;
+    var bancoApagado = passos.some(function (p) { return p.passo === 'banco' && p.ok; });
+    return 'A exclusão ficou incompleta e o cadastro foi mantido. Falhou: ' + falhas + '. ' +
+      (feitos ? 'Já concluído: ' + feitos + '. ' : '') +
+      (bancoApagado ? 'Os dados do banco já foram apagados: "Restaurar" não os traz de volta. ' : '') +
+      'Depois de resolver a causa, repita "Apagar definitivamente"; repetir é seguro.';
+  }
+  // EXCLUSAO-ESCRITORIO:fim
+
   function carregarEscritoriosPlataforma() {
     var container = document.getElementById('escritorios-plataforma-lista');
     if (!container) return;
@@ -6143,7 +6248,7 @@
             } else if (t.status === 'excluido') {
               acoesHtml =
                 '<button type="button" class="btn-editar" data-tenant-restaurar="' + esc(t.tenant_id) + '">Restaurar</button> ' +
-                '<button type="button" class="btn-remover" data-tenant-apagar="' + esc(t.tenant_id) + '" data-tenant-apagar-nome="' + esc(nomeExibicao) + '">Apagar definitivamente</button>';
+                '<button type="button" class="btn-remover" data-tenant-apagar="' + esc(t.tenant_id) + '" data-tenant-apagar-nome="' + esc(nomeExibicao) + '" data-tenant-excluido-em="' + esc(t.excluido_em || '') + '">Apagar definitivamente</button>';
             } else {
               var suspenso = t.status === 'suspenso';
               acoesHtml =
@@ -6202,7 +6307,7 @@
         container.querySelectorAll('[data-tenant-excluir]').forEach(function (btn) {
           btn.addEventListener('click', function () {
             var nome = btn.getAttribute('data-tenant-nome');
-            confirmarModal('Excluir o escritório "' + nome + '" da plataforma? Ele perde o acesso imediatamente, mas o cadastro fica guardado — dá pra restaurar depois, se precisar.', { textoOk: 'Excluir' }).then(function (ok) {
+            confirmarModal(textoExcluirEscritorio(nome), { textoOk: 'Excluir' }).then(function (ok) {
               if (!ok) return;
               btn.disabled = true;
               apiPostJson('/api/painel?acao=plataforma_tenant_status', { tenant_id: btn.getAttribute('data-tenant-excluir'), status: 'excluido' })
@@ -6233,20 +6338,16 @@
         container.querySelectorAll('[data-tenant-apagar]').forEach(function (btn) {
           btn.addEventListener('click', function () {
             var nome = btn.getAttribute('data-tenant-apagar-nome');
-            confirmarDigitando(
-              'Isso apaga o cadastro de "' + nome + '" pra sempre — não dá mais pra restaurar. ' +
-              'Dados que já foram gravados em nome dele (contratos, processos, arquivos no Drive) não são apagados por essa ação, só o acesso/cadastro. ' +
-              'Digite o nome do escritório exatamente como mostrado (' + nome + ') pra confirmar.',
-              nome,
-              { titulo: 'Apagar definitivamente' }
-            ).then(function (ok) {
+            var aviso = textoApagarEscritorio(nome, btn.getAttribute('data-tenant-excluido-em'), Date.now());
+            confirmarDigitando(aviso.mensagem, nome, { titulo: 'Apagar definitivamente', secoes: aviso.secoes, ciencia: aviso.ciencia }).then(function (ok) {
               if (!ok) return;
               btn.disabled = true;
               apiPostJson('/api/painel?acao=plataforma_tenant_excluir', { tenant_id: btn.getAttribute('data-tenant-apagar'), confirmacao: nome })
                 .then(carregarEscritoriosPlataforma)
                 .catch(function (e) {
                   btn.disabled = false;
-                  mostrarAviso(e.message || 'Não foi possível apagar agora.');
+                  mostrarAviso(textoFalhaApagarEscritorio(e), { titulo: 'Exclusão não concluída' });
+                  carregarEscritoriosPlataforma();
                 });
             });
           });
