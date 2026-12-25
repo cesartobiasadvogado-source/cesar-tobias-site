@@ -8,7 +8,7 @@ Revisão de 24/12/2026 sobre os rascunhos de 20/12/2026. Os três textos (`termo
 Estão marcados com `class="campo"` (fundo amarelo). O teste `tests/termos-e-aceite.test.js` falha se a marca de rascunho
 for retirada com algum campo por preencher.
 
-- Denominação empresarial, CNPJ e endereço de quem fornece a plataforma.
+- CPF ou CNPJ e endereço profissional. Decidido em 24/12/2026: o escritório fornece a plataforma por enquanto. Se passar a uma empresa, rever a identificação das partes, Termos 1.4 e 5.3, DPA 3.4 e o fundamento da guarda de registros de acesso (Marco Civil, art. 15).
 - Nome completo do encarregado.
 - Piso do limite de responsabilidade (sugestão: R$ 10.000,00).
 - Mecanismo da transferência internacional de cada prestador (LGPD, art. 33).
