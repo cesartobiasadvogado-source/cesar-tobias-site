@@ -10,7 +10,7 @@
   gtag('js', new Date());
   gtag('config', 'G-H7EPGJV7SS');
 </script>
-<!-- RASCUNHO atualizado em 20/12/2026 para revisão do advogado responsável (ver docs/termos-e-privacidade-revisao.md) antes de publicar. -->
+<!-- RASCUNHO revisado em 24/12/2026, pendente de aprovação do advogado responsável (ver docs/termos-e-privacidade-revisao.md). Os campos class="campo" precisam ser preenchidos antes de retirar esta marca. -->
 <title>Política de Privacidade | Vero Jurídico</title>
 <link rel="icon" type="image/png" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -33,12 +33,21 @@
   .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 32px 36px; }
   h2 { font-family: var(--font-display); font-size: 19px; color: var(--brand); margin: 32px 0 10px; }
   h2:first-of-type { margin-top: 0; }
-  p, li { font-size: 14.5px; color: var(--ink); margin: 0 0 12px; }
+  p, li { font-size: 16px; color: var(--ink); margin: 0 0 12px; }
   ul { margin: 0 0 14px; padding-left: 22px; }
   li { margin-bottom: 6px; }
   a { color: var(--accent); }
   .voltar { display: inline-block; margin-bottom: 24px; font-size: 13.5px; color: var(--ink-soft); text-decoration: none; }
   .atualizado { font-size: 12.5px; color: var(--ink-soft); margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .campo { background: #fff1b8; color: #5c4400; padding: 1px 4px; border-radius: 3px; }
+  .tabela { overflow-x: auto; }
+  @media (max-width: 560px) { .card { padding: 24px 18px; } }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 16px; font-size: 16px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--ink-soft); font-weight: 600; }
+  .campo { background: #fff1b8; color: #5c4400; padding: 1px 4px; border-radius: 3px; }
+  .tabela { overflow-x: auto; }
+  @media (max-width: 560px) { .card { padding: 24px 18px; } }
 </style>
 </head>
 <body>
@@ -46,114 +55,106 @@
   <a class="voltar" href="./landing.html">← Voltar ao site</a>
   <header class="topo">
     <h1>Política de Privacidade</h1>
-    <p>Vero Jurídico, plataforma de gestão para escritórios de advocacia, oferecida por César Tobias Advocacia.</p>
+    <p>Vero Jurídico, plataforma de gestão para escritórios de advocacia, e site cesartobias.adv.br.</p>
   </header>
 
   <div class="card">
-    <h2>1. Quem somos</h2>
-    <p>Esta política se aplica à plataforma <strong>Vero Jurídico</strong>, operada por César Tobias Advocacia (OAB/AP nº 6228), disponível em
-    <strong>cesartobias.adv.br</strong>, usada para gestão do escritório (clientes, contratos, financeiro, agenda,
-    processos) e, quando contratada por outros advogados parceiros, para a gestão dos escritórios deles na mesma
-    plataforma.</p>
+    <h2>1. Quem é responsável pelos seus dados</h2>
+    <p>Esta política trata da plataforma <strong>Vero Jurídico</strong>, fornecida por <strong>MARLON CESAR DOS SANTOS TOBIAS</strong>, advogado inscrito na OAB/AP sob o nº 6228, que atua como César Tobias Advocacia, <mark class="campo">[CPF OU CNPJ]</mark>, com endereço profissional em <mark class="campo">[ENDEREÇO COMPLETO]</mark> ("<strong>VERO</strong>"), e das páginas do site <strong>cesartobias.adv.br</strong>. O responsável muda conforme a sua situação:</p>
+    <div class="tabela"><table>
+      <thead><tr><th>Quem é você</th><th>Quem decide sobre os seus dados (controlador)</th></tr></thead>
+      <tbody>
+        <tr><td>Advogado ou usuário com cadastro na plataforma</td><td>A VERO, quanto a cadastro, acesso, aceite e cobrança do serviço</td></tr>
+        <tr><td>Cliente, parte ou contato de um escritório que usa a plataforma</td><td>Esse escritório. A VERO é apenas <strong>operadora</strong> e segue as instruções dele, conforme o <a href="./dpa.html">Contrato de Tratamento de Dados</a></td></tr>
+        <tr><td>Visitante do site ou cliente do escritório César Tobias Advocacia</td><td>O escritório César Tobias Advocacia (OAB/AP nº 6228). O atendimento por WhatsApp tem <a href="./privacidade-whatsapp.html">aviso próprio</a></td></tr>
+      </tbody>
+    </table></div>
 
-    <h2>2. Quais dados coletamos</h2>
-    <p>Dependendo de como você usa a plataforma, podemos tratar:</p>
+    <h2>2. Quais dados são tratados</h2>
     <ul>
-      <li><strong>Dados de clientes do escritório</strong>: nome, WhatsApp, e-mail, CPF/RG (quando fornecidos),
-      endereço, dados do serviço contratado, valores e histórico de pagamento.</li>
-      <li><strong>Dados do advogado cadastrado</strong> (quando a plataforma é usada por um escritório parceiro):
-      nome, OAB, CPF, RG, cidade, e-mail e credenciais de acesso ao painel.</li>
-      <li><strong>Documentos e arquivos</strong> gerados ou anexados (contratos, procurações, comprovantes),
-      armazenados no Google Drive da conta do próprio escritório.</li>
-      <li><strong>Dados de uso da plataforma</strong>: registros técnicos de acesso e ações realizadas no painel,
-      para segurança e suporte.</li>
+      <li><strong>Do advogado e dos usuários do escritório:</strong> nome, OAB, CPF, RG, cidade, e-mail, celular, senha (guardada em formato que não permite recuperar o original), segundo fator, versão aceita dos termos, data, hora e IP do aceite.</li>
+      <li><strong>Dos clientes e contatos do escritório:</strong> identificação, contato, endereço, dados de contratos, de processos e de pagamentos, documentos, mensagens, arquivos recebidos pelo WhatsApp conectado e áudios enviados para transcrição.</li>
+      <li><strong>Das triagens trabalhista e previdenciária:</strong> informações sobre jornada, benefícios e segurança do trabalho, que podem incluir <strong>dados de saúde</strong>. A LGPD os classifica como sensíveis (art. 5º, II, e art. 11).</li>
+      <li><strong>De uso:</strong> registros de acesso e de ações no painel, dispositivo autorizado e, se você ativar os avisos no celular, o endereço de notificação do aparelho.</li>
+      <li><strong>Do formulário de contato do site:</strong> nome, e-mail, telefone, descrição do caso e anexos que você enviar.</li>
     </ul>
 
     <h2 id="google">3. Como usamos o Google (Drive, Agenda e Tarefas)</h2>
-    <p>A plataforma se conecta à sua própria Conta do Google (ou à do escritório parceiro cadastrado) por meio do
-    login oficial do Google (OAuth), para:</p>
+    <p>O escritório conecta a própria conta pela tela oficial do Google e autoriza três permissões:</p>
     <ul>
-      <li><strong>Google Drive</strong>: guardar e organizar pastas de clientes, contratos, planilha financeira e
-      documentos gerados. A plataforma acessa somente os arquivos do Drive que ela mesma cria ou que você envia
-      por ela (por exemplo, modelos de contrato); os demais arquivos do seu Drive não são acessados.</li>
+      <li><strong>Google Drive</strong>: guardar e organizar pastas de clientes, contratos, planilhas, documentos e arquivos de configuração do escritório. A plataforma acessa somente os arquivos que ela mesma cria ou que você envia por ela. Os demais arquivos do seu Drive não são acessados.</li>
       <li><strong>Google Agenda</strong>: criar, consultar, alterar e excluir compromissos e prazos nas agendas da sua conta.</li>
       <li><strong>Google Tarefas</strong>: criar, consultar, alterar, concluir e excluir tarefas e lembretes de prazos.</li>
     </ul>
-    <p>O cadastro de escritórios não pede acesso ao Gmail: a plataforma não lê a caixa de entrada nem envia e-mails pela conta
-    do escritório cadastrado.</p>
-    <p>A autorização concedida pelo Google é guardada de forma criptografada. Trechos de documentos do Drive tratados pela
-    plataforma podem ser enviados à Anthropic (item 4) somente para executar a função pedida, como ler um contrato e extrair os
-    dados do cliente. A Vero Jurídico não usa dados recebidos das APIs do Google para treinar modelos de inteligência artificial.</p>
-    <p>Esses dados ficam armazenados na própria Conta do Google de cada escritório — a plataforma acessa apenas o
-    necessário para funcionar, com o consentimento explícito dado na tela oficial de autorização do Google, e você
-    pode revogar esse acesso a qualquer momento em
-    <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">myaccount.google.com/permissions</a>.</p>
-    <p>O uso e a transferência, pela Vero Jurídico, de informações recebidas das APIs do Google seguem a
-    <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Google API Services User Data Policy</a>,
-    incluindo os requisitos de Uso Limitado (Limited Use): os dados obtidos por meio dessas APIs são usados apenas para
-    fornecer ou melhorar as funcionalidades da plataforma diretamente visíveis ao usuário descritas acima, nunca são
-    usados para veicular anúncios, nunca são vendidos, transferidos ou compartilhados com terceiros para fins de
-    publicidade, concessão de crédito ou pesquisa de mercado, e o acesso por pessoas fica restrito às situações em que
-    for necessário para suporte técnico, segurança, prevenção de fraude ou cumprimento de obrigação legal.</p>
+    <p>O cadastro de escritórios não pede acesso ao Gmail: a plataforma não lê a caixa de entrada nem envia e-mails pela conta do escritório cadastrado. Os e-mails enviados pela plataforma saem da conta de e-mail da própria VERO.</p>
+    <p>A autorização concedida pelo Google é guardada de forma criptografada. Trechos de documentos do Drive tratados pela plataforma podem ser enviados à Anthropic (item 5) somente para executar a função pedida, como ler um contrato e extrair os dados do cliente. A Vero Jurídico não usa dados recebidos das APIs do Google para treinar modelos de inteligência artificial.</p>
+    <p>Você pode revogar a autorização a qualquer momento em <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">myaccount.google.com/permissions</a>.</p>
+    <p>O uso e a transferência, pela Vero Jurídico, de informações recebidas das APIs do Google seguem a <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Google API Services User Data Policy</a>, incluindo os requisitos de Uso Limitado (Limited Use): os dados obtidos por meio dessas APIs são usados apenas para fornecer ou melhorar as funcionalidades da plataforma diretamente visíveis ao usuário descritas acima, nunca são usados para veicular anúncios, nunca são vendidos, transferidos ou compartilhados com terceiros para fins de publicidade, concessão de crédito ou pesquisa de mercado, e o acesso por pessoas fica restrito às situações em que for necessário para suporte técnico, segurança, prevenção de fraude ou cumprimento de obrigação legal.</p>
 
-    <h2>4. Outros serviços que utilizamos (suboperadores)</h2>
-    <p>Para funcionar, a plataforma envia dados aos prestadores abaixo, somente na medida necessária:</p>
+    <h2>4. Para que usamos os dados e com que fundamento</h2>
+    <p>Quando a VERO é controladora:</p>
+    <div class="tabela"><table>
+      <thead><tr><th>Finalidade</th><th>Fundamento na LGPD</th></tr></thead>
+      <tbody>
+        <tr><td>Criar o cadastro, prestar o serviço, dar suporte e cobrar</td><td>Execução de contrato (art. 7º, V)</td></tr>
+        <tr><td>Guardar documentos fiscais</td><td>Obrigação legal (art. 7º, II)</td></tr>
+        <tr><td>Guardar a prova do aceite e do encerramento</td><td>Exercício regular de direitos (art. 7º, VI)</td></tr>
+        <tr><td>Guardar registros de acesso, proteger a plataforma, prevenir fraude e corrigir falhas</td><td>Legítimo interesse (art. 7º, IX)</td></tr>
+      </tbody>
+    </table></div>
+    <p>Quanto aos dados de clientes e partes, inclusive os de saúde, o fundamento é definido pelo escritório controlador. Não vendemos dados nem os usamos para publicidade.</p>
+
+    <h2>5. Com quem os dados são compartilhados</h2>
+    <p>Os dados são enviados aos prestadores abaixo somente na medida necessária a cada função, e a autoridades quando a lei exigir.</p>
     <ul>
-      <li><strong>Anthropic</strong> (inteligência artificial, EUA): textos de intimações e comunicações do PJe, resumos de audiências, trechos de documentos e mensagens, para resumir, classificar, extrair dados e sugerir prazos e tarefas.</li>
-      <li><strong>AssemblyAI</strong> (transcrição, EUA): áudio de audiências, apenas quando o usuário usa o recurso de transcrição.</li>
-      <li><strong>Neon</strong> (banco de dados, EUA — Ohio): dados cadastrais, processos, financeiro e triagens de cada escritório, separados por escritório.</li>
-      <li><strong>WhatsApp</strong> (via integração operada por nós): envio e recebimento de mensagens de atendimento e
-      cobrança.</li>
-      <li><strong>Asaas</strong>: processamento de cobranças (Pix, boleto, cartão) quando o escritório usa cobrança
-      automática.</li>
-      <li><strong>Vercel</strong> (site e painel, EUA) e <strong>Amazon Web Services (AWS)</strong> (sistema, cadastro dos escritórios, cofre de segredos e cópias de segurança, EUA; consultas ao PJe em São Paulo).</li>
-      <li><strong>Bases públicas</strong> (PJe/Comunica API e DataJud, do CNJ): consultadas com número de OAB e de processo.</li>
-      <li><strong>Google Analytics</strong>: usado nas páginas públicas do site (não no painel do escritório) para
-      medir número de visitas e origem do tráfego, de forma agregada e anônima — não identifica você pessoalmente.</li>
+      <li><strong>Anthropic</strong> (inteligência artificial, EUA): textos de intimações, resumos de audiências, mensagens, imagens e trechos de documentos, para resumir, classificar, extrair dados e sugerir prazos e tarefas. Os termos comerciais da Anthropic proíbem o uso desse conteúdo para treinar modelos.</li>
+      <li><strong>AssemblyAI</strong> (transcrição, EUA): áudios enviados para transcrição e áudio de reuniões gravadas pelo recurso próprio. <mark class="campo">[CONFIRMAR ANTES DE PUBLICAR: a VERO recusou o uso dos áudios para treinamento de modelos em __/__/____]</mark></li>
+      <li><strong>Neon</strong> (banco de dados, EUA, Ohio): cadastros, processos, financeiro, triagens e registros do painel.</li>
+      <li><strong>Amazon Web Services</strong> (EUA, Virgínia): execução do sistema, cadastro dos escritórios, credenciais e cópias de segurança. As consultas ao PJe passam por São Paulo.</li>
+      <li><strong>Vercel</strong> (EUA): hospedagem do site e do painel.</li>
+      <li><strong>Google</strong> (EUA e outros países): conta do próprio escritório, conta de e-mail da VERO e, no site, medição de visitas.</li>
+      <li><strong>WhatsApp (Meta)</strong> e servidor de integração da VERO, localizado em <mark class="campo">[PAÍS DO SERVIDOR]</mark>: mensagens e arquivos, quando o escritório conecta um número.</li>
+      <li><strong>Asaas</strong> (Brasil): cobranças por Pix, boleto ou cartão, quando o escritório conecta a conta dele.</li>
+      <li><strong>Web3Forms</strong>: entrega das mensagens do formulário de contato do site.</li>
+      <li><strong>Serviços de notificação</strong> do navegador ou do celular (Google, Apple, Mozilla ou Microsoft): avisos do painel, se você os ativar.</li>
+    </ul>
+    <p>Consultamos ainda o PJe, o DataJud e serviços de busca de CEP, com o número de OAB, do processo ou do CEP.</p>
+
+    <h2 id="transferencia">6. Transferência internacional</h2>
+    <p>Os prestadores indicados no item 5 com localização fora do Brasil recebem dados para hospedar a plataforma e executar as funções de inteligência artificial, transcrição, e-mail e mensagens. A transferência é feita por conexão criptografada, de forma contínua, enquanto durar o contrato do escritório e até a exclusão prevista no item 8. O principal destino são os Estados Unidos.</p>
+    <p>Quanto ao cadastro do advogado, a transferência é necessária à execução do contrato (LGPD, art. 33, IX, combinado com o art. 7º, V). Quanto aos dados de clientes e partes, ela se apoia no seguinte mecanismo do art. 33: <mark class="campo">[INDICAR O MECANISMO DE CADA PRESTADOR, conforme a decisão 4]</mark>. Você pode pedir a íntegra das cláusulas utilizadas, que será enviada em até 15 dias, preservados os segredos comercial e industrial.</p>
+    <p>A VERO responde pela escolha dos prestadores e aplica as medidas do item 9. Seus direitos, inclusive o de peticionar à Agência Nacional de Proteção de Dados (ANPD), estão no item 10.</p>
+
+    <h2>7. Inteligência artificial</h2>
+    <p>A plataforma usa inteligência artificial para resumir textos, ler documentos e sugerir prazos e tarefas. O resultado é uma sugestão, conferida pelo advogado. A plataforma não toma decisão jurídica nem decide sozinha sobre direitos de alguém.</p>
+
+    <h2>8. Por quanto tempo guardamos</h2>
+    <ul>
+      <li><strong>Durante o contrato:</strong> enquanto o escritório usar a plataforma ou até que ele apague a informação.</li>
+      <li><strong>Depois do cancelamento:</strong> o escritório tem 30 dias para pedir cópia. Em até 30 dias após esse prazo, ou após a entrega da cópia, a VERO apaga os dados do banco, as credenciais de integração, a conexão do WhatsApp, as cópias de segurança do banco e os e-mails do PJe Push do escritório recebidos na caixa da plataforma. O histórico de recuperação do banco se extingue em seguida, em cerca de 6 horas.</li>
+      <li><strong>Registros técnicos e de acesso:</strong> 6 meses, prazo de referência do art. 15 da Lei nº 12.965/2014.</li>
+      <li><strong>Prova do aceite e do encerramento:</strong> pelo prazo prescricional aplicável, limitado a 10 anos. Documentos fiscais, pelo prazo legal.</li>
+      <li><strong>Não são apagados pela VERO:</strong> os arquivos, eventos e tarefas na conta do Google do escritório e o que estiver na conta Asaas dele, porque pertencem ao escritório.</li>
     </ul>
 
-    <h2>4-A. Dados sensíveis e transferência internacional</h2>
-    <p>As triagens (trabalhista e previdenciária) podem conter <strong>dados de saúde</strong> e de segurança do trabalho, que a
-    LGPD classifica como sensíveis (art. 11). Esses dados são tratados somente para a finalidade da triagem pedida pelo
-    advogado, sob o dever de sigilo profissional dele, e ficam isolados por escritório. Parte dos prestadores acima está fora do
-    Brasil; a transferência ocorre para executar o serviço, amparada em cláusulas e políticas de proteção de dados dos
-    prestadores (LGPD, art. 33).</p>
+    <h2>9. Segurança</h2>
+    <p>Usamos conexão criptografada, separação dos dados por escritório aplicada pelo próprio banco, login com opção de segundo fator, guarda criptografada das credenciais de integração dos escritórios, cópias de segurança e registro de ações no painel. Nenhuma medida elimina todo risco. Se houver incidente que possa causar risco ou dano relevante, os avisos à ANPD e aos titulares serão feitos na forma e no prazo da Resolução CD/ANPD nº 15/2024.</p>
 
-    <h2>5. Por que tratamos esses dados</h2>
-    <p>Tratamos esses dados para: prestar o serviço advocatício e de gestão contratado; gerar documentos e
-    cobranças; cumprir obrigações legais e contratuais; e, quando aplicável, para os escritórios parceiros
-    administrarem seus próprios clientes na plataforma.</p>
+    <h2>10. Seus direitos</h2>
+    <p>A LGPD (art. 18) garante confirmação do tratamento, acesso, correção, anonimização, bloqueio ou eliminação de dados desnecessários ou excessivos, portabilidade, informação sobre compartilhamento, oposição e revogação do consentimento, quando ele for o fundamento. Você também pode peticionar à ANPD.</p>
+    <p>Se você é cliente ou parte de um escritório, dirija o pedido a ele. Se escrever para nós, encaminharemos o pedido ao escritório responsável.</p>
 
-    <h2>5-A. Papéis: controlador e operador</h2>
-    <p>Em relação aos dados de <strong>clientes e partes</strong> que cada advogado insere na plataforma, o advogado é o
-    <strong>controlador</strong> e a plataforma atua como <strong>operador</strong>, conforme o
-    <a href="./dpa.html">Contrato de Tratamento de Dados</a>. Em relação aos dados do <strong>próprio advogado</strong> (cadastro,
-    login, cobrança do serviço), a plataforma é a controladora. Os <a href="./termos-de-uso.html">Termos de Uso</a> regem o serviço.</p>
+    <h2>11. Cookies e medição de visitas</h2>
+    <ul>
+      <li><strong>Necessários:</strong> manter a sessão, reconhecer o dispositivo quando você escolhe "Manter conectado" (expira após 30 dias sem uso e, no máximo, em 90 dias) e guardar preferências de tela.</li>
+      <li><strong>Google Analytics:</strong> mede visitas nas páginas públicas e na página de cadastro, com cookies e identificadores do navegador. Não é usado no painel do escritório. Você pode bloqueá-lo nas configurações do navegador.</li>
+    </ul>
 
-    <h2>6. Compartilhamento de dados</h2>
-    <p>Não vendemos nem compartilhamos seus dados com terceiros para fins de publicidade. Os dados só circulam com
-    os prestadores mencionados acima (Google, Anthropic, AssemblyAI, Neon, Asaas, WhatsApp, hospedagem), na medida necessária para o
-    funcionamento da plataforma, e com autoridades quando exigido por lei.</p>
+    <h2>12. Contato e encarregado</h2>
+    <p>Encarregado pelo tratamento de dados pessoais: <mark class="campo">[NOME COMPLETO DO ENCARREGADO]</mark>. Pedidos e dúvidas: <a href="mailto:cesartobiasadvogado@gmail.com">cesartobiasadvogado@gmail.com</a>.</p>
+    <p>Mudanças nesta política são publicadas nesta página, com nova data. As relevantes são comunicadas aos escritórios por e-mail.</p>
 
-    <h2>7. Seus direitos (LGPD)</h2>
-    <p>Você pode solicitar, a qualquer momento: confirmação do tratamento, acesso, correção, anonimização,
-    portabilidade ou eliminação dos seus dados, além de informações sobre com quem eles foram compartilhados. Basta
-    entrar em contato pelo e-mail abaixo.</p>
-
-    <h2>8. Segurança e retenção</h2>
-    <p>Os dados são mantidos enquanto durar a relação contratual ou pelo prazo exigido por lei (ex: obrigações
-    fiscais e prazos prescricionais). Medidas de segurança: criptografia nas conexões, separação dos dados por
-    escritório, controle de acesso por login com opção de segundo fator, cofre de segredos e registro de auditoria.</p>
-    <p>Após o cancelamento, o escritório tem 30 dias para pedir uma cópia dos dados; depois, fazemos a exclusão definitiva do
-    escritório na plataforma (banco de dados, credenciais de integração e cópias de segurança do banco). Os arquivos que estão no
-    Google Drive do advogado permanecem com ele. Em caso de incidente de segurança, comunicamos o escritório afetado sem demora
-    injustificada.</p>
-
-    <h2>9. Contato e encarregado</h2>
-    <p>Encarregado pelo tratamento de dados pessoais: César Tobias. Dúvidas sobre esta política ou sobre seus dados podem ser enviadas para
-    <a href="mailto:cesartobiasadvogado@gmail.com">cesartobiasadvogado@gmail.com</a>.</p>
-
-    <div class="atualizado">Versão 2026-12-20 · Última atualização: 24 de dezembro de 2026.</div>
+    <p class="atualizado">Versão 2026-12-20 · Minuta revisada em 24 de dezembro de 2026.</p>
   </div>
 </div>
 </body>

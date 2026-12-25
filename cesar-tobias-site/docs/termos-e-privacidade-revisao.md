@@ -1,50 +1,42 @@
-# Termos de uso, privacidade e contrato de tratamento de dados — o que revisar antes de publicar
+# Termos de uso, privacidade e contrato de dados: situação da revisão
 
-Os textos (`termos-de-uso.html`, `dpa.html`, `privacidade.html`) são **rascunhos** preparados em 20/12/2026. Revise e ajuste antes
-de publicar. A versão que o advogado aceita é **2026-12-20** (constante `VERSAO_TERMOS` no `cadastro-advogado.html` e
-`tenants.VERSAO_TERMOS` na Lambda): **mude as duas juntas** sempre que o texto mudar.
+Revisão de 24/12/2026 sobre os rascunhos de 20/12/2026. Os três textos (`termos-de-uso.html`, `privacidade.html`,
+`dpa.html`) continuam **RASCUNHO**: só publicar com aprovação do advogado responsável.
 
-## Decisões que são suas (escolhi um padrão; troque se quiser)
+## Campos em aberto
 
-| Tema | Padrão escrito | Onde |
-|---|---|---|
-| Foro | Comarca de Macapá/AP | Termos 13, DPA 11 |
-| Limite de responsabilidade | Valor pago nos 12 meses anteriores; sem responsabilidade por prazo perdido | Termos 11 |
-| Aviso de mudança de preço/termos | 30 dias | Termos 8 e 12 |
-| Saída | 30 dias para pedir cópia dos dados; depois exclusão definitiva | Termos 9, DPA 9 |
-| Aviso de incidente ao cliente | Em regra em até 48 h | DPA 8 |
-| Encarregado | César Tobias, e-mail `cesartobiasadvogado@gmail.com` (troque por e-mail do domínio quando existir) | Privacidade 9, DPA 12 |
-| Fase beta | Sem garantia de disponibilidade; recursos podem mudar | Termos 7 |
-| Preço | "conforme convite ou proposta" (nada fixo) | Termos 8 |
+Estão marcados com `class="campo"` (fundo amarelo). O teste `tests/termos-e-aceite.test.js` falha se a marca de rascunho
+for retirada com algum campo por preencher.
 
-## Coisas que escrevi e que o sistema precisa cumprir (confira)
+- CPF ou CNPJ e endereço profissional. Decidido em 24/12/2026: o escritório fornece a plataforma por enquanto. Se passar a uma empresa, rever a identificação das partes, Termos 1.4 e 5.3, DPA 3.4 e o fundamento da guarda de registros de acesso (Marco Civil, art. 15).
+- Nome completo do encarregado.
+- Piso do limite de responsabilidade (sugestão: R$ 10.000,00).
+- Mecanismo da transferência internacional de cada prestador (LGPD, art. 33).
+- País do servidor de integração do WhatsApp.
+- Data em que o uso dos áudios para treinamento foi recusado na AssemblyAI (ou texto novo, se a transcrição passar aos servidores europeus).
 
-1. **Exclusão definitiva apaga também credenciais, WhatsApp, chave de cobrança e cópias de segurança do banco.** O código existe
-   (`exclusao_escritorio.py`), mas a role da Lambda ainda **não tem** as permissões de AWS para apagar parâmetros do SSM e versões
-   do S3. Falta a sua autorização para concedê-las e **ensaiar a exclusão com um escritório de teste** antes de prometer isso.
-2. **"Cópias de segurança" de escritórios**: o backup do banco por escritório é apagado na exclusão. Não prometi prazo de expiração
-   de backups genéricos porque hoje o bucket não tem regra de expiração.
-3. **Exportação de dados**: a promessa é "mediante pedido, em formato estruturado". Hoje é manual; não há botão.
-4. **Segundo fator**: o texto diz "opção de segundo fator" (existe, mas é opcional para usuários comuns).
-5. **Acesso do VERO ao conteúdo**: o texto diz que só ocorre para suporte, segurança, ordem legal ou execução do contrato. Confirme
-   que é a prática que você quer assumir.
+## O que o sistema precisa cumprir antes da publicação
 
-## Fatos a verificar (não confirmei)
+| Promessa do texto | Situação em 24/12/2026 |
+|---|---|
+| Exclusão definitiva (DPA 10) | Código pronto; `exclusao-de-escritorio.md` (Lambda) registra que faltam `ssm:DeleteParameter`, `s3:ListBucketVersions` e `s3:DeleteObjectVersion`, e o ensaio com escritório de teste |
+| Não excluir antes de 30 dias, salvo pedido (Termos 11.4, DPA 10.2) | Compromisso de conduta: a tela avisa (PR 8), o servidor não trava. Quem exclui confere o prazo e guarda o pedido de antecipação |
+| Guardar prova do aceite por até 10 anos (Termos 15) | O aceite fica no cadastro e é apagado com ele |
+| Apagar e-mails do PJe Push (DPA 10.2) | Não há rotina; é manual |
+| Registros de acesso por 6 meses (Privacidade 8) | Logs da Lambda sem prazo definido; a auditoria do banco é apagada na exclusão |
+| Novo aceite quando a mudança restringir direito (Termos 14.2) | Só há aceite no cadastro; até existir tela, colher por e-mail |
+| Três permissões do Google (Privacidade 3) | Depende dos PRs 7 (site) e 3 (Lambda) |
+| Inteligência artificial só com a Anthropic (Privacidade 5) | Confirmar que `LLM_PROVEDORES` não está ativo com Bedrock ou Gemini; se estiver, incluir na lista |
 
-- **Anthropic e AssemblyAI não usam o conteúdo para treinar modelos** nas modalidades que você contratou: confira nos termos de cada
-  um. O texto não afirma isso; diz só que o conteúdo é usado para gerar a resposta pedida.
-- **Servidor da Evolution API (WhatsApp)**: não sei onde está hospedado; o DPA o descreve como "operado pelo VERO" com local
-  "conforme o provedor". Ajuste com o local real.
-- **Neon**: projeto "Plataforma Cesar Tobias" na região AWS `us-east-2` (Ohio), conforme listagem do Neon. Retenção de histórico
-  (PITR) de 6 horas.
-- **Telegram** só é usado nos gastos do dono; não consta da lista de suboperadores dos escritórios. Se passar a tratar dados de
-  escritórios, inclua.
-- **Transferência internacional (LGPD art. 33)**: o texto se apoia em "cláusulas e políticas dos prestadores". Se você preferir
-  outra hipótese (por exemplo, consentimento específico), troque.
+## Ao publicar
+
+1. Trocar a versão: o texto mudou, então `2026-12-20` não pode continuar identificando-o. Mudar juntos `VERSAO_TERMOS` em
+   `cadastro-advogado.html`, `VERSAO_TERMOS` em `tenants.py` (Lambda) e a versão nas três páginas.
+2. Trocar "Minuta revisada em" por "Última atualização:" e retirar o comentário RASCUNHO.
+3. Publicar o site antes da Lambda (`docs/convite-e-aprovacao.md` da Lambda).
 
 ## Ainda não coberto
 
 - Relatório de impacto (RIPD) das triagens com dados de saúde.
-- Procedimento interno de incidente (1 página) e comunicação à ANPD.
-- E-mail do domínio para privacidade/suporte.
-- O Google pedirá, na verificação do app, a URL da política de privacidade (`/privacidade.html`) e a dos termos.
+- Procedimento interno de incidente e registro por 5 anos (Resolução CD/ANPD nº 15/2024, art. 10).
+- Aviso de consentimento antes do Google Analytics.
