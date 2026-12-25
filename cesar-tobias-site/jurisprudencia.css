@@ -5,10 +5,10 @@
 .juris-linha { display: flex; gap: 8px; }
 .juris-campo { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
 .juris-campo:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-.juris-botao { font: inherit; font-weight: 600; padding: 0 18px; border: 0; border-radius: 8px; background: var(--accent-fill); color: #fff; cursor: pointer; }
+.juris-botao { font: inherit; font-weight: 600; padding: 0 18px; border: 0; border-radius: 8px; background: var(--accent-fill); color: var(--on-accent-fill); cursor: pointer; }
 .juris-filtros { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 12px; color: var(--ink-soft); font-size: 14px; align-items: center; }
 .juris-filtros[hidden] { display: none; }
-.juris-filtros select { font: inherit; margin-left: 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); max-width: 260px; }
+.juris-filtros select { font: inherit; margin-left: 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); max-width: 260px; }
 .juris-check { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
 .juris-info { margin: 12px 0 0; font-size: 13px; color: var(--ink-faint); }
 .juris-contagem { margin: 4px 2px; font-size: 14px; color: var(--ink-soft); }
@@ -23,7 +23,7 @@
 .juris-meta { margin: 6px 0 0; font-size: 13px; color: var(--ink-soft); }
 .juris-meta a, .juris-link { color: var(--accent); }
 .juris-acoes { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-top: 12px; font-size: 14px; }
-.juris-copiar, .juris-pag { font: inherit; font-size: 14px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); cursor: pointer; }
+.juris-copiar, .juris-pag { font: inherit; font-size: 14px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); cursor: pointer; }
 .juris-pag[disabled] { opacity: .45; cursor: default; }
 .juris-paginas { display: flex; gap: 12px; align-items: center; justify-content: center; color: var(--ink-soft); font-size: 14px; margin: 4px 0 12px; }
 .juris-vazio-texto { color: var(--ink-faint); font-size: 14px; }
@@ -36,13 +36,13 @@
 .juris-oficiais { padding: 14px 20px; }
 .juris-oficiais .juris-bloco-rotulo { margin: 0 0 8px; }
 .juris-oficiais-lista { display: flex; flex-wrap: wrap; gap: 8px; }
-.juris-oficial { font-size: 14px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--accent); text-decoration: none; }
+.juris-oficial { font-size: 14px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--accent); text-decoration: none; }
 .juris-oficial:hover { border-color: var(--accent); }
 @media (max-width: 640px) { .juris-oficiais { padding: 14px; } }
 .juris-verbete-titulo { margin: 6px 0 4px; font-weight: 600; font-size: 13px; letter-spacing: .01em; color: var(--ink-soft); }
 /* Filtros de periodo, relator e ordem; destaque das palavras pesquisadas (legivel no claro e no escuro). */
-.juris-filtros input[type="date"] { font: inherit; margin-left: 6px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
-.juris-limpar { font: inherit; font-size: 13px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink-soft); cursor: pointer; }
+.juris-filtros input[type="date"] { font: inherit; margin-left: 6px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); }
+.juris-limpar { font: inherit; font-size: 13px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink-soft); cursor: pointer; }
 .juris-limpar[hidden], .juris-filtros label[hidden] { display: none; }
 #juris-aviso-filtros { margin-top: 8px; }
 .juris-destaque { background: rgba(255, 196, 0, .38); color: inherit; border-radius: 2px; padding: 0 1px; }
@@ -75,7 +75,7 @@
 .juris-selecao-lista summary { cursor: pointer; font-size: 13px; }
 .juris-selecao-lista ol { margin: 8px 0 0; padding-left: 22px; max-height: 30vh; overflow: auto; }
 .juris-selecao-lista li { margin: 3px 0; color: var(--ink); }
-.juris-tirar { font: inherit; font-size: 12px; padding: 2px 8px; margin-left: 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink-soft); cursor: pointer; }
+.juris-tirar { font: inherit; font-size: 12px; padding: 2px 8px; margin-left: 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink-soft); cursor: pointer; }
 @media (max-width: 640px) { .juris-selecao { padding: 12px 14px; } .juris-selecao-conta { width: 100%; } .juris-marcar-pagina { margin: 6px 0 0; } }
 /* Pesquisas salvas (guardadas no navegador): lista de botoes que repetem a pesquisa com um clique. */
 .juris-salvas { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
@@ -104,7 +104,7 @@
 .juris-peca-texto { width: 100%; box-sizing: border-box; margin-top: 10px; font-size: 14px; resize: vertical; }
 .juris-peca-ler-texto { margin-top: 8px; padding: 9px 16px; }
 .juris-peca-area { margin: 12px 0 8px; font-size: 14px; color: var(--ink-soft); }
-.juris-peca-area select { font: inherit; margin-left: 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+.juris-peca-area select { font: inherit; margin-left: 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); }
 .juris-peca-lista { margin: 8px 0 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; }
 .juris-peca-tese { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; }
 .juris-peca-tese .juris-campo { font-size: 14px; padding: 8px 10px; }
