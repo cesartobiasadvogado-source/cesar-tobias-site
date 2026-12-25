@@ -7,8 +7,9 @@ const fonte = fs.readFileSync(path.join(__dirname, '..', 'painel-app.js'), 'utf8
 const ini = fonte.indexOf('// MENSAGEM-SINCRONIZAR:inicio');
 const fim = fonte.indexOf('// MENSAGEM-SINCRONIZAR:fim');
 assert(ini > 0 && fim > ini, 'marcadores nao encontrados em painel-app.js');
+const fuso = fonte.slice(fonte.indexOf('// FUSO:inicio'), fonte.indexOf('// FUSO:fim'));
 const bloco = fonte.slice(ini, fim);
-const _mensagemAposSincronizar = new Function(bloco + '; return _mensagemAposSincronizar;')();
+const _mensagemAposSincronizar = new Function(fuso + bloco + '; return _mensagemAposSincronizar;')();
 
 const AGORA = Date.parse('2026-10-02T12:00:00Z');
 const DIA = 86400000;
