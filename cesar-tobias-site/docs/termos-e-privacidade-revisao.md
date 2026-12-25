@@ -13,7 +13,7 @@ for retirada com algum campo por preencher.
 - Piso do limite de responsabilidade (sugestão: R$ 10.000,00).
 - Mecanismo da transferência internacional de cada prestador (LGPD, art. 33).
 - País do servidor de integração do WhatsApp.
-- Data em que o uso dos áudios para treinamento foi recusado na AssemblyAI.
+- Data em que o uso dos áudios para treinamento foi recusado na AssemblyAI (ou texto novo, se a transcrição passar aos servidores europeus).
 
 ## O que o sistema precisa cumprir antes da publicação
 
