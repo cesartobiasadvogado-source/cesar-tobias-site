@@ -14,7 +14,7 @@ function casoPreenchido() {
   p.indices.SELIC.serie = { '2023-08': 1, '2023-09': 1, '2023-10': 1 }; // taxas ficticias de teste
   p.indices.SELIC.fonte = 'Tabela de teste'; p.indices.SELIC.consulta = '01/01/2026';
   p.abas[2].celulas.B5 = '01/08/2023'; p.abas[2].celulas.B6 = '01/10/2023';
-  const ir = [1905.16, 1905.16, 3858.23];
+  const ir = [1500.25, 1500.25, 3000.40];
   ir.forEach((v, i) => { p.abas[3].celulas['E' + (5 + i)] = String(v).replace('.', ','); p.abas[3].celulas['B' + (5 + i)] = '0' + (7 + i) + '/2023'; });
   p.abas[4].celulas.B7 = '20%';
   return p;
@@ -63,7 +63,7 @@ t('impressao: Times New Roman 12 / 1,5, valores formatados, escapa HTML, so as a
   p.abas[1].celulas.B4 = '<b>Fulano</b> & Cia';
   const h = X.htmlImpressao(p);
   assert(/Times New Roman/.test(h) && /font-size: 12pt/.test(h) && /line-height: 1\.5/.test(h));
-  assert(h.indexOf('R$ 1.905,16') >= 0 && h.indexOf('1,030301') >= 0);
+  assert(h.indexOf('R$ 1.500,25') >= 0 && h.indexOf('1,030301') >= 0);
   assert(h.indexOf('&lt;b&gt;Fulano&lt;/b&gt; &amp; Cia') >= 0 && h.indexOf('<b>Fulano') < 0);
   assert(/<section class="paisagem">/.test(h), 'memoria mensal (8 colunas) em paisagem');
   const so = X.htmlImpressao(p, { abas: [5] });
@@ -91,7 +91,7 @@ else {
       assert(Math.abs(mem.getCell('G30').value.result - k.valor('Memória Mensal', 'G30')) < 1e-9, 'resultado em cache = calculo do painel');
       assert.strictEqual(mem.getCell('A5').value.formula, 'IF(E5="","",COUNT(E$5:E5))');
       assert.strictEqual(mem.getCell('F5').value, k.valor('Memória Mensal', 'F5'), 'FATOR sai como valor');
-      assert.strictEqual(mem.getCell('E5').value, 1905.16);
+      assert.strictEqual(mem.getCell('E5').value, 1500.25);
       assert.strictEqual(mem.getCell('E5').numFmt, '"R$" #,##0.00');
       assert.strictEqual(mem.getCell('E5').font.name, 'Times New Roman'); assert.strictEqual(mem.getCell('E5').font.size, 12);
       assert.strictEqual(mem.getCell('E5').fill.fgColor.argb, 'FFFFF2CC');
