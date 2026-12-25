@@ -6234,8 +6234,10 @@
           btn.addEventListener('click', function () {
             var nome = btn.getAttribute('data-tenant-apagar-nome');
             confirmarDigitando(
-              'Isso apaga o cadastro de "' + nome + '" pra sempre — não dá mais pra restaurar. ' +
-              'Dados que já foram gravados em nome dele (contratos, processos, arquivos no Drive) não são apagados por essa ação, só o acesso/cadastro. ' +
+              'Isso apaga "' + nome + '" pra sempre, sem volta: os dados no sistema (clientes, processos, contratos, financeiro e triagens), ' +
+              'as cópias de segurança, o cadastro, a conexão do WhatsApp e as chaves do Google e do Asaas guardadas aqui. ' +
+              'Ficam de fora os arquivos no Google Drive do escritório (são dele), a chave na conta Asaas (quem revoga é o escritório) ' +
+              'e, por enquanto, registros de prazos que ainda podem permanecer no banco. ' +
               'Digite o nome do escritório exatamente como mostrado (' + nome + ') pra confirmar.',
               nome,
               { titulo: 'Apagar definitivamente' }
