@@ -45,9 +45,9 @@ t('regra 0 (proprio mes): o mesmo valor ganha mais um mes de correcao', () => {
 });
 
 t('aceita data completa (dia/mes/ano) e mes/ano; valor no formato brasileiro', () => {
-  const { k } = caso({ A8: '15/09/2023', B8: '1.905,16', A9: '09/2023', B9: 'R$ 1.905,16' });
+  const { k } = caso({ A8: '15/09/2023', B8: '1.500,25', A9: '09/2023', B9: 'R$ 1.500,25' });
   const c = k();
-  perto(c.valor('Atualização', 'B8'), 1905.16);
+  perto(c.valor('Atualização', 'B8'), 1500.25);
   perto(c.valor('Atualização', 'C8'), 1.01); // so out
   perto(c.valor('Atualização', 'C9'), 1.01);
 });

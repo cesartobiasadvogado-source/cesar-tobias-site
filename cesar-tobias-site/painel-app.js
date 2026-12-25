@@ -1097,7 +1097,7 @@
   // Siglas exatamente como o DataJud (base publica do CNJ) espera -- ver datajud.py,
   // _alias_tribunal monta a URL da API a partir dessa sigla, entao um valor fora dessa lista
   // nunca sincroniza (a consulta simplesmente nao acha nada, sem erro nenhum). Escolher aqui em
-  // vez de digitar evita repetir o problema descoberto com o processo da Elen Samile (tribunal
+  // vez de digitar evita repetir um problema ja visto em um processo (tribunal
   // salvo por extenso, "Tribunal de Justiça do Amapá", nunca batia com a sigla "TJAP" da API).
   var GRUPOS_TRIBUNAIS = [
     { grupo: 'Superiores', itens: [
