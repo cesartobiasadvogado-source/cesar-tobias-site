@@ -20,7 +20,7 @@ for retirada com algum campo por preencher.
 | Promessa do texto | Situação em 24/12/2026 |
 |---|---|
 | Exclusão definitiva (DPA 10) | Código pronto; `exclusao-de-escritorio.md` (Lambda) registra que faltam `ssm:DeleteParameter`, `s3:ListBucketVersions` e `s3:DeleteObjectVersion`, e o ensaio com escritório de teste |
-| Não excluir antes de 30 dias, salvo pedido (Termos 11.4, DPA 10.2) | O servidor não trava o prazo |
+| Não excluir antes de 30 dias, salvo pedido (Termos 11.4, DPA 10.2) | Compromisso de conduta: a tela avisa (PR 8), o servidor não trava. Quem exclui confere o prazo e guarda o pedido de antecipação |
 | Guardar prova do aceite por até 10 anos (Termos 15) | O aceite fica no cadastro e é apagado com ele |
 | Apagar e-mails do PJe Push (DPA 10.2) | Não há rotina; é manual |
 | Registros de acesso por 6 meses (Privacidade 8) | Logs da Lambda sem prazo definido; a auditoria do banco é apagada na exclusão |
