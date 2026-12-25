@@ -16,6 +16,11 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://www.cesartobias.adv.br/vero-juridico.html</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://www.cesartobias.adv.br/privacidade.html</loc>
     <changefreq>yearly</changefreq>
     <priority>0.2</priority>
