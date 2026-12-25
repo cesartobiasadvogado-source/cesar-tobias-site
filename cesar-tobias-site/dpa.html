@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- RASCUNHO preparado em 20/12/2026 para revisão do advogado responsável (ver docs/termos-e-privacidade-revisao.md) antes de publicar. -->
-<title>Contrato de Tratamento de Dados — VERO Jurídico</title>
+<!-- RASCUNHO revisado em 24/12/2026, pendente de aprovação do advogado responsável (ver docs/termos-e-privacidade-revisao.md). Os campos class="campo" precisam ser preenchidos antes de retirar esta marca. -->
+<title>Contrato de Tratamento de Dados | VERO Jurídico</title>
 <link rel="icon" type="image/png" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -26,15 +26,18 @@
   .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 32px 36px; }
   h2 { font-family: var(--font-display); font-size: 19px; color: var(--brand); margin: 32px 0 10px; }
   h2:first-of-type { margin-top: 0; }
-  p, li { font-size: 14.5px; color: var(--ink); margin: 0 0 12px; }
+  p, li { font-size: 16px; color: var(--ink); margin: 0 0 12px; }
   ul { margin: 0 0 14px; padding-left: 22px; }
   li { margin-bottom: 6px; }
   a { color: var(--accent); }
-  table { width: 100%; border-collapse: collapse; margin: 6px 0 16px; font-size: 13.5px; }
-  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { color: var(--ink-soft); font-weight: 600; }
   .voltar { display: inline-block; margin-bottom: 24px; font-size: 13.5px; color: var(--ink-soft); text-decoration: none; }
   .atualizado { font-size: 12.5px; color: var(--ink-soft); margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 16px; font-size: 16px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--ink-soft); font-weight: 600; }
+  .campo { background: #fff1b8; color: #5c4400; padding: 1px 4px; border-radius: 3px; }
+  .tabela { overflow-x: auto; }
+  @media (max-width: 560px) { .card { padding: 24px 18px; } }
 </style>
 </head>
 <body>
@@ -42,92 +45,105 @@
   <a class="voltar" href="./landing.html">← Voltar ao site</a>
   <header class="topo">
     <h1>Contrato de Tratamento de Dados</h1>
-    <p>Entre o Cliente (controlador) e César Tobias Advocacia — VERO Jurídico (operador), nos termos da Lei nº 13.709/2018 (LGPD). Versão 2026-12-20.</p>
+    <p>Entre o Cliente (controlador) e a VERO Jurídico (operadora), nos termos da Lei nº 13.709/2018 (LGPD). Versão 2026-12-20.</p>
   </header>
 
   <div class="card">
-    <h2>1. Partes e objeto</h2>
-    <p>O <strong>Cliente</strong> (advogado ou escritório que se cadastra na plataforma) é o <strong>controlador</strong> dos dados
-    pessoais de seus clientes, partes, testemunhas e demais pessoas cujos dados insere na plataforma. César Tobias Advocacia
-    (OAB/AP nº 6228), responsável pela plataforma <strong>VERO Jurídico</strong>, é o <strong>operador</strong>: trata esses dados
-    somente para prestar o serviço descrito nos <a href="./termos-de-uso.html">Termos de Uso</a>. Em relação aos dados do
-    próprio Cliente (cadastro, login, cobrança do serviço), o VERO é controlador, conforme a
-    <a href="./privacidade.html">Política de Privacidade</a>.</p>
+    <h2>1. Partes, papéis e objeto</h2>
+    <p>1.1. O <strong>Cliente</strong>, advogado ou sociedade de advogados cadastrado na plataforma, é o <strong>controlador</strong> dos dados pessoais de seus clientes, das partes, de testemunhas e de terceiros que insere ou recebe por meio dela.</p>
+    <p>1.2. <mark class="campo">[DENOMINAÇÃO EMPRESARIAL]</mark>, inscrita no CNPJ sob o nº <mark class="campo">[CNPJ]</mark>, com sede em <mark class="campo">[ENDEREÇO COMPLETO]</mark> ("<strong>VERO</strong>"), é a <strong>operadora</strong>: trata esses dados somente para prestar o serviço descrito nos <a href="./termos-de-uso.html">Termos de Uso</a>.</p>
+    <p>1.3. Quanto aos dados do próprio Cliente (cadastro, acesso, aceite e cobrança), a VERO é controladora, conforme a <a href="./privacidade.html">Política de Privacidade</a>.</p>
 
-    <h2>2. Dados e finalidades</h2>
+    <h2>2. Dados, titulares e finalidade</h2>
+    <p>2.1. <strong>Dados tratados:</strong> identificação e contato; CPF, RG e endereço; processos, intimações e audiências; contratos e documentos; dados financeiros e de cobrança; mensagens e arquivos recebidos pelo WhatsApp conectado; áudios enviados para transcrição; e, nas triagens, informações sobre jornada, benefícios, segurança do trabalho e saúde, que podem ser <strong>dados pessoais sensíveis</strong> (LGPD, arts. 5º, II, e 11).</p>
+    <p>2.2. <strong>Finalidade:</strong> armazenar e organizar informações, gerar documentos, avisar prazos, emitir cobranças, transcrever áudio, resumir e extrair dados com apoio de inteligência artificial. A VERO não usa esses dados para finalidade própria, publicidade, venda ou treinamento de modelos de inteligência artificial próprios.</p>
+    <p>2.3. <strong>Duração:</strong> enquanto vigorar o contrato e até a conclusão da exclusão prevista na cláusula 10.</p>
+
+    <h2>3. Instruções, sigilo e acesso ao conteúdo</h2>
+    <p>3.1. A VERO segue as instruções lícitas do Cliente, dadas pelo uso da plataforma ou por escrito, e o avisará se considerar que alguma delas viola a LGPD.</p>
+    <p>3.2. Pessoas da VERO só acessam o conteúdo para suporte pedido pelo Cliente, correção de falha ou segurança do sistema, prevenção de fraude ou cumprimento de ordem legal, no mínimo necessário e sob dever de confidencialidade que permanece após o término do contrato.</p>
+    <p>3.3. Se receber ordem de autoridade para entregar dados do Cliente, a VERO o avisará antes de cumpri-la, salvo proibição legal, para que ele possa defender o sigilo profissional (Lei nº 8.906/1994, art. 7º, II).</p>
+
+    <h2>4. Obrigações do Cliente</h2>
+    <p>4.1. Definir a base legal do tratamento, informar os titulares, inclusive sobre os prestadores e a transferência internacional, e inserir apenas os dados necessários.</p>
+    <p>4.2. Informar os contatos do WhatsApp conectado e os participantes de gravações, na forma das cláusulas 7 e 8 dos Termos de Uso.</p>
+    <p>4.3. Proteger login, senha, dispositivos e conta do Google, onde fica o arquivo de controle dos usuários do painel.</p>
+
+    <h2>5. Medidas de segurança</h2>
     <ul>
-      <li><strong>Dados tratados:</strong> identificação e contato de clientes e partes; CPF/RG e endereço; dados de processos, intimações e audiências; documentos e contratos; dados financeiros e de cobrança; áudios de audiências transcritos a pedido do Cliente; e, nas triagens, informações sobre jornada, saúde e segurança do trabalho e previdenciárias, que podem incluir <strong>dados pessoais sensíveis</strong> (LGPD, art. 11).</li>
-      <li><strong>Finalidade:</strong> executar as funções da plataforma pedidas pelo Cliente (armazenar, organizar, gerar documentos, avisar prazos, cobrar, resumir com apoio de IA). O VERO não usa esses dados para publicidade, perfilamento, venda ou outra finalidade própria.</li>
-      <li><strong>Base legal e sigilo:</strong> a base legal do tratamento perante os titulares e o dever de sigilo profissional são do Cliente. O Cliente declara que só insere dados que pode tratar licitamente.</li>
+      <li>Conexão criptografada (HTTPS) entre navegador, site e sistema.</li>
+      <li>Separação dos dados por escritório, com isolamento aplicado pelo próprio banco de dados.</li>
+      <li>Acesso por login, com opção de segundo fator, e registro de ações no painel.</li>
+      <li>Credenciais do Google e do Asaas de cada escritório guardadas em cofre de segredos criptografado.</li>
+      <li>Operações administrativas críticas da infraestrutura protegidas por segundo fator, com permissões restritas e registro de auditoria.</li>
+      <li>Cópias de segurança do banco de dados.</li>
     </ul>
 
-    <h2>3. Instruções e confidencialidade</h2>
-    <p>O VERO trata os dados conforme as instruções do Cliente (o uso da plataforma e as solicitações por escrito). Pessoas do VERO com acesso
-    aos dados estão sujeitas a dever de confidencialidade. O acesso ao conteúdo dos dados de um escritório só ocorre para suporte
-    solicitado pelo Cliente, segurança, prevenção de fraude, cumprimento de ordem legal ou execução deste contrato.</p>
-
-    <h2>4. Medidas de segurança</h2>
-    <ul>
-      <li>Comunicação criptografada (HTTPS) entre navegador, site e sistema.</li>
-      <li>Separação de dados por escritório no banco de dados, com isolamento aplicado pelo próprio banco, e controle de acesso por login, com opção de segundo fator.</li>
-      <li>Credenciais de integração do escritório (Google, cobrança) guardadas em cofre de segredos criptografado, fora do código.</li>
-      <li>Acesso administrativo à infraestrutura com autenticação em duas etapas, privilégios mínimos e registro de auditoria.</li>
-      <li>Cópias de segurança do banco de dados e registros de ações no painel.</li>
-    </ul>
-    <p>Nenhuma medida é absoluta; o Cliente também deve proteger seu login, senha, dispositivo e conta do Google.</p>
-
-    <h2>5. Suboperadores</h2>
-    <p>O Cliente autoriza o VERO a contratar os suboperadores abaixo, que recebem os dados somente na medida necessária ao serviço.
-    O VERO informará mudanças relevantes na lista com antecedência razoável, e o Cliente poderá se opor ou cancelar.</p>
-    <table>
-      <thead><tr><th>Suboperador</th><th>Para quê</th><th>Local</th></tr></thead>
+    <h2>6. Suboperadores</h2>
+    <p>6.1. O Cliente autoriza os suboperadores abaixo, que recebem os dados na medida necessária a cada função.</p>
+    <div class="tabela"><table>
+      <thead><tr><th>Suboperador</th><th>Função</th><th>Local</th></tr></thead>
       <tbody>
-        <tr><td>Google (Drive, Agenda e Tarefas)</td><td>Arquivos, agenda e tarefas do escritório, na conta do próprio Cliente</td><td>EUA e outros países</td></tr>
-        <tr><td>Amazon Web Services</td><td>Execução do sistema, cadastro dos escritórios, cofre de segredos, cópias de segurança</td><td>EUA (N. Virgínia); consultas ao PJe em São Paulo</td></tr>
+        <tr><td>Google (Drive, Agenda e Tarefas)</td><td>Arquivos, agenda e tarefas, na conta do próprio Cliente</td><td>EUA e outros países</td></tr>
+        <tr><td>Google (conta de e-mail da VERO)</td><td>Envio de e-mails da plataforma e recebimento de avisos do PJe Push encaminhados pelo Cliente</td><td>EUA e outros países</td></tr>
+        <tr><td>Amazon Web Services</td><td>Execução do sistema, cadastro dos escritórios, cofre de segredos, registros técnicos e cópias de segurança</td><td>EUA (Virgínia); consultas ao PJe em São Paulo</td></tr>
         <tr><td>Vercel</td><td>Hospedagem do site e do painel</td><td>EUA</td></tr>
         <tr><td>Neon</td><td>Banco de dados principal</td><td>EUA (Ohio)</td></tr>
-        <tr><td>Anthropic</td><td>Inteligência artificial (resumos, extração de dados, sugestão de prazos)</td><td>EUA</td></tr>
-        <tr><td>AssemblyAI</td><td>Transcrição de áudio de audiências, quando o Cliente usa o recurso</td><td>EUA</td></tr>
-        <tr><td>Asaas</td><td>Cobranças e pagamentos, quando o Cliente conecta sua conta</td><td>Brasil</td></tr>
-        <tr><td>WhatsApp (Meta) e servidor de integração operado pelo VERO</td><td>Envio e recebimento de mensagens, quando o Cliente conecta seu número</td><td>Conforme o provedor</td></tr>
+        <tr><td>Anthropic</td><td>Inteligência artificial: resumo, classificação, leitura de documentos e imagens, sugestão de prazos</td><td>EUA</td></tr>
+        <tr><td>AssemblyAI</td><td>Transcrição de áudio, quando o Cliente usa o recurso</td><td>EUA</td></tr>
+        <tr><td>WhatsApp (Meta) e servidor de integração da VERO</td><td>Mensagens e arquivos, quando o Cliente conecta um número</td><td><mark class="campo">[PAÍS DO SERVIDOR]</mark>; Meta: EUA e outros países</td></tr>
+        <tr><td>Asaas</td><td>Cobranças, quando o Cliente conecta a conta dele</td><td>Brasil</td></tr>
+        <tr><td>Google, Apple, Mozilla ou Microsoft (notificações)</td><td>Avisos no navegador ou no celular, quando o usuário os ativa</td><td>Conforme o aparelho</td></tr>
       </tbody>
-    </table>
-    <p>Para localizar processos e comunicações, o sistema também consulta bases públicas (PJe/Comunica API, DataJud/CNJ) usando
-    número de OAB e de processo.</p>
+    </table></div>
+    <p>6.2. A inclusão ou a troca de suboperador será comunicada com antecedência mínima de 30 dias, salvo urgência de segurança. O Cliente pode se opor por motivo justificado e, se não houver alternativa, cancelar sem multa.</p>
+    <p>6.3. A VERO exigirá dos suboperadores proteção compatível com este contrato e responde perante o Cliente pelo tratamento que contratar com eles. Google e Asaas, quando usados na conta do próprio Cliente, seguem também o contrato que ele mantém com essas empresas.</p>
 
-    <h2>6. Transferência internacional</h2>
-    <p>Parte dos suboperadores está fora do Brasil (item 5). O Cliente, como controlador, está ciente e autoriza essa transferência para
-    a execução do serviço. O VERO contrata prestadores que mantêm políticas e cláusulas de proteção de dados, e o Cliente deve
-    informar os titulares quando a lei exigir (LGPD, art. 33).</p>
+    <h2>7. Transferência internacional</h2>
+    <p>7.1. O Cliente está ciente de que parte dos suboperadores está fora do Brasil e instrui a VERO a transferir os dados na medida necessária ao serviço.</p>
+    <p>7.2. A transferência observará a LGPD (art. 33) e a Resolução CD/ANPD nº 19/2024. Mecanismo aplicável a cada suboperador: <mark class="campo">[PREENCHER CONFORME A DECISÃO 4]</mark>.</p>
+    <p>7.3. Quando forem usadas as cláusulas-padrão contratuais da ANPD, elas serão adotadas integralmente e sem alteração, e prevalecerão sobre este contrato. A VERO fornecerá cópia ao Cliente para que ele atenda pedidos de titulares.</p>
 
-    <h2>7. Direitos dos titulares</h2>
-    <p>Se um titular (cliente ou parte do Cliente) pedir ao VERO acesso, correção, eliminação ou outro direito, o VERO encaminhará
-    o pedido ao Cliente, que decide e responde. O VERO auxilia o Cliente, dentro do razoável, a atender esses pedidos.</p>
+    <h2>8. Direitos dos titulares</h2>
+    <p>8.1. O pedido de titular recebido pela VERO será encaminhado ao Cliente em até 5 dias úteis. Cabe ao Cliente decidir e responder.</p>
+    <p>8.2. A VERO fornecerá as informações e executará as correções e exclusões que o Cliente determinar, quando ele não puder fazê-lo pelo painel.</p>
 
-    <h2>8. Incidentes de segurança</h2>
-    <p>Se o VERO tomar conhecimento de incidente que comprometa dados do Cliente, comunicará o Cliente sem demora injustificada
-    e, em regra, em até 48 horas, com a natureza do incidente, os dados envolvidos, as medidas tomadas e o que o Cliente deve fazer.
-    A comunicação à ANPD e aos titulares, quando exigida, é do controlador, e o VERO colabora com as informações necessárias.</p>
+    <h2>9. Incidentes de segurança</h2>
+    <p>9.1. A VERO comunicará ao Cliente o incidente que afete dados dele em até 48 horas depois de confirmá-lo, ainda que com informações parciais, que serão completadas em seguida.</p>
+    <p>9.2. A comunicação indicará, no que for conhecido, a natureza do incidente, os dados e titulares afetados, os riscos, as medidas adotadas e um contato.</p>
+    <p>9.3. A comunicação à ANPD e aos titulares cabe ao Cliente, como controlador, em regra no prazo de 3 dias úteis contados do conhecimento de que o incidente afetou dados pessoais (Resolução CD/ANPD nº 15/2024, arts. 6º e 9º). A VERO prestará as informações necessárias.</p>
 
-    <h2>9. Devolução e exclusão</h2>
+    <h2>10. Devolução e exclusão</h2>
+    <p>10.1. Nos 30 dias seguintes ao cancelamento, o Cliente pode pedir cópia dos dados em formato estruturado, que será entregue em até 15 dias.</p>
+    <p>10.2. Encerrado esse prazo, ou entregue a cópia pedida, a VERO excluirá os dados em até 30 dias. A exclusão só ocorrerá antes por solicitação expressa do Cliente. São excluídos:</p>
     <ul>
-      <li>Ao término do serviço, o Cliente pode pedir cópia dos dados em formato estruturado, em até 30 dias do cancelamento.</li>
-      <li>Depois desse prazo, ou antes, a pedido do Cliente, o VERO exclui definitivamente o escritório: dados do banco, credenciais de integração, instância do WhatsApp, chave de cobrança e cópias de segurança do banco referentes ao escritório.</li>
-      <li>Arquivos no Google Drive do Cliente não são apagados pelo VERO, pois pertencem ao Cliente.</li>
-      <li>Dados que a lei obrigue o VERO a guardar (por exemplo, registros fiscais do próprio serviço) serão mantidos pelo prazo legal.</li>
+      <li>os dados do escritório no banco de dados e no cadastro da plataforma;</li>
+      <li>as cópias de segurança do banco referentes ao escritório;</li>
+      <li>a autorização do Google, a chave do Asaas guardada na plataforma e a conexão do WhatsApp;</li>
+      <li>os e-mails do PJe Push do escritório recebidos na caixa da plataforma e os e-mails enviados em nome dele que nela permaneçam.</li>
     </ul>
+    <p>10.3. <strong>Não são excluídos pela VERO:</strong></p>
+    <ul>
+      <li>arquivos, eventos e tarefas na conta do Google do Cliente, inclusive os arquivos de configuração criados pela plataforma;</li>
+      <li>dados na conta Asaas do Cliente, que deve revogar ali a chave de integração;</li>
+      <li>registros técnicos e de acesso, que expiram em 6 meses;</li>
+      <li>cópias temporárias em prestadores de transcrição e de inteligência artificial, que seguem os prazos de retenção deles;</li>
+      <li>a prova mínima do contrato e do aceite, prevista na cláusula 15 dos Termos de Uso, e os registros cuja guarda a lei exija.</li>
+    </ul>
+    <p>10.4. A VERO confirmará a conclusão da exclusão por e-mail. A exclusão é irreversível.</p>
 
-    <h2>10. Auditoria e informações</h2>
-    <p>O VERO fornece ao Cliente, mediante pedido razoável, as informações necessárias para demonstrar o cumprimento deste contrato.</p>
+    <h2>11. Demonstração de cumprimento</h2>
+    <p>A VERO manterá registro das operações de tratamento (LGPD, art. 37) e fornecerá ao Cliente, em até 15 dias do pedido, as informações necessárias para demonstrar o cumprimento deste contrato e para apoiar relatório de impacto, preservados os dados de outros escritórios e os segredos de negócio.</p>
 
-    <h2>11. Responsabilidade, vigência e foro</h2>
-    <p>Este contrato integra os Termos de Uso, vale enquanto o Cliente usar a plataforma e sobrevive quanto à devolução e à exclusão dos
-    dados. A responsabilidade segue os Termos de Uso e a LGPD. Foro: comarca de Macapá/AP.</p>
+    <h2>12. Responsabilidade, vigência e foro</h2>
+    <p>12.1. Este contrato integra os Termos de Uso e, em matéria de dados pessoais, prevalece sobre eles. Vigora enquanto a VERO mantiver dados tratados em nome do Cliente.</p>
+    <p>12.2. A responsabilidade entre as partes segue a cláusula 13 dos Termos de Uso. Nada neste contrato limita os direitos dos titulares nem a responsabilidade prevista nos arts. 42 a 45 da LGPD.</p>
+    <p>12.3. Aplicam-se a lei brasileira e o foro previsto na cláusula 16 dos Termos de Uso.</p>
 
-    <h2>12. Contato</h2>
-    <p>Encarregado e solicitações sobre dados: <strong>cesartobiasadvogado@gmail.com</strong>.</p>
+    <h2>13. Contato</h2>
+    <p>Encarregado pelo tratamento de dados pessoais: <mark class="campo">[NOME COMPLETO DO ENCARREGADO]</mark>. Pedidos sobre dados: <a href="mailto:cesartobiasadvogado@gmail.com">cesartobiasadvogado@gmail.com</a>.</p>
 
-    <p class="atualizado">Versão 2026-12-20 · Última atualização: 20 de dezembro de 2026.</p>
+    <p class="atualizado">Versão 2026-12-20 · Minuta revisada em 24 de dezembro de 2026.</p>
   </div>
 </div>
 </body>

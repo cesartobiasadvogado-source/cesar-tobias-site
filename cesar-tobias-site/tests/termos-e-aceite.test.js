@@ -47,6 +47,13 @@ t('os termos tratam IA, conferencia de prazos, sigilo, limite de responsabilidad
   }
 });
 
+t('campo em aberto so existe enquanto a pagina estiver marcada como RASCUNHO', () => {
+  for (const f of ['termos-de-uso.html', 'dpa.html', 'privacidade.html']) {
+    const x = ler(f);
+    assert(!x.includes('class="campo">') || x.includes('<!-- RASCUNHO'), f + ' perdeu a marca de rascunho com campo por preencher');
+  }
+});
+
 t('cadastro: checkbox obrigatorio so na criacao, com links e envio da versao', () => {
   assert(cadastro.includes('id="in-aceite"'));
   assert(cadastro.includes('/termos-de-uso.html') && cadastro.includes('/privacidade.html') && cadastro.includes('/dpa.html'));
