@@ -6146,7 +6146,7 @@
 
   function textoApagarEscritorio(nome, excluidoEm, agoraMs) {
     var dias = _diasDesdeExclusao(excluidoEm, agoraMs);
-    var mensagem = 'Isso apaga o escritório "' + nome + '" e os dados dele guardados na plataforma. Não dá para desfazer nem restaurar.';
+    var mensagem = 'Isso apaga "' + nome + '" pra sempre, sem volta: os dados no sistema, as cópias de segurança e o cadastro. Não dá para desfazer nem restaurar.';
     if (dias === null) {
       mensagem += ' A data da exclusão não está registrada: confira se já passaram os ' + DIAS_COPIA_DADOS_ESCRITORIO +
         ' dias que o cliente tem para pedir cópia dos dados.';
@@ -6158,7 +6158,7 @@
       mensagem: mensagem,
       secoes: [
         { titulo: 'Será apagado', itens: [
-          'Todos os dados do escritório no banco: clientes, processos, prazos, agenda, tarefas, contratos, financeiro, cálculos, triagens e auditoria.',
+          'Os dados do escritório no banco: clientes, processos, prazos, agenda, tarefas, contratos, financeiro, cálculos, triagens e auditoria.',
           'As cópias de segurança do banco desse escritório.',
           'O acesso ao Google, a chave do Asaas guardada aqui e a conexão do WhatsApp.',
           'O cadastro do escritório, por último e só se todo o resto der certo.',
@@ -6166,6 +6166,7 @@
         { titulo: 'Não será apagado', itens: [
           'O que está na conta Google do advogado, como os arquivos no Drive.',
           'O que está na conta Asaas do cliente. A chave continua válida lá até ele revogar.',
+          'O histórico e os cálculos de prazos, que por enquanto permanecem no banco, inclusive uma cópia de cada prazo apagado, e o calendário próprio do escritório.',
           'E-mails do PJe Push já recebidos na caixa da plataforma e registros técnicos do sistema.',
         ] },
       ],
