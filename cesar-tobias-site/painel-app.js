@@ -18556,7 +18556,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     ['audiencias', 'Audiência chegando', 'De 45 minutos a duas horas antes.'],
     ['compromissos', 'Compromisso da agenda', 'De 45 minutos a duas horas antes.'],
     ['financeiro', 'Financeiro do dia', 'Perto das 9h: o que vence hoje e o que ficou sem baixa. Sem valores.'],
-    ['conversas', 'Mensagem nova nas Conversas', 'Das 7h às 21h, só “Nova mensagem de” e o nome de quem escreveu.'],
+    ['conversas', 'Mensagem nova nas Conversas', 'A qualquer hora, inclusive à noite. Só “Nova mensagem de” e o nome de quem escreveu.'],
     ['conversas_texto', 'Mostrar o texto das mensagens', 'O começo da mensagem aparece na própria notificação, também nas conversas diretas. Quem pegar o aparelho pode ler com a tela bloqueada.'],
     ['falhas', 'Falha no Vero', 'WhatsApp fora do ar, busca de intimações parada ou IA sem créditos.']
   ];
