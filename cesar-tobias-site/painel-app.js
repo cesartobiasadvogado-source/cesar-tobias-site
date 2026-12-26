@@ -123,7 +123,7 @@
     mais.className = 'barra-inferior-item' + (paginaNaBarra ? '' : ' ativo');
     mais.setAttribute('aria-controls', sidebar.id);
     mais.setAttribute('aria-expanded', 'false');
-    mais.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.9"></circle><circle cx="12" cy="12" r="1.9"></circle><circle cx="19" cy="12" r="1.9"></circle></svg><span>Mais</span>';
+    mais.innerHTML = '<svg aria-hidden="true" viewBox="0 -960 960 960" fill="currentColor"><path d="M207.86-432Q188-432 174-446.14t-14-34Q160-500 174.14-514t34-14Q228-528 242-513.86t14 34Q256-460 241.86-446t-34 14Zm272 0Q460-432 446-446.14t-14-34Q432-500 446.14-514t34-14Q500-528 514-513.86t14 34Q528-460 513.86-446t-34 14Zm272 0Q732-432 718-446.14t-14-34Q704-500 718.14-514t34-14Q772-528 786-513.86t14 34Q800-460 785.86-446t-34 14Z"></path></svg><span>Mais</span>';
     mais.addEventListener('click', abrirMenu);
     barra.appendChild(mais);
     shellEl.appendChild(barra);
@@ -370,7 +370,7 @@
   }
 
   function aplicarTema(tema) {
-    if (tema !== 'light' && tema !== 'dark' && tema !== 'system') tema = 'light';
+    if (tema !== 'light' && tema !== 'dark' && tema !== 'system') tema = 'dark';
     if (tema === 'system') {
       document.documentElement.removeAttribute('data-theme');
     } else {
@@ -391,10 +391,10 @@
     });
   }
 
-  aplicarTema(localStorage.getItem('painel_tema') || 'light');
+  aplicarTema(localStorage.getItem('painel_tema') || 'dark');
 
   document.getElementById('btn-tema').addEventListener('click', function () {
-    var atual = localStorage.getItem('painel_tema') || 'light';
+    var atual = localStorage.getItem('painel_tema') || 'dark';
     var efetivo = atual === 'system' ? (_sistemaPrefereDark() ? 'dark' : 'light') : atual;
     aplicarTema(efetivo === 'dark' ? 'light' : 'dark');
   });
@@ -965,12 +965,6 @@
   }
   // SINO:fim
 
-  function misturarComBranco(hex, fator) {
-    var r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
-    var mix = function (c) { return Math.round(c + (255 - c) * fator); };
-    return '#' + [mix(r), mix(g), mix(b)].map(function (v) { return v.toString(16).padStart(2, '0'); }).join('');
-  }
-
   function corComputadaParaHex(nomeVar) {
     var valor = getComputedStyle(document.documentElement).getPropertyValue(nomeVar).trim();
     if (valor.charAt(0) === '#') return valor;
@@ -982,8 +976,12 @@
   function aplicarCorAccent(hex) {
     document.documentElement.style.setProperty('--accent', hex);
     document.documentElement.style.setProperty('--accent-fill', corBotaoAcessivel(hex));
-    document.documentElement.style.setProperty('--accent-soft', misturarComBranco(hex, 0.88));
+    document.documentElement.style.setProperty('--on-accent-fill', '#ffffff');
+    // Mistura com o fundo do tema em uso: no tema escuro, misturar com branco deixava texto claro sobre fundo claro.
+    document.documentElement.style.setProperty('--accent-soft', 'color-mix(in srgb, ' + hex + ' 18%, var(--surface))');
     document.documentElement.style.setProperty('--sidebar-accent', hex);
+    document.documentElement.style.setProperty('--sidebar-ativo-bg', corBotaoAcessivel(hex));
+    document.documentElement.style.setProperty('--sidebar-ativo-ink', '#ffffff');
   }
 
   function corBotaoAcessivel(hex) {
@@ -1003,7 +1001,7 @@
 
   var inputCorAccent = document.getElementById('input-cor-accent');
   inputCorAccent.value = localStorage.getItem('painel_cor_accent') || corComputadaParaHex('--accent');
-  if (localStorage.getItem('painel_cor_accent')) document.documentElement.style.setProperty('--accent-fill', corBotaoAcessivel(inputCorAccent.value));
+  if (localStorage.getItem('painel_cor_accent')) aplicarCorAccent(inputCorAccent.value);
   inputCorAccent.addEventListener('input', function () {
     aplicarCorAccent(inputCorAccent.value);
     localStorage.setItem('painel_cor_accent', inputCorAccent.value);
@@ -1015,6 +1013,9 @@
     document.documentElement.style.removeProperty('--accent-fill');
     document.documentElement.style.removeProperty('--accent-soft');
     document.documentElement.style.removeProperty('--sidebar-accent');
+    document.documentElement.style.removeProperty('--on-accent-fill');
+    document.documentElement.style.removeProperty('--sidebar-ativo-bg');
+    document.documentElement.style.removeProperty('--sidebar-ativo-ink');
     inputCorAccent.value = corComputadaParaHex('--accent');
   });
 
@@ -2654,8 +2655,8 @@
       '</div>';
   }
 
-  var ICONE_VENCIMENTO_PADRAO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M3 9h18M8 2v4M16 2v4"></path></svg>';
-  var ICONE_VENCIMENTO_VENCIDA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4"></path><path d="M10.3 3.9 1.8 18a1.5 1.5 0 0 0 1.3 2.2h17.8a1.5 1.5 0 0 0 1.3-2.2L13.7 3.9a1.5 1.5 0 0 0-2.6 0z"></path><path d="M12 16h.01"></path></svg>';
+  var ICONE_VENCIMENTO_PADRAO = '<svg viewBox="0 -960 960 960" fill="currentColor"><path d="M528-248.18q-28-28.19-28-69Q500-358 528.18-386q28.19-28 69-28Q638-414 666-385.82q28 28.19 28 69Q694-276 665.82-248q-28.19 28-69 28Q556-220 528-248.18ZM180-80q-24 0-42-18t-18-42v-620q0-24 18-42t42-18h65v-60h65v60h340v-60h65v60h65q24 0 42 18t18 42v620q0 24-18 42t-42 18H180Zm0-60h600v-430H180v430Zm0-490h600v-130H180v130Zm0 0v-130 130Z"></path></svg>';
+  var ICONE_VENCIMENTO_VENCIDA = '<svg viewBox="0 -960 960 960" fill="currentColor"><path d="m40-120 440-760 440 760H40Zm104-60h672L480-760 144-180Zm361.5-65.68q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68ZM454-348h60v-224h-60v224Zm26-122Z"></path></svg>';
 
   function renderExecProximos(lista) {
     var container = document.getElementById('exec-proximos-lista');
@@ -2683,10 +2684,10 @@
     }).join('');
   }
 
-  var ICONE_INSIGHT_CATEGORIA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M11 3a8 8 0 1 0 8 8h-8z"></path><path d="M15 3.5A8 8 0 0 1 20.5 9H15z"></path></svg>';
-  var ICONE_INSIGHT_RECORRENTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 2 21 6 17 10"></path><path d="M3 12v-2a4 4 0 0 1 4-4h14"></path><path d="M7 22 3 18 7 14"></path><path d="M21 12v2a4 4 0 0 1-4 4H3"></path></svg>';
-  var ICONE_INSIGHT_ALERTA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4"></path><path d="M10.3 3.9 1.8 18a1.5 1.5 0 0 0 1.3 2.2h17.8a1.5 1.5 0 0 0 1.3-2.2L13.7 3.9a1.5 1.5 0 0 0-2.6 0z"></path><path d="M12 16h.01"></path></svg>';
-  var ICONE_INSIGHT_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"></circle><path d="m8 12 3 3 5-6"></path></svg>';
+  var ICONE_INSIGHT_CATEGORIA = '<svg viewBox="0 -960 960 960" fill="currentColor"><path d="M510-510h309q-11-122-98.5-211.5T510-819v309Zm-60 369v-678q-131 11-220.5 109T140-480q0 132 89.5 230T450-141Zm60 0q123-8 210.5-97.5T819-450H510v309Zm-30-339Zm0 400q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Z"></path></svg>';
+  var ICONE_INSIGHT_RECORRENTE = '<svg viewBox="0 -960 960 960" fill="currentColor"><path d="M280-80 120-240l160-160 42 44-86 86h464v-160h60v220H236l86 86-42 44Zm-80-450v-220h524l-86-86 42-44 160 160-160 160-42-44 86-86H260v160h-60Z"></path></svg>';
+  var ICONE_INSIGHT_ALERTA = '<svg viewBox="0 -960 960 960" fill="currentColor"><path d="m40-120 440-760 440 760H40Zm104-60h672L480-760 144-180Zm361.5-65.68q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68ZM454-348h60v-224h-60v224Zm26-122Z"></path></svg>';
+  var ICONE_INSIGHT_OK = '<svg viewBox="0 -960 960 960" fill="currentColor"><path d="m421-298 283-283-46-45-237 237-120-120-45 45 165 166Zm59 218q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-83 31.5-156t86-127Q252-817 325-848.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 82-31.5 155T763-197.5q-54 54.5-127 86T480-80Zm0-60q142 0 241-99.5T820-480q0-142-99-241t-241-99q-141 0-240.5 99T140-480q0 141 99.5 240.5T480-140Zm0-340Z"></path></svg>';
 
   function renderExecInsights(resumo) {
     var container = document.getElementById('exec-insights');
@@ -2792,7 +2793,7 @@
     if (elContratosAtivos) elContratosAtivos.textContent = f.contratos_ativos || 0;
   }
 
-  var ICONE_EXEC_INSIGHT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"></path><path d="M10 21h4"></path><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.45.98 1.16 1.05 1.95L9.5 16h5l.05-.25c.07-.79.45-1.5 1.05-1.95A6 6 0 0 0 12 3z"></path></svg>';
+  var ICONE_EXEC_INSIGHT = '<svg viewBox="0 -960 960 960" fill="currentColor"><path d="M422.5-103.5Q399-127 399-161h162q0 34-23.5 57.5T480-80q-34 0-57.5-23.5ZM318-223v-60h324v60H318Zm5-121q-66-43-104.5-107.5T180-597q0-122 89-211t211-89q122 0 211 89t89 211q0 81-38 145.5T637-344H323Zm22-60h271q48-32 76-83t28-110q0-99-70.5-169.5T480-837q-99 0-169.5 70.5T240-597q0 59 28 110t77 83Zm135 0Z"></path></svg>';
 
   function carregarPainelExecutivo() {
     var wrap = document.getElementById('exec-grafico-svg');
@@ -2926,9 +2927,9 @@
     });
   }
 
-  var ICONE_TENDENCIA_ALTA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 17 9 11 13 15 21 7"></path><path d="M15 7h6v6"></path></svg>';
-  var ICONE_TENDENCIA_BAIXA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7 9 13 13 9 21 17"></path><path d="M15 17h6v-6"></path></svg>';
-  var ICONE_CARTEIRA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><path d="M16 12h.01"></path><path d="M3 9h18"></path></svg>';
+  var ICONE_TENDENCIA_ALTA = '<svg viewBox="0 -960 960 960" fill="currentColor"><path d="m123-240-43-43 292-291 167 167 241-241H653v-60h227v227h-59v-123L538-321 371-488 123-240Z"></path></svg>';
+  var ICONE_TENDENCIA_BAIXA = '<svg viewBox="0 -960 960 960" fill="currentColor"><path d="M653-240v-60h127L539-541 372-374 80-665l43-43 248 248 167-167 283 283v-123h59v227H653Z"></path></svg>';
+  var ICONE_CARTEIRA = '<svg viewBox="0 -960 960 960" fill="currentColor"><path d="M180-233v53-600 547Zm0 113q-24.75 0-42.37-17.63Q120-155.25 120-180v-600q0-24.75 17.63-42.38Q155.25-840 180-840h600q24.75 0 42.38 17.62Q840-804.75 840-780v134h-60v-134H180v600h600v-133h60v133q0 24.75-17.62 42.37Q804.75-120 780-120H180Zm358-173q-30.52 0-52.26-21.44Q464-335.89 464-366v-227q0-30.11 21.74-51.56Q507.48-666 538-666h270q30.53 0 52.26 21.44Q882-623.11 882-593v227q0 30.11-21.74 51.56Q838.53-293 808-293H538Zm284-60v-253H524v253h298Zm-124.5-81.96Q716-453.92 716-481q0-26.25-19-44.63Q678-544 652-544t-45 18.37q-19 18.38-19 44.63 0 27.08 18.74 46.04Q625.47-416 652.24-416q26.76 0 45.26-18.96Z"></path></svg>';
 
   // Variacao percentual real vs. periodo anterior equivalente -- nao e enfeite, vem de
   // resumo.comparativo_periodo_anterior (banco.gerar_resumo_executivo), calculado no backend
@@ -3336,7 +3337,7 @@
     var quando = dias === 0 ? 'hoje' : (dias + (dias === 1 ? ' dia atrás' : ' dias atrás'));
     var texto = 'Último andamento do tribunal registrado: <strong>' + data + '</strong> (' + quando + ').';
     if (dias > LIMIAR_DIAS_ULTIMO_ANDAMENTO_DEFASADO) {
-      return '<span style="background:var(--warn-soft); color:var(--warn); padding:2px 8px; border-radius:5px; display:inline-block;">' +
+      return '<span style="background:var(--warn-soft); color:var(--warn); padding:2px 8px; border-radius:4px; display:inline-block;">' +
         texto + ' Pode ser processo parado ou base incompleta. Confira no PJe.</span>';
     }
     return texto;
@@ -3363,7 +3364,7 @@
       // consulta com sucesso" e dava a falsa impressao de que o processo estava monitorado, sem
       // deixar claro que nenhum andamento sera capturado automaticamente enquanto isso persistir.
       partes.push(
-        '<span style="background:var(--accent-soft); color:var(--accent); padding:2px 8px; border-radius:5px; display:inline-block;">' +
+        '<span style="background:var(--accent-soft); color:var(--accent); padding:2px 8px; border-radius:4px; display:inline-block;">' +
         'Processo não localizado na base pública do CNJ. Sem monitoramento automático. Acompanhe pelo PJe.</span>'
       );
     }
@@ -3372,7 +3373,7 @@
       var diasBase = _diasDesde(p.base_datajud_atualizada_em);
       if (diasBase !== null && diasBase > LIMIAR_DIAS_BASE_DATAJUD_DESATUALIZADA) {
         partes.push(
-          '<span style="background:var(--warn-soft); color:var(--warn); padding:2px 8px; border-radius:5px; display:inline-block;">' +
+          '<span style="background:var(--warn-soft); color:var(--warn); padding:2px 8px; border-radius:4px; display:inline-block;">' +
           textoBase + ' Dados do tribunal podem estar desatualizados. Confira no PJe.</span>'
         );
       } else {
@@ -3424,7 +3425,7 @@
     var htmlInicio =
       '<section id="sec-inicio">' +
         '<div class="inicio-suporte" id="inicio-suporte">' +
-          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="17" height="17" style="flex-shrink:0;"><path d="M4 4h16v13H7l-3 3z"></path><path d="M8 9h8M8 13h5"></path></svg>' +
+          '<svg width="17" height="17" style="flex-shrink:0;" viewBox="0 -960 960 960" fill="currentColor"><path d="M240-399h313v-60H240v60Zm0-130h480v-60H240v60Zm0-130h480v-60H240v60ZM80-80v-740q0-24 18-42t42-18h680q24 0 42 18t18 42v520q0 24-18 42t-42 18H240L80-80Zm134-220h606v-520H140v600l74-80Zm-74 0v-520 520Z"></path></svg>' +
           '<span>Alguma dúvida ou precisa de ajuda pra configurar seu escritório? Fale diretamente com a gente.</span>' +
           '<a class="inicio-suporte-btn" href="https://wa.me/5596991625462?text=' +
             encodeURIComponent('Olá! Preciso de ajuda com a plataforma Vero Jurídico.') +
@@ -3440,7 +3441,7 @@
           '<div class="inicio-tiles">' +
             '<a class="inicio-tile inicio-tile--recomendado" href="painel-importar-oab.html#sec-importar-oab">' +
               '<div class="inicio-tile-topo">' +
-                '<span class="inicio-tile-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"></circle><path d="m21 21-4.3-4.3"></path></svg></span>' +
+                '<span class="inicio-tile-icone"><svg viewBox="0 -960 960 960" fill="currentColor"><path d="M796-121 533-384q-30 26-70 40.5T378-329q-108 0-183-75t-75-181q0-106 75-181t182-75q106 0 180.5 75T632-585q0 43-14 83t-42 75l264 262-44 44ZM377-389q81 0 138-57.5T572-585q0-81-57-138.5T377-781q-82 0-139.5 57.5T180-585q0 81 57.5 138.5T377-389Z"></path></svg></span>' +
                 '<span class="inicio-tile-badge">Recomendado</span>' +
               '</div>' +
               '<div class="inicio-tile-titulo">Importar pela OAB</div>' +
@@ -3449,7 +3450,7 @@
             '</a>' +
             '<a class="inicio-tile" href="painel-criar-processo.html#sec-criar-processo">' +
               '<div class="inicio-tile-topo">' +
-                '<span class="inicio-tile-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V6a2 2 0 0 1 2-2h6l5 5v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"></path><path d="M12 4v5h5"></path></svg></span>' +
+                '<span class="inicio-tile-icone"><svg viewBox="0 -960 960 960" fill="currentColor"><path d="M140-160q-24 0-42-18.5T80-220v-520q0-23 18-41.5t42-18.5h281l60 60h339q23 0 41.5 18.5T880-680v460q0 23-18.5 41.5T820-160H140Zm0-60h680v-460H456l-60-60H140v520Zm0 0v-520 520Z"></path></svg></span>' +
               '</div>' +
               '<div class="inicio-tile-titulo">Criar processo manualmente</div>' +
               '<div class="inicio-tile-desc">Cadastre um caso novo com os dados completos — perfeito pra começar com um processo só.</div>' +
@@ -3581,7 +3582,7 @@
           '</div>' +
           '<button type="button" class="fluxo-tabela-toggle" id="grafico-tabela-toggle">Ver como tabela</button>' +
           (f.recebido_sem_data > 0
-            ? '<div style="margin-top:14px;padding:10px 13px;border-radius:6px;background:var(--warn-soft);border:1px solid var(--warn);color:var(--warn);font-size:12.5px;line-height:1.5;font-family:\'IBM Plex Sans\',sans-serif;">' +
+            ? '<div style="margin-top:14px;padding:10px 13px;border-radius:4px;background:var(--warn-soft);border:1px solid var(--warn);color:var(--warn);font-size:12.5px;line-height:1.5;font-family:var(--font-body);">' +
                 '<b>R$ ' + fmtMoeda(f.recebido_sem_data) + '</b> recebidos não aparecem no gráfico acima porque são lançamentos antigos sem data de pagamento registrada na planilha — esse valor já está incluído no "Total Acumulado".' +
               '</div>'
             : '') +
@@ -3785,7 +3786,7 @@
               '<div style="flex:0 0 140px;"><label for="procoab-numero">Número da OAB</label><input id="procoab-numero" placeholder="Ex: 12345"></div>' +
               '<div style="flex:0 0 90px;"><label for="procoab-uf">UF</label><input id="procoab-uf" maxlength="2" style="text-transform:uppercase" placeholder="Ex: AP"></div>' +
               '<div style="flex:0 0 auto;"><button id="procoab-btn-buscar" style="padding:9px 16px;border:none;' +
-                'border-radius:7px;background:var(--accent-fill);color:#fff;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;">Buscar processos</button></div>' +
+                'border-radius:4px;background:var(--accent-fill);color:var(--on-accent-fill);font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;">Buscar processos</button></div>' +
             '</div>' +
             '<div id="procoab-resultado"></div>' +
           '</div>' +
@@ -3824,7 +3825,7 @@
 
             '<p class="section-label" style="margin:18px 0 8px;">Cliente vinculado</p>' +
             '<label for="procman-cliente">Cliente *</label>' +
-            '<input type="text" list="procman-clientes-lista" id="procman-cliente" placeholder="Selecione ou digite o nome do cliente" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:4px;">' +
+            '<input type="text" list="procman-clientes-lista" id="procman-cliente" placeholder="Selecione ou digite o nome do cliente" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:4px;">' +
             '<datalist id="procman-clientes-lista"></datalist>' +
 
             '<p class="section-label" style="margin:18px 0 8px;">Situação do processo</p>' +
@@ -3848,12 +3849,12 @@
             '</div>' +
             '<label for="procman-obs">Observações internas</label>' +
             '<textarea id="procman-obs" rows="3" placeholder="Anotações internas sobre o processo..." ' +
-              'style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;' +
+              'style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:4px;' +
               'font-size:13.5px;font-family:inherit;background:var(--bg);color:var(--ink);resize:vertical;"></textarea>' +
 
             '<div id="procman-msg-sucesso"></div>' +
             '<div style="margin-top:14px;"><button id="procman-btn-salvar" style="padding:9px 16px;border:none;' +
-              'border-radius:7px;background:var(--accent-fill);color:#fff;font-size:13px;font-weight:600;cursor:pointer;">Salvar processo</button></div>' +
+              'border-radius:4px;background:var(--accent-fill);color:var(--on-accent-fill);font-size:13px;font-weight:600;cursor:pointer;">Salvar processo</button></div>' +
           '</div>' +
         '</div>';
 
@@ -3868,7 +3869,7 @@
           '<div class="procficha-topo">' +
             '<div class="procficha-titulo-wrap">' +
               '<button type="button" class="procficha-voltar" id="cliente-btn-cancelar">' +
-                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 12H5M11 18l-6-6 6-6"></path></svg>' +
+                '<svg viewBox="0 -960 960 960" fill="currentColor"><path d="m274-450 248 248-42 42-320-320 320-320 42 42-248 248h526v60H274Z"></path></svg>' +
                 '<span>Cancelar</span>' +
               '</button>' +
               '<h2 class="procficha-numero" id="cliente-form-titulo">Novo cliente</h2>' +
@@ -3884,7 +3885,7 @@
                 '<p class="procficha-painel-sub">Adicione uma foto para identificação rápida</p>' +
                 '<div style="display:flex; align-items:center; gap:14px; margin-top:10px;">' +
                   '<div id="cliente-foto-preview" style="width:56px; height:56px; border-radius:50%; background:var(--bg); border:1px solid var(--line); display:flex; align-items:center; justify-content:center; color:var(--ink-faint); overflow:hidden; flex-shrink:0;">' +
-                    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="26" height="26"><circle cx="12" cy="8" r="3.3"></circle><path d="M5 21c0-4 3-6.5 7-6.5s7 2.5 7 6.5"></path></svg>' +
+                    '<svg width="26" height="26" viewBox="0 -960 960 960" fill="currentColor"><path d="M372-523q-42-42-42-108t42-108q42-42 108-42t108 42q42 42 42 108t-42 108q-42 42-108 42t-108-42ZM160-160v-94q0-38 19-65t49-41q67-30 128.5-45T480-420q62 0 123 15.5T731-360q31 14 50 41t19 65v94H160Zm60-60h520v-34q0-16-9.5-30.5T707-306q-64-31-117-42.5T480-360q-57 0-111 11.5T252-306q-14 7-23 21.5t-9 30.5v34Zm324.5-346.5Q570-592 570-631t-25.5-64.5Q519-721 480-721t-64.5 25.5Q390-670 390-631t25.5 64.5Q441-541 480-541t64.5-25.5ZM480-631Zm0 411Z"></path></svg>' +
                   '</div>' +
                   '<button type="button" class="procpage-btn" id="cliente-btn-foto">Adicionar foto</button>' +
                   '<input type="file" id="cliente-input-foto" accept="image/png,image/jpeg,image/webp" style="display:none;">' +
@@ -3920,7 +3921,7 @@
               '<div class="procficha-painel" style="margin-bottom:16px;">' +
                 '<p class="procficha-painel-titulo">Observações</p>' +
                 '<p class="procficha-painel-sub">Anotações e informações complementares</p>' +
-                '<textarea id="cliente-observacoes" rows="3" placeholder="Observações gerais, combinados, informações complementares sobre o cliente..." style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px;font-family:inherit;background:var(--bg);color:var(--ink);resize:vertical;"></textarea>' +
+                '<textarea id="cliente-observacoes" rows="3" placeholder="Observações gerais, combinados, informações complementares sobre o cliente..." style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:4px;font-size:13px;font-family:inherit;background:var(--bg);color:var(--ink);resize:vertical;"></textarea>' +
               '</div>' +
 
               '<div class="procficha-painel" style="margin-bottom:16px;">' +
@@ -3960,7 +3961,7 @@
             '</div>' +
             '<div class="pz-acoes-topo">' +
               '<label class="pz-busca">' +
-                '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="color:var(--ink-faint);"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>' +
+                '<svg width="16" height="16" aria-hidden="true" style="color:var(--ink-faint);" viewBox="0 -960 960 960" fill="currentColor"><path d="M796-121 533-384q-30 26-70 40.5T378-329q-108 0-183-75t-75-181q0-106 75-181t182-75q106 0 180.5 75T632-585q0 43-14 83t-42 75l264 262-44 44ZM377-389q81 0 138-57.5T572-585q0-81-57-138.5T377-781q-82 0-139.5 57.5T180-585q0 81 57.5 138.5T377-389Z"></path></svg>' +
                 '<input type="search" id="pz-busca" placeholder="Buscar por cliente, processo ou ato" aria-label="Buscar prazos">' +
               '</label>' +
               '<a class="pz-btn" href="painel-processos.html#sec-processos">Ir para Processos</a>' +
@@ -3995,10 +3996,10 @@
               '<h2 class="procpage-titulo">Processos Judiciais</h2>' +
               '<div class="procpage-acoes-topo">' +
                 '<a class="procpage-btn" href="painel-importar-oab.html#sec-importar-oab">' +
-                  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"></circle><path d="m21 21-4.3-4.3"></path></svg>' +
+                  '<svg viewBox="0 -960 960 960" fill="currentColor"><path d="M796-121 533-384q-30 26-70 40.5T378-329q-108 0-183-75t-75-181q0-106 75-181t182-75q106 0 180.5 75T632-585q0 43-14 83t-42 75l264 262-44 44ZM377-389q81 0 138-57.5T572-585q0-81-57-138.5T377-781q-82 0-139.5 57.5T180-585q0 81 57.5 138.5T377-389Z"></path></svg>' +
                   'Busca OAB</a>' +
                 '<a class="procpage-btn procpage-btn-primary" href="painel-criar-processo.html#sec-criar-processo">' +
-                  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"></path></svg>' +
+                  '<svg viewBox="0 -960 960 960" fill="currentColor"><path d="M450-450H200v-60h250v-250h60v250h250v60H510v250h-60v-250Z"></path></svg>' +
                   'Novo processo</a>' +
               '</div>' +
             '</div>' +
@@ -4045,7 +4046,7 @@
             '<h2 class="procpage-titulo">Triagem Trabalhista</h2>' +
             '<div class="procpage-acoes-topo">' +
               '<a class="procpage-btn procpage-btn-primary" href="painel-criar-triagem.html#sec-criar-triagem">' +
-                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"></path></svg>' +
+                '<svg viewBox="0 -960 960 960" fill="currentColor"><path d="M450-450H200v-60h250v-250h60v250h250v60H510v250h-60v-250Z"></path></svg>' +
                 'Nova Triagem Trabalhista</a>' +
             '</div>' +
           '</div>' +
@@ -4087,7 +4088,7 @@
           '<div class="procficha-topo">' +
             '<div class="procficha-titulo-wrap">' +
               '<a class="procficha-voltar" href="painel-triagem-trabalhista.html#sec-triagem-trabalhista">' +
-                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 12H5M11 18l-6-6 6-6"></path></svg>' +
+                '<svg viewBox="0 -960 960 960" fill="currentColor"><path d="m274-450 248 248-42 42-320-320 320-320 42 42-248 248h526v60H274Z"></path></svg>' +
                 '<span>Voltar</span>' +
               '</a>' +
               '<h2 class="procficha-numero" id="triagem-wizard-titulo">Nova Triagem Trabalhista</h2>' +
@@ -4116,7 +4117,7 @@
             '<h2 class="procpage-titulo">Triagem Previdenciária</h2>' +
             '<div class="procpage-acoes-topo">' +
               '<a class="procpage-btn procpage-btn-primary" href="painel-criar-triagem-previdenciaria.html#sec-criar-triagem-previdenciaria">' +
-                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"></path></svg>' +
+                '<svg viewBox="0 -960 960 960" fill="currentColor"><path d="M450-450H200v-60h250v-250h60v250h250v60H510v250h-60v-250Z"></path></svg>' +
                 'Nova Triagem Previdenciária</a>' +
             '</div>' +
           '</div>' +
@@ -4151,7 +4152,7 @@
           '<div class="procficha-topo">' +
             '<div class="procficha-titulo-wrap">' +
               '<a class="procficha-voltar" href="painel-triagem-previdenciaria.html#sec-triagem-previdenciaria">' +
-                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 12H5M11 18l-6-6 6-6"></path></svg>' +
+                '<svg viewBox="0 -960 960 960" fill="currentColor"><path d="m274-450 248 248-42 42-320-320 320-320 42 42-248 248h526v60H274Z"></path></svg>' +
                 '<span>Voltar</span>' +
               '</a>' +
               '<h2 class="procficha-numero">Triagem Previdenciária</h2>' +
@@ -4187,7 +4188,7 @@
             '</div>' +
             '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;">' +
               '<span id="procadm-analisar-nome-arquivo" style="font-size:12.5px;color:var(--ink-soft);"></span>' +
-              '<button type="button" id="procadm-analisar-btn" style="font-size:12.5px;padding:8px 14px;border-radius:7px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;">Preencher com IA a partir do documento</button>' +
+              '<button type="button" id="procadm-analisar-btn" style="font-size:12.5px;padding:8px 14px;border-radius:4px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;">Preencher com IA a partir do documento</button>' +
               '<span id="procadm-analisar-status" style="font-size:12.5px;color:var(--ink-soft);"></span>' +
             '</div>' +
           '</div>' +
@@ -4201,7 +4202,7 @@
               '<input type="date" data-campo="prazo" data-form="procadm_criar" style="font-family:inherit; font-size:13px; padding:8px 10px; border-radius:8px; border:1px solid var(--line); background:var(--surface); color:var(--ink);">' +
             '</label>' +
             '<textarea placeholder="Observações (opcional)" data-campo="observacoes" data-form="procadm_criar" style="grid-column: span 3; min-height:56px; font-family:inherit; font-size:13px; padding:10px; border-radius:8px; border:1px solid var(--line); background:var(--surface); color:var(--ink);"></textarea>' +
-            '<button type="button" id="procadm-btn-criar" style="padding:10px 18px;border:none;border-radius:7px;background:var(--accent-fill);color:#fff;font-size:13px;font-weight:600;cursor:pointer;">Criar processo</button>' +
+            '<button type="button" id="procadm-btn-criar" style="padding:10px 18px;border:none;border-radius:4px;background:var(--accent-fill);color:var(--on-accent-fill);font-size:13px;font-weight:600;cursor:pointer;">Criar processo</button>' +
           '</div>' +
           '<div class="automacao-resultado" id="procadm-resultado" aria-live="polite" style="padding:0 20px 16px;"></div>' +
         '</div>' +
@@ -4226,23 +4227,23 @@
             '<p style="margin:0 0 10px; font-size:12.5px; font-weight:600; color:var(--ink-faint);">Busca avançada</p>' +
             '<div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end;">' +
               '<div><label style="display:block; font-size:11.5px; color:var(--ink-faint); margin-bottom:4px;" for="tarefas-filtro-responsavel">Responsável</label>' +
-                '<select id="tarefas-filtro-responsavel" style="padding:8px 10px; border-radius:7px; border:1px solid var(--line); background:var(--bg); color:var(--ink);">' +
+                '<select id="tarefas-filtro-responsavel" style="padding:8px 10px; border-radius:4px; border:1px solid var(--line); background:var(--bg); color:var(--ink);">' +
                   '<option value="">Todos</option>' +
                 '</select></div>' +
               '<div><label style="display:block; font-size:11.5px; color:var(--ink-faint); margin-bottom:4px;" for="tarefas-filtro-status">Status</label>' +
-                '<select id="tarefas-filtro-status" style="padding:8px 10px; border-radius:7px; border:1px solid var(--line); background:var(--bg); color:var(--ink);">' +
+                '<select id="tarefas-filtro-status" style="padding:8px 10px; border-radius:4px; border:1px solid var(--line); background:var(--bg); color:var(--ink);">' +
                   '<option value="">Todos</option><option value="pendente">Pendente</option>' +
                   '<option value="em_andamento">Em andamento</option><option value="concluida">Concluída</option>' +
                 '</select></div>' +
               '<div><label style="display:block; font-size:11.5px; color:var(--ink-faint); margin-bottom:4px;" for="tarefas-filtro-prioridade">Prioridade</label>' +
-                '<select id="tarefas-filtro-prioridade" style="padding:8px 10px; border-radius:7px; border:1px solid var(--line); background:var(--bg); color:var(--ink);">' +
+                '<select id="tarefas-filtro-prioridade" style="padding:8px 10px; border-radius:4px; border:1px solid var(--line); background:var(--bg); color:var(--ink);">' +
                   '<option value="">Todas</option><option value="baixa">Baixa</option>' +
                   '<option value="media">Média</option><option value="alta">Alta</option>' +
                 '</select></div>' +
               '<div><label style="display:block; font-size:11.5px; color:var(--ink-faint); margin-bottom:4px;" for="tarefas-filtro-data-de">Data de</label>' +
-                '<input type="date" id="tarefas-filtro-data-de" style="padding:7px 10px; border-radius:7px; border:1px solid var(--line); background:var(--bg); color:var(--ink);"></div>' +
+                '<input type="date" id="tarefas-filtro-data-de" style="padding:7px 10px; border-radius:4px; border:1px solid var(--line); background:var(--bg); color:var(--ink);"></div>' +
               '<div><label style="display:block; font-size:11.5px; color:var(--ink-faint); margin-bottom:4px;" for="tarefas-filtro-data-ate">Data até</label>' +
-                '<input type="date" id="tarefas-filtro-data-ate" style="padding:7px 10px; border-radius:7px; border:1px solid var(--line); background:var(--bg); color:var(--ink);"></div>' +
+                '<input type="date" id="tarefas-filtro-data-ate" style="padding:7px 10px; border-radius:4px; border:1px solid var(--line); background:var(--bg); color:var(--ink);"></div>' +
               '<button type="button" class="procpage-btn procpage-btn-primary" id="tarefas-btn-buscar">Buscar</button>' +
               '<button type="button" class="procpage-btn" id="tarefas-btn-limpar">Limpar</button>' +
             '</div>' +
@@ -4314,7 +4315,7 @@
           '<div class="automacao-resultado" data-resultado="notificacao_extrajudicial_gerar" aria-live="polite" style="padding:0 20px 16px;white-space:pre-wrap;"></div>' +
           '<div id="notificacao-extrajudicial-preview"></div>' +
           '<div style="padding:0 20px 20px;" id="notificacao-extrajudicial-confirmar-area" class="hidden">' +
-            '<button type="button" id="notificacao-extrajudicial-btn-confirmar" style="padding:10px 18px;border:none;border-radius:7px;background:var(--accent-fill);color:#fff;font-size:13px;font-weight:600;cursor:pointer;">Confirmar e enviar pro cliente</button>' +
+            '<button type="button" id="notificacao-extrajudicial-btn-confirmar" style="padding:10px 18px;border:none;border-radius:4px;background:var(--accent-fill);color:var(--on-accent-fill);font-size:13px;font-weight:600;cursor:pointer;">Confirmar e enviar pro cliente</button>' +
           '</div>' +
         '</div>' +
       '</section>';
@@ -4409,7 +4410,7 @@
       '<section id="sec-automacoes"><p class="section-label">Automações</p><div class="automacoes-grid">' +
 
         '<div class="automacao-card">' +
-          '<div class="automacao-titulo"><svg class="automacao-icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><path d="M12 11v6M9 14h6"></path></svg>Cadastrar novo cliente</div>' +
+          '<div class="automacao-titulo"><svg class="automacao-icone" viewBox="0 -960 960 960" fill="currentColor"><path d="M550-320h60v-90h90v-60h-90v-90h-60v90h-90v60h90v90ZM140-160q-24 0-42-18.5T80-220v-520q0-23 18-41.5t42-18.5h281l60 60h339q23 0 41.5 18.5T880-680v460q0 23-18.5 41.5T820-160H140Zm0-60h680v-460H456l-60-60H140v520Zm0 0v-520 520Z"></path></svg>Cadastrar novo cliente</div>' +
           '<div class="automacao-desc">Cria a pasta do cliente no Drive com as subpastas padrão.</div>' +
           '<input type="text" placeholder="Nome do cliente" data-campo="nome" data-form="novo_cliente">' +
           '<button data-tipo="novo_cliente" class="btn-automacao">Cadastrar</button>' +
@@ -4417,28 +4418,28 @@
         '</div>' +
 
         '<div class="automacao-card">' +
-          '<div class="automacao-titulo"><svg class="automacao-icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><path d="M21 3v6h-6"></path></svg>Verificar PJe agora</div>' +
+          '<div class="automacao-titulo"><svg class="automacao-icone" viewBox="0 -960 960 960" fill="currentColor"><path d="M480-160q-133 0-226.5-93.5T160-480q0-133 93.5-226.5T480-800q85 0 149 34.5T740-671v-129h60v254H546v-60h168q-38-60-97-97t-137-37q-109 0-184.5 75.5T220-480q0 109 75.5 184.5T480-220q83 0 152-47.5T728-393h62q-29 105-115 169t-195 64Z"></path></svg>Verificar PJe agora</div>' +
           '<div class="automacao-desc">Checa novas comunicações na hora.</div>' +
           '<button data-tipo="verificar_pje" class="btn-automacao">Executar</button>' +
           '<div class="automacao-resultado" data-resultado="verificar_pje" aria-live="polite"></div>' +
         '</div>' +
 
         '<div class="automacao-card">' +
-          '<div class="automacao-titulo"><svg class="automacao-icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><path d="M21 3v6h-6"></path></svg>Resumo semanal PJe</div>' +
+          '<div class="automacao-titulo"><svg class="automacao-icone" viewBox="0 -960 960 960" fill="currentColor"><path d="M480-160q-133 0-226.5-93.5T160-480q0-133 93.5-226.5T480-800q85 0 149 34.5T740-671v-129h60v254H546v-60h168q-38-60-97-97t-137-37q-109 0-184.5 75.5T220-480q0 109 75.5 184.5T480-220q83 0 152-47.5T728-393h62q-29 105-115 169t-195 64Z"></path></svg>Resumo semanal PJe</div>' +
           '<div class="automacao-desc">Envia o resumo dos últimos 7 dias no WhatsApp.</div>' +
           '<button data-tipo="resumo_pje" class="btn-automacao">Executar</button>' +
           '<div class="automacao-resultado" data-resultado="resumo_pje" aria-live="polite"></div>' +
         '</div>' +
 
         '<div class="automacao-card">' +
-          '<div class="automacao-titulo"><svg class="automacao-icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><path d="M21 3v6h-6"></path></svg>Verificar Autentique</div>' +
+          '<div class="automacao-titulo"><svg class="automacao-icone" viewBox="0 -960 960 960" fill="currentColor"><path d="M480-160q-133 0-226.5-93.5T160-480q0-133 93.5-226.5T480-800q85 0 149 34.5T740-671v-129h60v254H546v-60h168q-38-60-97-97t-137-37q-109 0-184.5 75.5T220-480q0 109 75.5 184.5T480-220q83 0 152-47.5T728-393h62q-29 105-115 169t-195 64Z"></path></svg>Verificar Autentique</div>' +
           '<div class="automacao-desc">Checa documentos assinados agora.</div>' +
           '<button data-tipo="verificar_autentique" class="btn-automacao">Executar</button>' +
           '<div class="automacao-resultado" data-resultado="verificar_autentique" aria-live="polite"></div>' +
         '</div>' +
 
         '<div class="automacao-card">' +
-          '<div class="automacao-titulo"><svg class="automacao-icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V6a2 2 0 0 1 2-2h6l5 5v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"></path><path d="M12 4v5h5"></path></svg>Declaração de residência</div>' +
+          '<div class="automacao-titulo"><svg class="automacao-icone" viewBox="0 -960 960 960" fill="currentColor"><path d="M140-160q-24 0-42-18.5T80-220v-520q0-23 18-41.5t42-18.5h281l60 60h339q23 0 41.5 18.5T880-680v460q0 23-18.5 41.5T820-160H140Zm0-60h680v-460H456l-60-60H140v520Zm0 0v-520 520Z"></path></svg>Declaração de residência</div>' +
           '<input type="text" placeholder="Nome do cliente" data-campo="nome" data-form="gerar_residencia">' +
           '<input type="text" placeholder="Endereço (opcional, se ainda não tiver salvo)" data-campo="endereco" data-form="gerar_residencia">' +
           '<button data-tipo="gerar_residencia" class="btn-automacao">Gerar</button>' +
@@ -4446,7 +4447,7 @@
         '</div>' +
 
         '<div class="automacao-card">' +
-          '<div class="automacao-titulo"><svg class="automacao-icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V6a2 2 0 0 1 2-2h6l5 5v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"></path><path d="M12 4v5h5"></path></svg>Declaração de hipossuficiência</div>' +
+          '<div class="automacao-titulo"><svg class="automacao-icone" viewBox="0 -960 960 960" fill="currentColor"><path d="M140-160q-24 0-42-18.5T80-220v-520q0-23 18-41.5t42-18.5h281l60 60h339q23 0 41.5 18.5T880-680v460q0 23-18.5 41.5T820-160H140Zm0-60h680v-460H456l-60-60H140v520Zm0 0v-520 520Z"></path></svg>Declaração de hipossuficiência</div>' +
           '<input type="text" placeholder="Nome do cliente" data-campo="nome" data-form="gerar_hipossuficiencia">' +
           '<input type="text" placeholder="Motivo da ação (opcional)" data-campo="descricao" data-form="gerar_hipossuficiencia">' +
           '<button data-tipo="gerar_hipossuficiencia" class="btn-automacao">Gerar</button>' +
@@ -4454,7 +4455,7 @@
         '</div>' +
 
         '<div class="automacao-card">' +
-          '<div class="automacao-titulo"><svg class="automacao-icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V6a2 2 0 0 1 2-2h6l5 5v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"></path><path d="M12 4v5h5"></path></svg>Gerar recibo</div>' +
+          '<div class="automacao-titulo"><svg class="automacao-icone" viewBox="0 -960 960 960" fill="currentColor"><path d="M140-160q-24 0-42-18.5T80-220v-520q0-23 18-41.5t42-18.5h281l60 60h339q23 0 41.5 18.5T880-680v460q0 23-18.5 41.5T820-160H140Zm0-60h680v-460H456l-60-60H140v520Zm0 0v-520 520Z"></path></svg>Gerar recibo</div>' +
           '<input type="text" placeholder="Nome do cliente" data-campo="nome" data-form="gerar_recibo">' +
           '<input type="text" placeholder="Valor (ex: 1500,00)" data-campo="valor" data-form="gerar_recibo">' +
           '<input type="text" placeholder="Descrição (opcional)" data-campo="descricao" data-form="gerar_recibo">' +
@@ -4464,7 +4465,7 @@
 
         (perms.indexOf('financeiro') === -1 ? '' :
         '<div class="automacao-card">' +
-          '<div class="automacao-titulo"><svg class="automacao-icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V10"></path><path d="M10 20V4"></path><path d="M16 20v-7"></path><path d="M4 20h16"></path></svg>Relatório de fechamento</div>' +
+          '<div class="automacao-titulo"><svg class="automacao-icone" viewBox="0 -960 960 960" fill="currentColor"><path d="M660-160v-280h140v280H660Zm-250 0v-640h140v640H410Zm-250 0v-440h140v440H160Z"></path></svg>Relatório de fechamento</div>' +
           '<div class="automacao-desc">Mostra o valor total, total pago e saldo de um cliente.</div>' +
           '<input type="text" placeholder="Nome do cliente" data-campo="nome" data-form="relatorio_fechamento">' +
           '<button data-tipo="relatorio_fechamento" class="btn-automacao">Ver relatório</button>' +
@@ -4472,7 +4473,7 @@
         '</div>') +
 
         '<div class="automacao-card">' +
-          '<div class="automacao-titulo"><svg class="automacao-icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>Gerar link com UTM</div>' +
+          '<div class="automacao-titulo"><svg class="automacao-icone" viewBox="0 -960 960 960" fill="currentColor"><path d="M450-280H280q-83 0-141.5-58.5T80-480q0-83 58.5-141.5T280-680h170v60H280q-58.33 0-99.17 40.76-40.83 40.77-40.83 99Q140-422 180.83-381q40.84 41 99.17 41h170v60ZM325-450v-60h310v60H325Zm185 170v-60h170q58.33 0 99.17-40.76 40.83-40.77 40.83-99Q820-538 779.17-579q-40.84-41-99.17-41H510v-60h170q83 0 141.5 58.5T880-480q0 83-58.5 141.5T680-280H510Z"></path></svg>Gerar link com UTM</div>' +
           '<input type="text" placeholder="Origem (ex: instagram)" data-campo="origem" data-form="gerar_utm">' +
           '<input type="text" placeholder="Mídia (ex: stories)" data-campo="midia" data-form="gerar_utm">' +
           '<input type="text" placeholder="Campanha" data-campo="campanha" data-form="gerar_utm">' +
@@ -4481,7 +4482,7 @@
         '</div>' +
 
         '<div class="automacao-card">' +
-          '<div class="automacao-titulo"><svg class="automacao-icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 2 11 13"></path><path d="M22 2 15 22 11 13 2 9 22 2z"></path></svg>Responder confirmação pendente</div>' +
+          '<div class="automacao-titulo"><svg class="automacao-icone" viewBox="0 -960 960 960" fill="currentColor"><path d="M120-160v-640l760 320-760 320Zm60-93 544-227-544-230v168l242 62-242 60v167Zm0 0v-457 457Z"></path></svg>Responder confirmação pendente</div>' +
           '<div class="automacao-desc">Use quando alguma ação acima pedir uma escolha (ex: qual documento enviar).</div>' +
           '<input type="text" placeholder="Ex: 1,2 ou todos" data-campo="resposta" data-form="responder_pendente">' +
           '<button data-tipo="responder_pendente" class="btn-automacao">Responder</button>' +
@@ -4648,8 +4649,8 @@
           '<div class="panel-header"><span class="panel-title">Escritórios cadastrados</span></div>' +
           '<div id="convite-gerar" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:10px 14px;">' +
             '<span style="font-size:13px;">Convidar advogado (OAB):</span>' +
-            '<input id="convite-oab-num" placeholder="Número" inputmode="numeric" style="width:110px; padding:5px 8px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--ink);">' +
-            '<input id="convite-oab-uf" placeholder="UF" maxlength="2" style="width:56px; padding:5px 8px; text-transform:uppercase; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--ink);">' +
+            '<input id="convite-oab-num" placeholder="Número" inputmode="numeric" style="width:110px; padding:5px 8px; border:1px solid var(--line); border-radius:4px; background:var(--bg); color:var(--ink);">' +
+            '<input id="convite-oab-uf" placeholder="UF" maxlength="2" style="width:56px; padding:5px 8px; text-transform:uppercase; border:1px solid var(--line); border-radius:4px; background:var(--bg); color:var(--ink);">' +
             '<button type="button" class="btn-conexao-secundario" id="convite-gerar-btn">Gerar convite</button>' +
             '<span id="convite-resultado" style="font-size:13px;"></span>' +
           '</div>' +
@@ -4825,7 +4826,7 @@
                 '<button type="button" class="subtab-btn" data-ag-view="mensal">Mensal</button>' +
                 '<button type="button" class="subtab-btn" data-ag-view="semanal">Semanal</button>' +
               '</div>' +
-              '<select id="ag-filtro-tipo" style="padding:8px 10px; border-radius:7px; border:1px solid var(--line); background:var(--bg); color:var(--ink);">' +
+              '<select id="ag-filtro-tipo" style="padding:8px 10px; border-radius:4px; border:1px solid var(--line); background:var(--bg); color:var(--ink);">' +
                 '<option value="">Todos os tipos</option>' +
                 TIPOS_COMPROMISSO.map(function (t) { return '<option value="' + t[0] + '">' + t[1] + '</option>'; }).join('') +
               '</select>' +
@@ -4833,10 +4834,10 @@
               '<button type="button" class="procpage-btn" id="ag-btn-atualizar" style="margin-left:auto;" title="Atualizar">⟳</button>' +
             '</div>' +
             '<div id="ag-mais-filtros" class="hidden" style="display:flex; gap:10px; flex-wrap:wrap; margin-top:10px;">' +
-              '<select id="ag-filtro-responsavel" style="padding:8px 10px; border-radius:7px; border:1px solid var(--line); background:var(--bg); color:var(--ink);">' +
+              '<select id="ag-filtro-responsavel" style="padding:8px 10px; border-radius:4px; border:1px solid var(--line); background:var(--bg); color:var(--ink);">' +
                 '<option value="">Todos os responsáveis</option>' +
               '</select>' +
-              '<select id="ag-filtro-vinculo" style="padding:8px 10px; border-radius:7px; border:1px solid var(--line); background:var(--bg); color:var(--ink);">' +
+              '<select id="ag-filtro-vinculo" style="padding:8px 10px; border-radius:4px; border:1px solid var(--line); background:var(--bg); color:var(--ink);">' +
                 '<option value="">Todos os vínculos</option><option value="com_processo">Com processo</option><option value="sem_processo">Sem processo</option>' +
               '</select>' +
             '</div>' +
@@ -4861,35 +4862,35 @@
             '<div style="padding:18px 20px; max-height:74vh; overflow-y:auto;">' +
               '<div id="ag-form-erro" role="status" aria-live="polite"></div>' +
               '<label for="ag-form-titulo">Título *</label>' +
-              '<input type="text" id="ag-form-titulo" placeholder="Ex.: Dentista, Audiência de instrução..." style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
+              '<input type="text" id="ag-form-titulo" placeholder="Ex.: Dentista, Audiência de instrução..." style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
               '<div style="display:flex; gap:10px;">' +
                 '<div style="flex:1;"><label for="ag-form-tipo">Tipo *</label>' +
-                  '<select data-escolha="auto" id="ag-form-tipo" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
+                  '<select data-escolha="auto" id="ag-form-tipo" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
                     TIPOS_COMPROMISSO.map(function (t) { return '<option value="' + t[0] + '"' + (t[0] === 'reuniao' ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') +
                   '</select></div>' +
                 '<div style="flex:1;"><label for="ag-form-responsavel">Responsável</label>' +
-                  '<select data-escolha="auto" id="ag-form-responsavel" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
+                  '<select data-escolha="auto" id="ag-form-responsavel" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
                     '<option value="">Selecione</option>' +
                   '</select></div>' +
               '</div>' +
               '<label>Data e hora *</label>' +
               '<div style="display:flex; gap:8px; margin-bottom:6px;">' +
-                '<input type="date" id="ag-form-data" style="flex:1;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);">' +
-                '<input type="time" id="ag-form-hora" style="flex:1;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);">' +
-                '<button type="button" id="ag-btn-agora" style="padding:9px 12px;border:1px solid var(--line);border-radius:7px;background:var(--surface-sunken);color:var(--ink-soft);font-size:12.5px;cursor:pointer;">Agora</button>' +
-                '<button type="button" id="ag-btn-hoje" style="padding:9px 12px;border:1px solid var(--line);border-radius:7px;background:var(--surface-sunken);color:var(--ink-soft);font-size:12.5px;cursor:pointer;">Hoje</button>' +
+                '<input type="date" id="ag-form-data" style="flex:1;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;background:var(--bg);color:var(--ink);">' +
+                '<input type="time" id="ag-form-hora" style="flex:1;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;background:var(--bg);color:var(--ink);">' +
+                '<button type="button" id="ag-btn-agora" style="padding:9px 12px;border:1px solid var(--line);border-radius:4px;background:var(--surface-sunken);color:var(--ink-soft);font-size:12.5px;cursor:pointer;">Agora</button>' +
+                '<button type="button" id="ag-btn-hoje" style="padding:9px 12px;border:1px solid var(--line);border-radius:4px;background:var(--surface-sunken);color:var(--ink-soft);font-size:12.5px;cursor:pointer;">Hoje</button>' +
               '</div>' +
               '<div style="display:flex; gap:10px; margin-bottom:14px;">' +
                 '<div style="flex:1;"><label for="ag-form-hora-fim">Término</label>' +
-                  '<input type="time" id="ag-form-hora-fim" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);"></div>' +
+                  '<input type="time" id="ag-form-hora-fim" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;background:var(--bg);color:var(--ink);"></div>' +
                 '<div style="flex:1;"><label for="ag-form-repetir">Repetir</label>' +
-                  '<select data-escolha="auto" id="ag-form-repetir" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);">' +
+                  '<select data-escolha="auto" id="ag-form-repetir" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;background:var(--bg);color:var(--ink);">' +
                     '<option value="nao_repete">Não repetir</option><option value="diariamente">Diariamente</option>' +
                     '<option value="semanalmente">Semanalmente</option><option value="mensalmente">Mensalmente</option>' +
                   '</select></div>' +
               '</div>' +
               '<label for="ag-form-local">Local</label>' +
-              '<input type="text" id="ag-form-local" placeholder="Fórum, escritório, online..." style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
+              '<input type="text" id="ag-form-local" placeholder="Fórum, escritório, online..." style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
               '<label style="display:flex; align-items:center; gap:8px; font-weight:400; margin-bottom:14px;">' +
                 '<input type="checkbox" id="ag-form-meet" style="width:auto;"> Gerar link do Meet</label>' +
               '<label style="display:flex; align-items:center; gap:8px; font-weight:400; margin-bottom:18px;">' +
@@ -4897,18 +4898,18 @@
               '<button type="button" id="ag-btn-mais-opcoes" style="background:none; border:none; color:var(--accent); font-size:12.5px; cursor:pointer; padding:0; margin-bottom:14px;">› Mais opções</button>' +
               '<div id="ag-mais-opcoes" class="hidden">' +
                 '<label for="ag-form-cliente">Cliente</label>' +
-                '<input type="text" id="ag-form-cliente" placeholder="Opcional" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
+                '<input type="text" id="ag-form-cliente" placeholder="Opcional" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
                 '<label for="ag-form-processo">Processo</label>' +
-                '<select data-escolha="busca" id="ag-form-processo" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
+                '<select data-escolha="busca" id="ag-form-processo" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
                   '<option value="">Nenhum</option>' +
                 '</select>' +
                 '<label for="ag-form-descricao">Descrição</label>' +
-                '<textarea id="ag-form-descricao" rows="3" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;font-family:inherit;background:var(--bg);color:var(--ink);resize:vertical;margin-bottom:14px;"></textarea>' +
+                '<textarea id="ag-form-descricao" rows="3" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;font-family:inherit;background:var(--bg);color:var(--ink);resize:vertical;margin-bottom:14px;"></textarea>' +
               '</div>' +
               '<div id="ag-link-meet-resultado" class="hidden" style="font-size:12.5px; margin-bottom:14px;"></div>' +
               '<div style="display:flex; gap:8px; justify-content:flex-end;">' +
-                '<button type="button" id="ag-btn-cancelar" style="padding:9px 16px;border:1px solid var(--line);border-radius:7px;background:var(--surface-sunken);color:var(--ink-soft);font-size:13px;cursor:pointer;">Cancelar</button>' +
-                '<button type="button" id="ag-btn-salvar" style="padding:9px 16px;border:none;border-radius:7px;background:var(--accent-fill);color:#fff;font-size:13px;font-weight:600;cursor:pointer;">Salvar</button>' +
+                '<button type="button" id="ag-btn-cancelar" style="padding:9px 16px;border:1px solid var(--line);border-radius:4px;background:var(--surface-sunken);color:var(--ink-soft);font-size:13px;cursor:pointer;">Cancelar</button>' +
+                '<button type="button" id="ag-btn-salvar" style="padding:9px 16px;border:none;border-radius:4px;background:var(--accent-fill);color:var(--on-accent-fill);font-size:13px;font-weight:600;cursor:pointer;">Salvar</button>' +
               '</div>' +
             '</div>' +
           '</div>' +
@@ -4925,19 +4926,19 @@
         '<div style="padding:16px 20px; display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end;">' +
           '<div style="min-width:180px;">' +
             '<label style="display:block; font-size:12px; font-weight:600; color:var(--ink-soft); margin-bottom:6px;" for="honfiltro-processo">Processo</label>' +
-            '<select id="honfiltro-processo" style="width:100%; box-sizing:border-box; padding:9px 10px; border:1px solid var(--line); border-radius:7px; font-size:13px; background:var(--bg); color:var(--ink); font-family:inherit;">' +
+            '<select id="honfiltro-processo" style="width:100%; box-sizing:border-box; padding:9px 10px; border:1px solid var(--line); border-radius:4px; font-size:13px; background:var(--bg); color:var(--ink); font-family:inherit;">' +
               '<option value="">Todos os processos</option>' +
             '</select>' +
           '</div>' +
           '<div style="min-width:180px;">' +
             '<label style="display:block; font-size:12px; font-weight:600; color:var(--ink-soft); margin-bottom:6px;" for="honfiltro-cliente">Cliente</label>' +
-            '<select id="honfiltro-cliente" style="width:100%; box-sizing:border-box; padding:9px 10px; border:1px solid var(--line); border-radius:7px; font-size:13px; background:var(--bg); color:var(--ink); font-family:inherit;">' +
+            '<select id="honfiltro-cliente" style="width:100%; box-sizing:border-box; padding:9px 10px; border:1px solid var(--line); border-radius:4px; font-size:13px; background:var(--bg); color:var(--ink); font-family:inherit;">' +
               '<option value="">Todos os clientes</option>' +
             '</select>' +
           '</div>' +
           '<div style="min-width:160px;">' +
             '<label style="display:block; font-size:12px; font-weight:600; color:var(--ink-soft); margin-bottom:6px;" for="honfiltro-tipo">Tipo</label>' +
-            '<select id="honfiltro-tipo" style="width:100%; box-sizing:border-box; padding:9px 10px; border:1px solid var(--line); border-radius:7px; font-size:13px; background:var(--bg); color:var(--ink); font-family:inherit;">' +
+            '<select id="honfiltro-tipo" style="width:100%; box-sizing:border-box; padding:9px 10px; border:1px solid var(--line); border-radius:4px; font-size:13px; background:var(--bg); color:var(--ink); font-family:inherit;">' +
               '<option value="">Todos os tipos</option>' +
               '<option value="fixo">Fixo</option>' +
               '<option value="exito">Êxito</option>' +
@@ -4948,7 +4949,7 @@
           '</div>' +
           '<div style="min-width:150px;">' +
             '<label style="display:block; font-size:12px; font-weight:600; color:var(--ink-soft); margin-bottom:6px;" for="honfiltro-status">Status</label>' +
-            '<select id="honfiltro-status" style="width:100%; box-sizing:border-box; padding:9px 10px; border:1px solid var(--line); border-radius:7px; font-size:13px; background:var(--bg); color:var(--ink); font-family:inherit;">' +
+            '<select id="honfiltro-status" style="width:100%; box-sizing:border-box; padding:9px 10px; border:1px solid var(--line); border-radius:4px; font-size:13px; background:var(--bg); color:var(--ink); font-family:inherit;">' +
               '<option value="">Todos os status</option>' +
               '<option value="ativo">Ativo</option>' +
               '<option value="quitado">Quitado</option>' +
@@ -5192,13 +5193,13 @@
         '<div style="padding:16px 20px; display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end;">' +
           '<div style="min-width:200px;">' +
             '<label style="display:block; font-size:12px; font-weight:600; color:var(--ink-soft); margin-bottom:6px;" for="despfiltro-processo">Processo</label>' +
-            '<select id="despfiltro-processo" style="width:100%; box-sizing:border-box; padding:9px 10px; border:1px solid var(--line); border-radius:7px; font-size:13px; background:var(--bg); color:var(--ink); font-family:inherit;">' +
+            '<select id="despfiltro-processo" style="width:100%; box-sizing:border-box; padding:9px 10px; border:1px solid var(--line); border-radius:4px; font-size:13px; background:var(--bg); color:var(--ink); font-family:inherit;">' +
               '<option value="">Todos os processos</option>' +
             '</select>' +
           '</div>' +
           '<div style="min-width:160px;">' +
             '<label style="display:block; font-size:12px; font-weight:600; color:var(--ink-soft); margin-bottom:6px;" for="despfiltro-tipo">Tipo</label>' +
-            '<select id="despfiltro-tipo" style="width:100%; box-sizing:border-box; padding:9px 10px; border:1px solid var(--line); border-radius:7px; font-size:13px; background:var(--bg); color:var(--ink); font-family:inherit;">' +
+            '<select id="despfiltro-tipo" style="width:100%; box-sizing:border-box; padding:9px 10px; border:1px solid var(--line); border-radius:4px; font-size:13px; background:var(--bg); color:var(--ink); font-family:inherit;">' +
               '<option value="">Todos os tipos</option>' +
               '<option value="Custas">Custas</option>' +
               '<option value="Honorários de terceiros">Honorários de terceiros</option>' +
@@ -5207,11 +5208,11 @@
           '</div>' +
           '<div style="min-width:150px;">' +
             '<label style="display:block; font-size:12px; font-weight:600; color:var(--ink-soft); margin-bottom:6px;" for="despfiltro-data-de">Data de</label>' +
-            '<input type="date" id="despfiltro-data-de" style="width:100%; box-sizing:border-box; padding:8px 10px; border:1px solid var(--line); border-radius:7px; font-size:13px; background:var(--bg); color:var(--ink); font-family:inherit;">' +
+            '<input type="date" id="despfiltro-data-de" style="width:100%; box-sizing:border-box; padding:8px 10px; border:1px solid var(--line); border-radius:4px; font-size:13px; background:var(--bg); color:var(--ink); font-family:inherit;">' +
           '</div>' +
           '<div style="min-width:150px;">' +
             '<label style="display:block; font-size:12px; font-weight:600; color:var(--ink-soft); margin-bottom:6px;" for="despfiltro-data-ate">Data até</label>' +
-            '<input type="date" id="despfiltro-data-ate" style="width:100%; box-sizing:border-box; padding:8px 10px; border:1px solid var(--line); border-radius:7px; font-size:13px; background:var(--bg); color:var(--ink); font-family:inherit;">' +
+            '<input type="date" id="despfiltro-data-ate" style="width:100%; box-sizing:border-box; padding:8px 10px; border:1px solid var(--line); border-radius:4px; font-size:13px; background:var(--bg); color:var(--ink); font-family:inherit;">' +
           '</div>' +
           '<button type="button" class="btn-conexao" id="despfiltro-buscar">Buscar</button>' +
           '<button type="button" class="btn-conexao-secundario" id="despfiltro-limpar">Limpar</button>' +
@@ -5276,7 +5277,7 @@
         '<div style="padding:16px 20px; display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end;">' +
           '<div style="min-width:160px;">' +
             '<label style="display:block; font-size:12px; font-weight:600; color:var(--ink-soft); margin-bottom:6px;" for="cpagarfiltro-status">Status</label>' +
-            '<select id="cpagarfiltro-status" style="width:100%; box-sizing:border-box; padding:9px 10px; border:1px solid var(--line); border-radius:7px; font-size:13px; background:var(--bg); color:var(--ink); font-family:inherit;">' +
+            '<select id="cpagarfiltro-status" style="width:100%; box-sizing:border-box; padding:9px 10px; border:1px solid var(--line); border-radius:4px; font-size:13px; background:var(--bg); color:var(--ink); font-family:inherit;">' +
               '<option value="">Todos os status</option>' +
               '<option value="Aberta">Aberta</option>' +
               '<option value="Parcial">Parcial</option>' +
@@ -5288,20 +5289,20 @@
           '<div style="min-width:150px;">' +
             '<label style="display:block; font-size:12px; font-weight:600; color:var(--ink-soft); margin-bottom:6px;">Vencimento de</label>' +
             '<div style="display:flex; gap:6px;">' +
-              '<input type="date" id="cpagarfiltro-data-de" style="width:100%; box-sizing:border-box; padding:8px 10px; border:1px solid var(--line); border-radius:7px; font-size:13px; background:var(--bg); color:var(--ink); font-family:inherit;">' +
+              '<input type="date" id="cpagarfiltro-data-de" style="width:100%; box-sizing:border-box; padding:8px 10px; border:1px solid var(--line); border-radius:4px; font-size:13px; background:var(--bg); color:var(--ink); font-family:inherit;">' +
               '<button type="button" class="btn-conexao-secundario" id="cpagarfiltro-data-de-hoje" style="padding:4px 10px; font-size:12.5px;">Hoje</button>' +
             '</div>' +
           '</div>' +
           '<div style="min-width:150px;">' +
             '<label style="display:block; font-size:12px; font-weight:600; color:var(--ink-soft); margin-bottom:6px;">Vencimento até</label>' +
             '<div style="display:flex; gap:6px;">' +
-              '<input type="date" id="cpagarfiltro-data-ate" style="width:100%; box-sizing:border-box; padding:8px 10px; border:1px solid var(--line); border-radius:7px; font-size:13px; background:var(--bg); color:var(--ink); font-family:inherit;">' +
+              '<input type="date" id="cpagarfiltro-data-ate" style="width:100%; box-sizing:border-box; padding:8px 10px; border:1px solid var(--line); border-radius:4px; font-size:13px; background:var(--bg); color:var(--ink); font-family:inherit;">' +
               '<button type="button" class="btn-conexao-secundario" id="cpagarfiltro-data-ate-hoje" style="padding:4px 10px; font-size:12.5px;">Hoje</button>' +
             '</div>' +
           '</div>' +
           '<div style="min-width:160px;">' +
             '<label style="display:block; font-size:12px; font-weight:600; color:var(--ink-soft); margin-bottom:6px;" for="cpagarfiltro-categoria">Categoria</label>' +
-            '<input type="text" id="cpagarfiltro-categoria" list="ncpagar-categoria-lista" placeholder="Buscar categoria" style="width:100%; box-sizing:border-box; padding:8px 10px; border:1px solid var(--line); border-radius:7px; font-size:13px; background:var(--bg); color:var(--ink); font-family:inherit;">' +
+            '<input type="text" id="cpagarfiltro-categoria" list="ncpagar-categoria-lista" placeholder="Buscar categoria" style="width:100%; box-sizing:border-box; padding:8px 10px; border:1px solid var(--line); border-radius:4px; font-size:13px; background:var(--bg); color:var(--ink); font-family:inherit;">' +
           '</div>' +
           '<button type="button" class="btn-conexao" id="cpagarfiltro-buscar">Buscar</button>' +
           '<button type="button" class="btn-conexao-secundario" id="cpagarfiltro-limpar">Limpar</button>' +
@@ -5341,7 +5342,7 @@
           '</div>' +
           '<div class="ncontrato-campo">' +
             '<label for="ncpagar-observacoes">Observações</label>' +
-            '<textarea id="ncpagar-observacoes" rows="3" style="width:100%; box-sizing:border-box; padding:9px 10px; border:1px solid var(--line); border-radius:7px; font-size:13px; background:var(--bg); color:var(--ink); font-family:inherit; resize:vertical;"></textarea>' +
+            '<textarea id="ncpagar-observacoes" rows="3" style="width:100%; box-sizing:border-box; padding:9px 10px; border:1px solid var(--line); border-radius:4px; font-size:13px; background:var(--bg); color:var(--ink); font-family:inherit; resize:vertical;"></textarea>' +
           '</div>' +
           '<div class="ncontrato-erro" id="ncpagar-erro"></div>' +
           '<div class="ncontrato-acoes">' +
@@ -5371,7 +5372,7 @@
         '<div style="padding:16px 20px; display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end;">' +
           '<div style="min-width:160px;">' +
             '<label style="display:block; font-size:12px; font-weight:600; color:var(--ink-soft); margin-bottom:6px;" for="crecfiltro-status">Status</label>' +
-            '<select id="crecfiltro-status" style="width:100%; box-sizing:border-box; padding:9px 10px; border:1px solid var(--line); border-radius:7px; font-size:13px; background:var(--bg); color:var(--ink); font-family:inherit;">' +
+            '<select id="crecfiltro-status" style="width:100%; box-sizing:border-box; padding:9px 10px; border:1px solid var(--line); border-radius:4px; font-size:13px; background:var(--bg); color:var(--ink); font-family:inherit;">' +
               '<option value="">Todos os status</option>' +
               '<option value="Ativa">Ativa</option>' +
               '<option value="Pausada">Pausada</option>' +
@@ -5379,7 +5380,7 @@
           '</div>' +
           '<div style="min-width:160px;">' +
             '<label style="display:block; font-size:12px; font-weight:600; color:var(--ink-soft); margin-bottom:6px;" for="crecfiltro-categoria">Categoria</label>' +
-            '<input type="text" id="crecfiltro-categoria" list="ncpagar-categoria-lista" placeholder="Buscar categoria" style="width:100%; box-sizing:border-box; padding:8px 10px; border:1px solid var(--line); border-radius:7px; font-size:13px; background:var(--bg); color:var(--ink); font-family:inherit;">' +
+            '<input type="text" id="crecfiltro-categoria" list="ncpagar-categoria-lista" placeholder="Buscar categoria" style="width:100%; box-sizing:border-box; padding:8px 10px; border:1px solid var(--line); border-radius:4px; font-size:13px; background:var(--bg); color:var(--ink); font-family:inherit;">' +
           '</div>' +
           '<button type="button" class="btn-conexao" id="crecfiltro-buscar">Buscar</button>' +
           '<button type="button" class="btn-conexao-secundario" id="crecfiltro-limpar">Limpar</button>' +
@@ -5459,15 +5460,15 @@
         '</div>' +
       '</div>';
 
-    var ICONE_EXEC_SALDO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><path d="M16 12h.01"></path><path d="M3 9h18"></path></svg>';
-    var ICONE_EXEC_A_PAGAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 17 17 7"></path><path d="M8 7h9v9"></path></svg>';
-    var ICONE_EXEC_RECORRENTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 2 21 6 17 10"></path><path d="M3 12v-2a4 4 0 0 1 4-4h14"></path><path d="M7 22 3 18 7 14"></path><path d="M21 12v2a4 4 0 0 1-4 4H3"></path></svg>';
-    var ICONE_EXEC_CONTRATO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 2h6l5 5v13a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"></path><path d="M15 2v5h5"></path></svg>';
-    var ICONE_EXEC_RECEBIDO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"></circle><path d="m8 12 3 3 5-6"></path></svg>';
-    var ICONE_EXEC_PENDENTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3.5 2"></path></svg>';
-    var ICONE_EXEC_ATRASO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 9v4"></path><path d="M10.3 3.9 1.8 18a1.5 1.5 0 0 0 1.3 2.2h17.8a1.5 1.5 0 0 0 1.3-2.2L13.7 3.9a1.5 1.5 0 0 0-2.6 0z"></path><path d="M12 16h.01"></path></svg>';
-    var ICONE_EXEC_ATIVOS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="7" width="18" height="13" rx="2"></rect><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>';
-    var ICONE_EXEC_PROJETADO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 17 9 11 13 15 21 7"></path><path d="M15 7h6v6"></path></svg>';
+    var ICONE_EXEC_SALDO = '<svg viewBox="0 -960 960 960" fill="currentColor"><path d="M180-233v53-600 547Zm0 113q-24.75 0-42.37-17.63Q120-155.25 120-180v-600q0-24.75 17.63-42.38Q155.25-840 180-840h600q24.75 0 42.38 17.62Q840-804.75 840-780v134h-60v-134H180v600h600v-133h60v133q0 24.75-17.62 42.37Q804.75-120 780-120H180Zm358-173q-30.52 0-52.26-21.44Q464-335.89 464-366v-227q0-30.11 21.74-51.56Q507.48-666 538-666h270q30.53 0 52.26 21.44Q882-623.11 882-593v227q0 30.11-21.74 51.56Q838.53-293 808-293H538Zm284-60v-253H524v253h298Zm-124.5-81.96Q716-453.92 716-481q0-26.25-19-44.63Q678-544 652-544t-45 18.37q-19 18.38-19 44.63 0 27.08 18.74 46.04Q625.47-416 652.24-416q26.76 0 45.26-18.96Z"></path></svg>';
+    var ICONE_EXEC_A_PAGAR = '<svg viewBox="0 -960 960 960" fill="currentColor"><path d="m202-160-42-42 498-498H364v-60h396v396h-60v-294L202-160Z"></path></svg>';
+    var ICONE_EXEC_RECORRENTE = '<svg viewBox="0 -960 960 960" fill="currentColor"><path d="M280-80 120-240l160-160 42 44-86 86h464v-160h60v220H236l86 86-42 44Zm-80-450v-220h524l-86-86 42-44 160 160-160 160-42-44 86-86H260v160h-60Z"></path></svg>';
+    var ICONE_EXEC_CONTRATO = '<svg viewBox="0 -960 960 960" fill="currentColor"><path d="M450-201h60v-40h60q12.75 0 21.38-8.63Q600-258.25 600-271v-130q0-12.75-8.62-21.38Q582.75-431 570-431H420v-70h180v-60h-90v-40h-60v40h-60q-12.75 0-21.37 8.62Q360-543.75 360-531v130q0 12.75 8.63 21.37Q377.25-371 390-371h150v70H360v60h90v40ZM220-80q-24 0-42-18t-18-42v-680q0-24 18-42t42-18h361l219 219v521q0 24-18 42t-42 18H220Zm311-581v-159H220v680h520v-521H531ZM220-820v159-159 680-680Z"></path></svg>';
+    var ICONE_EXEC_RECEBIDO = '<svg viewBox="0 -960 960 960" fill="currentColor"><path d="m421-298 283-283-46-45-237 237-120-120-45 45 165 166Zm59 218q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-83 31.5-156t86-127Q252-817 325-848.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 82-31.5 155T763-197.5q-54 54.5-127 86T480-80Zm0-60q142 0 241-99.5T820-480q0-142-99-241t-241-99q-141 0-240.5 99T140-480q0 141 99.5 240.5T480-140Zm0-340Z"></path></svg>';
+    var ICONE_EXEC_PENDENTE = '<svg viewBox="0 -960 960 960" fill="currentColor"><path d="M200-200v-396h60v294l498-498 42 42-498 498h294v60H200Z"></path></svg>';
+    var ICONE_EXEC_ATRASO = '<svg viewBox="0 -960 960 960" fill="currentColor"><path d="m40-120 440-760 440 760H40Zm104-60h672L480-760 144-180Zm361.5-65.68q8.5-8.67 8.5-21.5 0-12.82-8.68-21.32-8.67-8.5-21.5-8.5-12.82 0-21.32 8.68-8.5 8.67-8.5 21.5 0 12.82 8.68 21.32 8.67 8.5 21.5 8.5 12.82 0 21.32-8.68ZM454-348h60v-224h-60v224Zm26-122Z"></path></svg>';
+    var ICONE_EXEC_ATIVOS = '<svg viewBox="0 -960 960 960" fill="currentColor"><path d="M319-250h322v-60H319v60Zm0-170h322v-60H319v60ZM220-80q-24 0-42-18t-18-42v-680q0-24 18-42t42-18h361l219 219v521q0 24-18 42t-42 18H220Zm331-554v-186H220v680h520v-494H551ZM220-820v186-186 680-680Z"></path></svg>';
+    var ICONE_EXEC_PROJETADO = '<svg viewBox="0 -960 960 960" fill="currentColor"><path d="m123-240-43-43 292-291 167 167 241-241H653v-60h227v227h-59v-123L538-321 371-488 123-240Z"></path></svg>';
 
     function execStatCard(opts) {
       var corValor = opts.cor ? (' style="color:' + opts.cor + ';"') : '';
@@ -5670,17 +5671,25 @@
 
     conteudo.innerHTML =
       '<header class="masthead">' +
-        '<div class="masthead-name">' +
-          '<img class="masthead-logo masthead-logo-dark" src="/logo-vero-juridico.png" alt="Vero Jurídico">' +
-          '<img class="masthead-logo masthead-logo-light" src="/logo-vero-juridico-branca.png" alt="Vero Jurídico">' +
-          '<small>Painel do escritório</small>' +
+        '<div>' +
+          '<div class="masthead-linha">' +
+            '<h1 class="masthead-titulo">' + esc(document.title.split(' — ').slice(1).join(' — ') || 'Painel') + '</h1>' +
+            (dados.nome_escritorio ? '<span class="masthead-selo">' + esc(dados.nome_escritorio) + '</span>' : '') +
+          '</div>' +
+          '<div class="masthead-meta">Logado como <strong>' + esc(dados.usuario_logado || '') + '</strong> · ' +
+          'Gerado em <strong>' + fmtDataHora(dados.gerado_em) + '</strong> · Fuso America/Fortaleza</div>' +
         '</div>' +
-        '<div class="masthead-meta">Logado como <strong>' + esc(dados.usuario_logado || '') + '</strong><br>' +
-        'Gerado em <strong>' + fmtDataHora(dados.gerado_em) + '</strong> · Fuso America/Fortaleza</div>' +
+        '<div class="masthead-hoje"><svg viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M180-80q-24 0-42-18t-18-42v-620q0-24 18-42t42-18h65v-60h65v60h340v-60h65v60h65q24 0 42 18t18 42v620q0 24-18 42t-42 18H180Zm0-60h600v-430H180v430Zm0-490h600v-130H180v130Zm0 0v-130 130Z"></path></svg>' +
+        '<span>Hoje: <strong>' + new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Fortaleza' }) + '</strong></span></div>' +
       '</header>' +
       htmlConteudoPagina +
       '<footer><span>Dados de Contratos, Controle de Parcelas e Comunicações PJe</span>' +
       '<button class="btn-refresh" id="btn-atualizar">Atualizar agora</button></footer>';
+
+    // Titulo da secao igual ao do cabecalho da pagina: aparece uma vez so (ver .titulo-repetido).
+    var tituloPagina = conteudo.querySelector('.masthead-titulo').textContent.trim().toLowerCase();
+    var tituloSecao = conteudo.querySelector('.section-label, .procpage-titulo');
+    if (tituloSecao && tituloSecao.textContent.trim().toLowerCase() === tituloPagina) tituloSecao.classList.add('titulo-repetido');
 
     document.getElementById('btn-atualizar').addEventListener('click', function () {
       carregarDados();
@@ -5691,7 +5700,7 @@
       var aviso2fa = document.createElement('div');
       aviso2fa.className = 'aviso-2fa';
       aviso2fa.setAttribute('role', 'status');
-      aviso2fa.style.cssText = 'margin:0 0 14px; padding:10px 14px; border:1px solid var(--line); border-radius:10px; background:var(--surface, var(--bg)); font-size:13.5px;';
+      aviso2fa.style.cssText = 'margin:0 0 14px; padding:10px 14px; border:1px solid var(--line); border-radius:8px; background:var(--surface, var(--bg)); font-size:13.5px;';
       aviso2fa.innerHTML = 'Proteja sua conta com a verificação em duas etapas (código do celular). ' +
         '<a href="/painel-configuracoes.html#seguranca">Ligar agora</a>';
       conteudo.insertBefore(aviso2fa, conteudo.firstChild);
@@ -6145,7 +6154,7 @@
             var chipStatus = chipsPorStatus[t.status] || chipsPorStatus.ativo;
             var nomeExibicao = t.nome_escritorio || t.tenant_id;
 
-            var selectPlano = '<select data-tenant-plano="' + esc(t.tenant_id) + '" style="font-size:12.5px; padding:4px 6px; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--ink);">' +
+            var selectPlano = '<select data-tenant-plano="' + esc(t.tenant_id) + '" style="font-size:12.5px; padding:4px 6px; border-radius:4px; border:1px solid var(--line); background:var(--bg); color:var(--ink);">' +
               catalogoPlanos.map(function (p) {
                 return '<option value="' + esc(p.chave) + '"' + (p.chave === t.plano ? ' selected' : '') + '>' +
                   esc(p.nome) + ' (' + p.max_usuarios + ' usuário(s), ' + p.max_processos + ' processos)</option>';
@@ -7048,7 +7057,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     return Math.floor(indice / 12) + '-' + _gastoPad((indice % 12) + 1);
   }
 
-  var _GASTO_ESTILO_CAMPO = 'width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;';
+  var _GASTO_ESTILO_CAMPO = 'width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;';
 
   function carregarGastos() {
     var area = document.getElementById('gastos-conteudo');
@@ -7120,7 +7129,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         }).join('') + '</div>' +
         (porDias ? '' :
         '<div class="gastos-mes-nav"><button type="button" class="btn-conexao-secundario" id="gastos-mes-ant" aria-label="Mês anterior">‹</button>' +
-        '<input type="month" id="gastos-mes" value="' + esc(d.mes) + '" style="padding:8px 10px;border:1px solid var(--line);border-radius:7px;font-size:13px;background:var(--bg);color:var(--ink);">' +
+        '<input type="month" id="gastos-mes" value="' + esc(d.mes) + '" style="padding:8px 10px;border:1px solid var(--line);border-radius:4px;font-size:13px;background:var(--bg);color:var(--ink);">' +
         '<button type="button" class="btn-conexao-secundario" id="gastos-mes-prox" aria-label="Próximo mês">›</button></div>') +
         '<span style="flex:1;"></span>' +
         (pessoal ? '<button type="button" class="btn-conexao-secundario" id="gastos-btn-atalho">Lançar pelo iPhone</button>' : '') +
@@ -7269,8 +7278,8 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
             '<label for="gasto-form-observacao">Observação</label>' +
             '<textarea id="gasto-form-observacao" rows="2" style="' + _GASTO_ESTILO_CAMPO + 'font-family:inherit;resize:vertical;margin-bottom:18px;"></textarea>' +
             '<div style="display:flex; gap:8px; justify-content:flex-end;">' +
-              '<button type="button" id="gasto-btn-cancelar" style="padding:9px 16px;border:1px solid var(--line);border-radius:7px;background:var(--surface-sunken);color:var(--ink-soft);font-size:13px;cursor:pointer;">Cancelar</button>' +
-              '<button type="button" id="gasto-btn-salvar" style="padding:9px 16px;border:none;border-radius:7px;background:var(--accent-fill);color:#fff;font-size:13px;font-weight:600;cursor:pointer;">Salvar</button>' +
+              '<button type="button" id="gasto-btn-cancelar" style="padding:9px 16px;border:1px solid var(--line);border-radius:4px;background:var(--surface-sunken);color:var(--ink-soft);font-size:13px;cursor:pointer;">Cancelar</button>' +
+              '<button type="button" id="gasto-btn-salvar" style="padding:9px 16px;border:none;border-radius:4px;background:var(--accent-fill);color:var(--on-accent-fill);font-size:13px;font-weight:600;cursor:pointer;">Salvar</button>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -9505,31 +9514,31 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
               '<button type="button" class="subtab-btn ativo" data-atos-filtro="Todos">Todos</button>' +
               '<button type="button" class="subtab-btn" data-atos-filtro="Tribunal">Tribunal</button>' +
               '<button type="button" class="subtab-btn" data-atos-filtro="Escritorio">Escritório</button>' +
-              '<button type="button" id="atos-btn-novo" style="margin-left:auto; padding:7px 14px; border:none; border-radius:999px; background:var(--accent-fill); color:#fff; font-size:12.5px; font-weight:600; cursor:pointer;">+ Novo Ato</button>' +
+              '<button type="button" id="atos-btn-novo" style="margin-left:auto; padding:7px 14px; border:none; border-radius:999px; background:var(--accent-fill);color:var(--on-accent-fill); font-size:12.5px; font-weight:600; cursor:pointer;">+ Novo Ato</button>' +
             '</div>' +
             '<div id="atos-modal-lista" class="modal-drill-corpo"></div>' +
           '</div>' +
           '<div id="atos-modal-corpo-form" class="hidden" style="padding:18px 20px;">' +
             '<div id="atos-form-erro" role="status" aria-live="polite"></div>' +
             '<label for="atos-form-origem">Origem</label>' +
-            '<select data-escolha="auto" id="atos-form-origem" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
+            '<select data-escolha="auto" id="atos-form-origem" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
               '<option value="Tribunal">Tribunal</option>' +
               '<option value="Escritorio">Escritório</option>' +
             '</select>' +
             '<label for="atos-form-tipo">Tipo</label>' +
-            '<select data-escolha="auto" id="atos-form-tipo" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
+            '<select data-escolha="auto" id="atos-form-tipo" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
               TIPOS_ATO_PROCESSUAL.map(function (t) { return '<option value="' + esc(t) + '">' + esc(t) + '</option>'; }).join('') +
             '</select>' +
             '<label for="atos-form-descricao">Descrição</label>' +
-            '<textarea id="atos-form-descricao" rows="3" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;font-family:inherit;background:var(--bg);color:var(--ink);resize:vertical;margin-bottom:14px;"></textarea>' +
+            '<textarea id="atos-form-descricao" rows="3" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;font-family:inherit;background:var(--bg);color:var(--ink);resize:vertical;margin-bottom:14px;"></textarea>' +
             '<label>Data</label>' +
             '<div style="display:flex; gap:8px; margin-bottom:18px;">' +
-              '<input type="date" id="atos-form-data" style="flex:1;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);">' +
-              '<button type="button" id="atos-btn-hoje" style="padding:9px 14px;border:1px solid var(--line);border-radius:7px;background:var(--surface-sunken);color:var(--ink-soft);font-size:13px;cursor:pointer;">Hoje</button>' +
+              '<input type="date" id="atos-form-data" style="flex:1;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;background:var(--bg);color:var(--ink);">' +
+              '<button type="button" id="atos-btn-hoje" style="padding:9px 14px;border:1px solid var(--line);border-radius:4px;background:var(--surface-sunken);color:var(--ink-soft);font-size:13px;cursor:pointer;">Hoje</button>' +
             '</div>' +
             '<div style="display:flex; gap:8px; justify-content:flex-end;">' +
-              '<button type="button" id="atos-btn-cancelar" style="padding:9px 16px;border:1px solid var(--line);border-radius:7px;background:var(--surface-sunken);color:var(--ink-soft);font-size:13px;cursor:pointer;">Cancelar</button>' +
-              '<button type="button" id="atos-btn-registrar" style="padding:9px 16px;border:none;border-radius:7px;background:var(--accent-fill);color:#fff;font-size:13px;font-weight:600;cursor:pointer;">Registrar</button>' +
+              '<button type="button" id="atos-btn-cancelar" style="padding:9px 16px;border:1px solid var(--line);border-radius:4px;background:var(--surface-sunken);color:var(--ink-soft);font-size:13px;cursor:pointer;">Cancelar</button>' +
+              '<button type="button" id="atos-btn-registrar" style="padding:9px 16px;border:none;border-radius:4px;background:var(--accent-fill);color:var(--on-accent-fill);font-size:13px;font-weight:600;cursor:pointer;">Registrar</button>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -9672,10 +9681,10 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
   ];
 
   function _htmlRecorrencia(p) {
-    var estiloCampo = 'width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:12px;';
+    var estiloCampo = 'width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:12px;';
     return '<div id="' + p + '-rec-wrap" style="margin:-6px 0 14px;">' +
       '<button type="button" id="' + p + '-rec-abrir" style="background:none;border:none;padding:0;color:var(--accent);font-size:13px;cursor:pointer;">+ Adicionar recorrência</button>' +
-      '<div id="' + p + '-rec-campos" class="hidden" style="margin-top:10px;padding:12px 12px 4px;border:1px solid var(--line);border-radius:7px;background:var(--surface-sunken);">' +
+      '<div id="' + p + '-rec-campos" class="hidden" style="margin-top:10px;padding:12px 12px 4px;border:1px solid var(--line);border-radius:4px;background:var(--surface-sunken);">' +
         '<label for="' + p + '-rec-freq">Repete</label>' +
         '<select data-escolha="auto" id="' + p + '-rec-freq" style="' + estiloCampo + '">' +
           _OPCOES_RECORRENCIA.map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') +
@@ -9737,37 +9746,37 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
             '<div id="prazo-form-erro" role="status" aria-live="polite"></div>' +
             '<div id="prazo-form-processo-select-wrap">' +
               '<label for="prazo-form-processo">Processo <span style="font-weight:400;color:var(--ink-faint);">(opcional)</span></label>' +
-              '<select data-escolha="busca" id="prazo-form-processo" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
+              '<select data-escolha="busca" id="prazo-form-processo" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
                 '<option value="">Sem processo (prazo avulso)</option>' +
               '</select>' +
             '</div>' +
             '<div id="prazo-form-processo-fixo" class="hidden" style="font-size:13px; color:var(--ink-soft); margin-bottom:14px;"></div>' +
             '<label for="prazo-form-titulo">Título</label>' +
-            '<input type="text" id="prazo-form-titulo" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
+            '<input type="text" id="prazo-form-titulo" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
             '<label>Data limite</label>' +
             '<div style="display:flex; gap:8px; margin-bottom:14px;">' +
-              '<input type="date" id="prazo-form-data" style="flex:1;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);">' +
-              '<button type="button" id="prazo-btn-hoje" style="padding:9px 14px;border:1px solid var(--line);border-radius:7px;background:var(--surface-sunken);color:var(--ink-soft);font-size:13px;cursor:pointer;">Hoje</button>' +
+              '<input type="date" id="prazo-form-data" style="flex:1;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;background:var(--bg);color:var(--ink);">' +
+              '<button type="button" id="prazo-btn-hoje" style="padding:9px 14px;border:1px solid var(--line);border-radius:4px;background:var(--surface-sunken);color:var(--ink-soft);font-size:13px;cursor:pointer;">Hoje</button>' +
             '</div>' +
             _htmlRecorrencia('prazo') +
             '<label for="prazo-form-tipo">Tipo</label>' +
-            '<select data-escolha="auto" id="prazo-form-tipo" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
+            '<select data-escolha="auto" id="prazo-form-tipo" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
               '<option value="legal">Legal</option>' +
               '<option value="interno">Interno</option>' +
             '</select>' +
             '<label for="prazo-form-responsavel">Responsável</label>' +
-            '<select data-escolha="auto" id="prazo-form-responsavel" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
+            '<select data-escolha="auto" id="prazo-form-responsavel" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
               '<option value="">Selecione</option>' +
             '</select>' +
             '<label for="prazo-form-prioridade">Prioridade</label>' +
-            '<select data-escolha="auto" id="prazo-form-prioridade" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
+            '<select data-escolha="auto" id="prazo-form-prioridade" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
               '<option value="baixa" selected>Baixa</option><option value="media">Média</option><option value="alta">Alta</option>' +
             '</select>' +
             '<label for="prazo-form-observacao">Observação</label>' +
-            '<textarea id="prazo-form-observacao" rows="3" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;font-family:inherit;background:var(--bg);color:var(--ink);resize:vertical;margin-bottom:18px;"></textarea>' +
+            '<textarea id="prazo-form-observacao" rows="3" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;font-family:inherit;background:var(--bg);color:var(--ink);resize:vertical;margin-bottom:18px;"></textarea>' +
             '<div style="display:flex; gap:8px; justify-content:flex-end;">' +
-              '<button type="button" id="prazo-btn-cancelar" style="padding:9px 16px;border:1px solid var(--line);border-radius:7px;background:var(--surface-sunken);color:var(--ink-soft);font-size:13px;cursor:pointer;">Cancelar</button>' +
-              '<button type="button" id="prazo-btn-salvar" style="padding:9px 16px;border:none;border-radius:7px;background:var(--accent-fill);color:#fff;font-size:13px;font-weight:600;cursor:pointer;">Salvar</button>' +
+              '<button type="button" id="prazo-btn-cancelar" style="padding:9px 16px;border:1px solid var(--line);border-radius:4px;background:var(--surface-sunken);color:var(--ink-soft);font-size:13px;cursor:pointer;">Cancelar</button>' +
+              '<button type="button" id="prazo-btn-salvar" style="padding:9px 16px;border:none;border-radius:4px;background:var(--accent-fill);color:var(--on-accent-fill);font-size:13px;font-weight:600;cursor:pointer;">Salvar</button>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -10478,38 +10487,38 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
           '<div style="padding:18px 20px; max-height:70vh; overflow-y:auto;">' +
             '<div id="tarefa-form-erro" role="status" aria-live="polite"></div>' +
             '<label for="tarefa-form-titulo">Título</label>' +
-            '<input type="text" id="tarefa-form-titulo" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
+            '<input type="text" id="tarefa-form-titulo" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
             '<label for="tarefa-form-responsavel">Responsável</label>' +
-            '<select data-escolha="auto" id="tarefa-form-responsavel" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
+            '<select data-escolha="auto" id="tarefa-form-responsavel" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
               '<option value="">Selecione</option>' +
             '</select>' +
             '<div style="display:flex; gap:10px;">' +
               '<div style="flex:1;"><label for="tarefa-form-prioridade">Prioridade</label>' +
-                '<select data-escolha="auto" id="tarefa-form-prioridade" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
+                '<select data-escolha="auto" id="tarefa-form-prioridade" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
                   '<option value="baixa">Baixa</option><option value="media" selected>Média</option><option value="alta">Alta</option>' +
                 '</select></div>' +
               '<div id="tarefa-form-status-wrap" class="hidden" style="flex:1;"><label for="tarefa-form-status">Status</label>' +
-                '<select data-escolha="auto" id="tarefa-form-status" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
+                '<select data-escolha="auto" id="tarefa-form-status" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
                   '<option value="pendente">Pendente</option><option value="em_andamento">Em andamento</option><option value="concluida">Concluída</option>' +
                 '</select></div>' +
             '</div>' +
             '<label>Vencimento</label>' +
             '<div style="display:flex; gap:8px; margin-bottom:14px;">' +
-              '<input type="date" id="tarefa-form-vencimento" style="flex:1;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);">' +
-              '<button type="button" id="tarefa-btn-hoje" style="padding:9px 14px;border:1px solid var(--line);border-radius:7px;background:var(--surface-sunken);color:var(--ink-soft);font-size:13px;cursor:pointer;">Hoje</button>' +
+              '<input type="date" id="tarefa-form-vencimento" style="flex:1;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;background:var(--bg);color:var(--ink);">' +
+              '<button type="button" id="tarefa-btn-hoje" style="padding:9px 14px;border:1px solid var(--line);border-radius:4px;background:var(--surface-sunken);color:var(--ink-soft);font-size:13px;cursor:pointer;">Hoje</button>' +
             '</div>' +
             _htmlRecorrencia('tarefa') +
             '<label for="tarefa-form-cliente">Cliente</label>' +
-            '<input type="text" id="tarefa-form-cliente" placeholder="Opcional" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
+            '<input type="text" id="tarefa-form-cliente" placeholder="Opcional" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
             '<label for="tarefa-form-processo">Processo</label>' +
-            '<select data-escolha="busca" id="tarefa-form-processo" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
+            '<select data-escolha="busca" id="tarefa-form-processo" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-bottom:14px;">' +
               '<option value="">Nenhum</option>' +
             '</select>' +
             '<label for="tarefa-form-observacao">Observação</label>' +
-            '<textarea id="tarefa-form-observacao" rows="3" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;font-family:inherit;background:var(--bg);color:var(--ink);resize:vertical;margin-bottom:18px;"></textarea>' +
+            '<textarea id="tarefa-form-observacao" rows="3" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;font-family:inherit;background:var(--bg);color:var(--ink);resize:vertical;margin-bottom:18px;"></textarea>' +
             '<div style="display:flex; gap:8px; justify-content:flex-end;">' +
-              '<button type="button" id="tarefa-btn-cancelar" style="padding:9px 16px;border:1px solid var(--line);border-radius:7px;background:var(--surface-sunken);color:var(--ink-soft);font-size:13px;cursor:pointer;">Cancelar</button>' +
-              '<button type="button" id="tarefa-btn-salvar" style="padding:9px 16px;border:none;border-radius:7px;background:var(--accent-fill);color:#fff;font-size:13px;font-weight:600;cursor:pointer;">Salvar</button>' +
+              '<button type="button" id="tarefa-btn-cancelar" style="padding:9px 16px;border:1px solid var(--line);border-radius:4px;background:var(--surface-sunken);color:var(--ink-soft);font-size:13px;cursor:pointer;">Cancelar</button>' +
+              '<button type="button" id="tarefa-btn-salvar" style="padding:9px 16px;border:none;border-radius:4px;background:var(--accent-fill);color:var(--on-accent-fill);font-size:13px;font-weight:600;cursor:pointer;">Salvar</button>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -10741,7 +10750,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     if (c.status === 'gravado' && _temVideoEditadoConteudo(c)) return ['good', 'Pronto para aprovar'];
     return ROTULO_STATUS_CONTEUDO[c.status] || ['neutral', c.status];
   }
-  var ESTILO_CAMPO_CONTEUDO = 'width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;font-family:inherit;background:var(--bg);color:var(--ink);margin-bottom:14px;';
+  var ESTILO_CAMPO_CONTEUDO = 'width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;font-family:inherit;background:var(--bg);color:var(--ink);margin-bottom:14px;';
 
   function _horaConteudo(c) {
     return c.hora_postagem ? String(c.hora_postagem).slice(0, 5) : '';
@@ -11595,8 +11604,8 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
             '<label>Observação</label>' +
             '<textarea id="conteudo-form-observacao" rows="2" style="' + ESTILO_CAMPO_CONTEUDO + 'resize:vertical;margin-bottom:18px;"></textarea>' +
             '<div style="display:flex; gap:8px; justify-content:flex-end;">' +
-              '<button type="button" id="conteudo-btn-cancelar" style="padding:9px 16px;border:1px solid var(--line);border-radius:7px;background:var(--surface-sunken);color:var(--ink-soft);font-size:13px;cursor:pointer;">Cancelar</button>' +
-              '<button type="button" id="conteudo-btn-salvar" style="padding:9px 16px;border:none;border-radius:7px;background:var(--accent);color:#fff;font-size:13px;font-weight:600;cursor:pointer;">Salvar</button>' +
+              '<button type="button" id="conteudo-btn-cancelar" style="padding:9px 16px;border:1px solid var(--line);border-radius:4px;background:var(--surface-sunken);color:var(--ink-soft);font-size:13px;cursor:pointer;">Cancelar</button>' +
+              '<button type="button" id="conteudo-btn-salvar" style="padding:9px 16px;border:none;border-radius:4px;background:var(--accent-fill);color:var(--on-accent-fill);font-size:13px;font-weight:600;cursor:pointer;">Salvar</button>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -12117,16 +12126,16 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
             '<button type="button" class="modal-drill-fechar" id="docs-modal-fechar" aria-label="Fechar">✕</button>' +
           '</div>' +
           '<div style="padding:18px 20px; border-bottom:1px solid var(--line);">' +
-            '<div id="docs-dropzone" style="border:2px dashed var(--line); border-radius:10px; padding:22px; text-align:center; cursor:pointer; color:var(--ink-soft); font-size:13px;">' +
+            '<div id="docs-dropzone" style="border:2px dashed var(--line); border-radius:8px; padding:22px; text-align:center; cursor:pointer; color:var(--ink-soft); font-size:13px;">' +
               '<strong style="display:block; color:var(--ink); font-size:13.5px; margin-bottom:4px;">Arraste o arquivo aqui ou clique para escolher</strong>' +
               '<span>PDF, Word, JPG ou PNG · máximo 10 MB</span>' +
             '</div>' +
             '<input type="file" id="docs-input-arquivo" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" style="display:none;">' +
             '<label style="display:block; margin-top:12px;" for="docs-input-descricao">Descrição (opcional)</label>' +
-            '<input type="text" id="docs-input-descricao" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:7px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-top:6px;">' +
+            '<input type="text" id="docs-input-descricao" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid var(--line);border-radius:4px;font-size:13.5px;background:var(--bg);color:var(--ink);margin-top:6px;">' +
             '<div id="docs-arquivo-selecionado" style="font-size:12.5px; color:var(--ink-soft); margin-top:8px;"></div>' +
             '<div style="display:flex; justify-content:flex-end; margin-top:12px;">' +
-              '<button type="button" id="docs-btn-enviar" style="padding:9px 16px;border:none;border-radius:7px;background:var(--accent-fill);color:#fff;font-size:13px;font-weight:600;cursor:pointer;" disabled>Enviar</button>' +
+              '<button type="button" id="docs-btn-enviar" style="padding:9px 16px;border:none;border-radius:4px;background:var(--accent-fill);color:var(--on-accent-fill);font-size:13px;font-weight:600;cursor:pointer;" disabled>Enviar</button>' +
             '</div>' +
             '<div id="docs-upload-status" style="font-size:12.5px; color:var(--ink-soft); margin-top:6px;"></div>' +
           '</div>' +
@@ -12373,10 +12382,10 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
       lista.innerHTML = '<div class="empty-state"><div class="msg" style="color:var(--ink-faint);">Nenhum processo encontrado.</div></div>';
       return;
     }
-    var svgEditar = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>';
-    var svgAtos = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v18"></path><path d="M5 7l-3 6a3 3 0 0 0 6 0z"></path><path d="M19 7l-3 6a3 3 0 0 0 6 0z"></path><path d="M5 7h14M9 3h6"></path></svg>';
-    var svgDocs = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h11l5 5v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"></path><path d="M14 4v5h5"></path></svg>';
-    var svgMais = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="12" cy="6" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="12" cy="18" r="1.8"></circle></svg>';
+    var svgEditar = '<svg viewBox="0 -960 960 960" fill="currentColor"><path d="M180-180h44l472-471-44-44-472 471v44Zm-60 60v-128l575-574q8-8 19-12.5t23-4.5q11 0 22 4.5t20 12.5l44 44q9 9 13 20t4 22q0 11-4.5 22.5T823-694L248-120H120Zm659-617-41-41 41 41Zm-105 64-22-22 44 44-22-22Z"></path></svg>';
+    var svgAtos = '<svg viewBox="0 -960 960 960" fill="currentColor"><path d="M160-120v-60h480v60H160Zm222-212L160-554l70-72 224 222-72 72Zm254-254L414-810l72-70 222 222-72 72Zm202 426L302-696l42-42 536 536-42 42Z"></path></svg>';
+    var svgDocs = '<svg viewBox="0 -960 960 960" fill="currentColor"><path d="M140-160q-23 0-41.5-18.5T80-220v-520q0-23 18.5-41.5T140-800h281l60 60h339q23 0 41.5 18.5T880-680H455l-60-60H140v520l102-400h698L833-206q-6 24-22 35t-41 11H140Zm63-60h572l84-340H287l-84 340Zm0 0 84-340-84 340Zm-63-460v-60 60Z"></path></svg>';
+    var svgMais = '<svg viewBox="0 -960 960 960" fill="currentColor"><path d="M479.86-160Q460-160 446-174.14t-14-34Q432-228 446.14-242t34-14Q500-256 514-241.86t14 34Q528-188 513.86-174t-34 14Zm0-272Q460-432 446-446.14t-14-34Q432-500 446.14-514t34-14Q500-528 514-513.86t14 34Q528-460 513.86-446t-34 14Zm0-272Q460-704 446-718.14t-14-34Q432-772 446.14-786t34-14Q500-800 514-785.86t14 34Q528-732 513.86-718t-34 14Z"></path></svg>';
 
     lista.innerHTML = '<table class="tabela-cartoes procman-tabela"><thead><tr>' +
       '<th>Processo</th><th>Monitoramento</th><th>Status</th><th>Cadastrado em</th><th></th>' +
@@ -12567,7 +12576,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
       '<div class="procficha-topo">' +
         '<div class="procficha-titulo-wrap">' +
           '<button type="button" class="procficha-voltar" id="procficha-btn-voltar" aria-label="Voltar">' +
-            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 12H5M11 18l-6-6 6-6"></path></svg>' +
+            '<svg viewBox="0 -960 960 960" fill="currentColor"><path d="m274-450 248 248-42 42-320-320 320-320 42 42-248 248h526v60H274Z"></path></svg>' +
             '<span>Voltar</span>' +
           '</button>' +
           '<h2 class="procficha-numero">' + esc(p.numero_cnj || p.cliente_nome) + '</h2>' +
@@ -12661,7 +12670,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
               '</select></div>' +
             '</div>' +
             '<label style="display:block; font-size:11px; color:var(--ink-faint); margin:14px 0 5px;" for="procficha-edit-obs">Observações internas</label>' +
-            '<textarea id="procficha-edit-obs" rows="3" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px;font-family:inherit;background:var(--bg);color:var(--ink);resize:vertical;">' + esc(p.observacoes_internas || '') + '</textarea>' +
+            '<textarea id="procficha-edit-obs" rows="3" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:4px;font-size:13px;font-family:inherit;background:var(--bg);color:var(--ink);resize:vertical;">' + esc(p.observacoes_internas || '') + '</textarea>' +
 
             '<div style="margin-top:16px;"><button type="button" class="procpage-btn procpage-btn-primary" id="procficha-btn-salvar-dados">Salvar alterações</button></div>' +
           '</div>' +
@@ -12723,7 +12732,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
 
             '<p class="procficha-painel-titulo" style="margin-top:22px;">Modelos de documentos</p>' +
             '<p class="procficha-painel-sub">Gere um PDF a partir dos modelos já cadastrados no escritório, preenchido com os dados do cliente vinculado.</p>' +
-            '<input type="text" id="procficha-modelos-busca" placeholder="Buscar por nome do modelo..." style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px;background:var(--bg);color:var(--ink);margin-bottom:10px;">' +
+            '<input type="text" id="procficha-modelos-busca" placeholder="Buscar por nome do modelo..." style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:4px;font-size:13px;background:var(--bg);color:var(--ink);margin-bottom:10px;">' +
             '<div id="procficha-lista-modelos"><div class="empty-state"><div class="msg" style="color:var(--ink-faint);">Carregando…</div></div></div>' +
             '<div id="procficha-modelo-preview"></div>' +
           '</div>' +
@@ -13209,7 +13218,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
       lista.innerHTML = '<div class="empty-state"><div class="msg" style="color:var(--ink-faint);">Nenhuma triagem encontrada.</div></div>';
       return;
     }
-    var svgMais = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="12" cy="6" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="12" cy="18" r="1.8"></circle></svg>';
+    var svgMais = '<svg viewBox="0 -960 960 960" fill="currentColor"><path d="M479.86-160Q460-160 446-174.14t-14-34Q432-228 446.14-242t34-14Q500-256 514-241.86t14 34Q528-188 513.86-174t-34 14Zm0-272Q460-432 446-446.14t-14-34Q432-500 446.14-514t34-14Q500-528 514-513.86t14 34Q528-460 513.86-446t-34 14Zm0-272Q460-704 446-718.14t-14-34Q432-772 446.14-786t34-14Q500-800 514-785.86t14 34Q528-732 513.86-718t-34 14Z"></path></svg>';
     lista.innerHTML = '<table><thead><tr>' +
       '<th>Cliente</th><th>Empresa/Reclamada</th><th>Responsável</th><th>Status</th><th>Conclusão</th><th>Última atualização</th><th></th>' +
       '</tr></thead><tbody>' +
@@ -13557,7 +13566,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         '</div>' +
         '<div id="tg-emp-grupo-obs-wrap" class="triagem-campo-condicional hidden" style="margin-top:10px;">' +
           '<label style="display:block;font-size:11px;color:var(--ink-faint);margin-bottom:5px;" for="tg-emp-grupo-obs">Observações sobre o grupo econômico</label>' +
-          '<input id="tg-emp-grupo-obs" value="' + esc(d.grupo_economico_obs || '') + '" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px;background:var(--bg);color:var(--ink);">' +
+          '<input id="tg-emp-grupo-obs" value="' + esc(d.grupo_economico_obs || '') + '" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:4px;font-size:13px;background:var(--bg);color:var(--ink);">' +
         '</div>';
       wireSimNaoTriagem('tg-emp-terceirizacao');
       wireSimNaoTriagem('tg-emp-grupo', function (valor) {
@@ -13698,7 +13707,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
           '<div style="margin-top:10px;">' + htmlSimNaoTriagem('tg-jor-ponto-real', 'O ponto registrava a jornada verdadeira?', d.controle_ponto_registrava_real) + '</div>' +
           '<div id="tg-jor-ponto-explicacao-wrap" class="triagem-campo-condicional hidden" style="margin-top:10px;">' +
             '<label style="display:block;font-size:11px;color:var(--ink-faint);margin-bottom:5px;" for="tg-jor-ponto-explicacao">Explique como funcionava</label>' +
-            '<textarea id="tg-jor-ponto-explicacao" rows="3" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px;background:var(--bg);color:var(--ink);font-family:inherit;">' + esc(d.controle_ponto_explicacao || '') + '</textarea>' +
+            '<textarea id="tg-jor-ponto-explicacao" rows="3" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:4px;font-size:13px;background:var(--bg);color:var(--ink);font-family:inherit;">' + esc(d.controle_ponto_explicacao || '') + '</textarea>' +
           '</div>' +
         '</div>';
 
@@ -13897,7 +13906,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
           '</div>' +
           '<div style="margin-top:10px;">' +
             '<label style="display:block;font-size:11px;color:var(--ink-faint);margin-bottom:5px;" for="tg-sau-limitacao">Limitação atual (se houver)</label>' +
-            '<textarea id="tg-sau-limitacao" rows="3" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px;background:var(--bg);color:var(--ink);font-family:inherit;">' + esc(s.limitacao_atual || '') + '</textarea>' +
+            '<textarea id="tg-sau-limitacao" rows="3" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:4px;font-size:13px;background:var(--bg);color:var(--ink);font-family:inherit;">' + esc(s.limitacao_atual || '') + '</textarea>' +
           '</div>' +
         '</div>';
       ['tg-sau-cat', 'tg-sau-exames', 'tg-sau-laudos', 'tg-sau-afastamento', 'tg-sau-dispensado'].forEach(function (id) { wireSimNaoTriagem(id); });
@@ -13984,7 +13993,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
           '</div>' +
           '<div style="margin-top:10px;">' +
             '<label style="display:block;font-size:11px;color:var(--ink-faint);margin-bottom:5px;" for="tg-ass-desc-' + i + '">O que aconteceu?</label>' +
-            '<textarea id="tg-ass-desc-' + i + '" rows="2" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px;background:var(--bg);color:var(--ink);font-family:inherit;">' + esc(ep.descricao || '') + '</textarea>' +
+            '<textarea id="tg-ass-desc-' + i + '" rows="2" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:4px;font-size:13px;background:var(--bg);color:var(--ink);font-family:inherit;">' + esc(ep.descricao || '') + '</textarea>' +
           '</div>' +
           '<div style="display:flex;gap:20px;flex-wrap:wrap;margin-top:10px;">' +
             htmlSimNaoTriagem('tg-ass-test-' + i, 'Quem presenciou (existem testemunhas)?', ep.teve_testemunha) +
@@ -14062,7 +14071,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
           '<div id="tg-res-jc-wrap" class="triagem-campo-condicional hidden" style="margin-top:18px;">' +
             '<p class="triagem-passo-sub" style="font-weight:600;margin-bottom:8px;">Análise da justa causa</p>' +
             '<label style="display:block;font-size:11px;color:var(--ink-faint);margin-bottom:5px;" for="tg-res-jc-acusacao">Qual foi a acusação da empresa?</label>' +
-            '<textarea id="tg-res-jc-acusacao" rows="2" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px;background:var(--bg);color:var(--ink);font-family:inherit;">' + esc(d.jc_acusacao || '') + '</textarea>' +
+            '<textarea id="tg-res-jc-acusacao" rows="2" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:4px;font-size:13px;background:var(--bg);color:var(--ink);font-family:inherit;">' + esc(d.jc_acusacao || '') + '</textarea>' +
             '<div class="procficha-editar-grid" style="margin-top:10px;">' +
               '<div><label for="tg-res-jc-tempo">Dias entre o fato e a demissão</label><input id="tg-res-jc-tempo" value="' + esc(d.jc_tempo_fato_demissao_dias || '') + '"></div>' +
             '</div>' +
@@ -14164,7 +14173,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
           '</div>' +
           '<div style="margin-top:10px;">' +
             '<label style="display:block;font-size:11px;color:var(--ink-faint);margin-bottom:5px;" for="tg-test-fatos-' + i + '">Fatos que pode presenciar/confirmar</label>' +
-            '<textarea id="tg-test-fatos-' + i + '" rows="2" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px;background:var(--bg);color:var(--ink);font-family:inherit;">' + esc(t.fatos_presenciados || '') + '</textarea>' +
+            '<textarea id="tg-test-fatos-' + i + '" rows="2" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:4px;font-size:13px;background:var(--bg);color:var(--ink);font-family:inherit;">' + esc(t.fatos_presenciados || '') + '</textarea>' +
           '</div>' +
         '</div>';
       }).join('');
@@ -14254,7 +14263,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
           '</div>' +
           '<div style="margin-top:10px;">' +
             '<label style="display:block;font-size:11px;color:var(--ink-faint);margin-bottom:5px;" for="tg-prova-desc-' + i + '">Descrição</label>' +
-            '<textarea id="tg-prova-desc-' + i + '" rows="2" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px;background:var(--bg);color:var(--ink);font-family:inherit;">' + esc(p.descricao || '') + '</textarea>' +
+            '<textarea id="tg-prova-desc-' + i + '" rows="2" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:4px;font-size:13px;background:var(--bg);color:var(--ink);font-family:inherit;">' + esc(p.descricao || '') + '</textarea>' +
           '</div>' +
           '<div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:10px;">' +
             htmlSimNaoTriagem('tg-prova-disp-' + i, 'Já está disponível?', p.status === 'disponivel') +
@@ -14865,7 +14874,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
           : '<p style="font-size:13px;color:var(--ink-faint);">Nenhuma data suficiente pra montar a timeline ainda.</p>') +
 
         '<p style="font-weight:600;margin:22px 0 8px;">Observações do advogado</p>' +
-        '<textarea id="tg-observacoes-advogado" rows="3" placeholder="Anotações gerais sobre o caso (aparecem no relatório/PDF)" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px;background:var(--bg);color:var(--ink);font-family:inherit;">' + esc(t.observacoes_advogado || '') + '</textarea>' +
+        '<textarea id="tg-observacoes-advogado" rows="3" placeholder="Anotações gerais sobre o caso (aparecem no relatório/PDF)" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:4px;font-size:13px;background:var(--bg);color:var(--ink);font-family:inherit;">' + esc(t.observacoes_advogado || '') + '</textarea>' +
         '<div style="margin-top:6px;"><button type="button" class="procpage-btn" id="tg-salvar-observacoes">Salvar observações</button> <span id="tg-observacoes-status" style="font-size:12px;color:var(--ink-faint);"></span></div>' +
 
         '<p style="font-weight:600;margin:22px 0 8px;">Relatório completo</p>' +
@@ -15457,7 +15466,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
       lista.innerHTML = '<div class="empty-state"><div class="msg" style="color:var(--ink-faint);">Nenhuma triagem encontrada.</div></div>';
       return;
     }
-    var svgMais = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><circle cx="12" cy="6" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="12" cy="18" r="1.8"></circle></svg>';
+    var svgMais = '<svg viewBox="0 -960 960 960" fill="currentColor"><path d="M479.86-160Q460-160 446-174.14t-14-34Q432-228 446.14-242t34-14Q500-256 514-241.86t14 34Q528-188 513.86-174t-34 14Zm0-272Q460-432 446-446.14t-14-34Q432-500 446.14-514t34-14Q500-528 514-513.86t14 34Q528-460 513.86-446t-34 14Zm0-272Q460-704 446-718.14t-14-34Q432-772 446.14-786t34-14Q500-800 514-785.86t14 34Q528-732 513.86-718t-34 14Z"></path></svg>';
     lista.innerHTML = '<table><thead><tr>' +
       '<th>Cliente</th><th>Benefício</th><th>Responsável</th><th>Status</th><th>Conclusão</th><th>Última atualização</th><th></th>' +
       '</tr></thead><tbody>' +
@@ -15813,7 +15822,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         '</div>' +
         _htmlDiagnosticoPrev(d) +
         '<p class="tprev-secao">Observações do advogado</p>' +
-        '<textarea id="tprev-observacoes" rows="4" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px;background:var(--bg);color:var(--ink);font-family:inherit;">' + esc(d.observacoes_advogado || '') + '</textarea>' +
+        '<textarea id="tprev-observacoes" rows="4" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:4px;font-size:13px;background:var(--bg);color:var(--ink);font-family:inherit;">' + esc(d.observacoes_advogado || '') + '</textarea>' +
         '<div class="tprev-nao-imprimir"><p class="tprev-secao">Andamento da triagem</p>' +
         '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;"><select data-escolha="auto" aria-label="Status da triagem" id="tprev-status">' +
           statusOpcoes.map(function (s) { return '<option value="' + s + '"' + (d.status === s ? ' selected' : '') + '>' + esc(ROTULO_STATUS_PREV[s]) + '</option>'; }).join('') +
@@ -16256,7 +16265,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
             '<datalist id="procoab-clientes">' + cadastrados.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>' +
             processos.map(function (p, indice) { return cartaoResultado(p, indice, escolhas[indice]); }).join('') +
             '<div style="margin-top:12px;"><button id="procoab-btn-importar" style="padding:9px 16px;border:none;' +
-              'border-radius:7px;background:var(--good);color:#fff;font-size:13px;font-weight:600;cursor:pointer;">Importar selecionados</button>' +
+              'border-radius:4px;background:var(--good-fill);color:var(--on-good-fill);font-size:13px;font-weight:600;cursor:pointer;">Importar selecionados</button>' +
               '<span id="procoab-status-importar" style="margin-left:10px;font-size:12.5px;color:var(--ink-soft);"></span></div>';
 
           var todasLinhas = Array.prototype.slice.call(resultadoDiv.querySelectorAll('.procoab-cartao'));
@@ -16458,7 +16467,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         btnCancelar.type = 'button';
         btnCancelar.id = 'procman-btn-cancelar-edicao';
         btnCancelar.textContent = 'Cancelar edição';
-        btnCancelar.style.cssText = 'margin-left:8px;padding:9px 16px;border:1px solid var(--line);border-radius:7px;background:var(--surface-sunken);color:var(--ink-soft);font-size:13px;cursor:pointer;';
+        btnCancelar.style.cssText = 'margin-left:8px;padding:9px 16px;border:1px solid var(--line);border-radius:4px;background:var(--surface-sunken);color:var(--ink-soft);font-size:13px;cursor:pointer;';
         btnCancelar.addEventListener('click', function () {
           var erroDiv = document.getElementById('procman-erro');
           erroDiv.innerHTML = '';
@@ -17027,7 +17036,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
           '</div>' +
           '<div style="display:flex;align-items:center;gap:8px;">' +
             '<span class="chip ' + (CHIP_CLASSE_STATUS_PROCADM[p.status] || 'neutral') + '">' + esc(ROTULOS_STATUS_PROCADM[p.status] || p.status) + '</span>' +
-            '<select data-status-select-procadm="' + esc(p.id) + '" style="font-size:12px;padding:4px 6px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);">' +
+            '<select data-status-select-procadm="' + esc(p.id) + '" style="font-size:12px;padding:4px 6px;border-radius:4px;border:1px solid var(--line);background:var(--surface);color:var(--ink);">' +
               '<option value="aberto"' + (p.status === 'aberto' ? ' selected' : '') + '>Aberto</option>' +
               '<option value="aguardando"' + (p.status === 'aguardando' ? ' selected' : '') + '>Aguardando</option>' +
               '<option value="concluido"' + (p.status === 'concluido' ? ' selected' : '') + '>Concluído</option>' +
@@ -17042,7 +17051,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
           (docsHtml || '<div style="font-size:12.5px;color:var(--ink-faint);">Nenhum documento anexado.</div>') +
           '<div style="margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
             '<input type="file" data-upload-input-procadm="' + esc(p.id) + '" style="font-size:12px;max-width:220px;">' +
-            '<button type="button" data-upload-btn-procadm="' + esc(p.id) + '" style="font-size:12px;padding:5px 10px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;">Anexar</button>' +
+            '<button type="button" data-upload-btn-procadm="' + esc(p.id) + '" style="font-size:12px;padding:5px 10px;border-radius:4px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;">Anexar</button>' +
           '</div>' +
         '</div>' +
         '<div style="margin-top:10px;">' +
