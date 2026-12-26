@@ -60,16 +60,15 @@
   .resumo b { display: block; font-size: 28px; line-height: 1.2; font-variant-numeric: tabular-nums; }
   .resumo small { display: block; font-size: 14px; color: var(--soft); }
   .resumo summary { min-height: 40px; display: flex; align-items: center; font-size: 15px; color: var(--accent); cursor: pointer; list-style: none; }
+  @media (prefers-color-scheme: dark) { .resumo summary { color: #9db7ff; } }
   .resumo summary::-webkit-details-marker { display: none; }
   .resumo summary::after { content: "›"; margin-left: 8px; font-size: 18px; }
   .resumo details[open] summary::after { transform: rotate(90deg); }
   .resumo dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 0; padding: 10px 0 2px; border-top: 1px solid var(--line); font-size: 15px; }
-  .resumo .par { display: flex; flex-wrap: wrap; gap: 4px 16px; }
-  .resumo .par > div { flex: 1 1 120px; min-width: 0; }
-  .resumo .par > div:not(:only-child) b { font-size: 22px; }
+  .resumo .periodos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+  .resumo .periodos button { min-height: 40px; margin: 0; padding: 0 2px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--ink); font: inherit; font-size: 14px; }
+  .resumo .periodos button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--on); font-weight: 600; }
   .resumo dt { min-width: 0; overflow-wrap: anywhere; color: var(--soft); }
-  .resumo dt.parte { grid-column: 1 / -1; font-weight: 600; color: var(--ink); }
-  .resumo dd + dt.parte { margin-top: 8px; }
   .resumo dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
   .abas.sub { background: none; padding: 0; gap: 8px; }
   .abas.sub button { border: 1px solid var(--line); background: var(--surface); }
@@ -144,6 +143,6 @@
     <button type="button" class="discreto" id="voltar">Voltar sem dar baixa</button>
   </form>
 </main>
-<script src="/lancar.js?v=4"></script>
+<script src="/lancar.js?v=5"></script>
 </body>
 </html>
