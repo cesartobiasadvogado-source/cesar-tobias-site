@@ -118,8 +118,27 @@ function enderecoSql(urlConexao) {
   return 'https://' + host.replace(/^[^.]+\./, 'api.') + '/sql';
 }
 
-async function consultar(sql, params) {
-  const urlConexao = process.env.JURIS_LEITURA_URL;
+// Banco de cada tribunal. Um tribunal pode morar num banco Neon proprio (o plano gratis da 1 GB por projeto): basta a
+// variavel JURIS_LEITURA_URL_<TRIBUNAL> (ex.: JURIS_LEITURA_URL_TRT8, criada em 12/2026 para o acervo do TRT8 desde 2014).
+// Sem a variavel, o tribunal fica no banco principal (JURIS_LEITURA_URL). Precedentes e sessoes ficam sempre no principal.
+function urlDoTribunal(tribunal) {
+  const extra = /^[A-Z0-9]{2,8}$/.test(String(tribunal || '')) ? process.env['JURIS_LEITURA_URL_' + tribunal] : null;
+  return extra || process.env.JURIS_LEITURA_URL;
+}
+// [tribunais] -> [{ url, tribunais }]: um grupo por banco, na ordem em que os tribunais aparecem.
+function gruposPorBanco(tribunais) {
+  const grupos = [];
+  tribunais.forEach((t) => {
+    const url = urlDoTribunal(t);
+    let g = grupos.find((x) => x.url === url);
+    if (!g) { g = { url, tribunais: [] }; grupos.push(g); }
+    g.tribunais.push(t);
+  });
+  return grupos;
+}
+
+async function consultar(sql, params, url) {
+  const urlConexao = url || process.env.JURIS_LEITURA_URL;
   const resposta = await fetch(enderecoSql(urlConexao), {
     method: 'POST',
     headers: {
@@ -141,6 +160,12 @@ async function consultar(sql, params) {
     dados.fields.forEach((f, i) => { obj[f.name] = linha[i]; });
     return obj;
   });
+}
+
+// A mesma consulta em cada banco (cada um com os seus tribunais), em paralelo; as linhas voltam juntas.
+async function consultarPorBanco(tribunais, consultaDoGrupo) {
+  const partes = await Promise.all(gruposPorBanco(tribunais).map(consultaDoGrupo));
+  return [].concat(...partes);
 }
 
 // A tese de algumas sumulas vem com HTML do site do tribunal; aqui vira texto puro (a tela escapa de novo).
@@ -499,7 +524,7 @@ async function buscarAcordaos(query) {
       'JOIN acordao a ON a.tribunal = m.tribunal AND a.id_fonte = m.id_fonte ORDER BY m.d' + sentido + ', m.id_fonte' + desempate;
   }
 
-  const linhas = await consultar(sql, params);
+  const linhas = await consultar(sql, params, urlDoTribunal(tribunal));
   const total = linhas.length ? parseInt(linhas[0].total, 10) : 0;
   return {
     base: 'acordaos', tribunal, total, pagina, por_pagina: POR_PAGINA, ordem, de, ate, relator, resultado,
@@ -509,7 +534,7 @@ async function buscarAcordaos(query) {
 }
 
 // ---------- Busca unica (acao=contagem): quantos resultados a pesquisa acha em cada base ----------
-// Uma so ida ao banco (UNION ALL), com as mesmas condicoes que cada base usa ao listar, para o numero da contagem
+// Uma ida a cada banco (UNION ALL), com as mesmas condicoes que cada base usa ao listar, para o numero da contagem
 // bater com o que o advogado ve ao clicar. Medido em 09/12/2026: "dano moral" 6 ms; "recurso" (93 mil acordaos) ~85 ms.
 // Sem palavras nao ha contagem (seria contar o banco inteiro a cada abertura da tela).
 async function contarTodas(query) {
@@ -521,31 +546,41 @@ async function contarTodas(query) {
     acordaos: TRIBUNAIS_ACORDAO.map((t) => ({ tribunal: t, total: 0 })),
   };
   if (!termo) return vazio;
-  const params = [];
-  const partes = [];
-  const p = condicoesPrecedentes(query, params, true);
-  partes.push("SELECT 'precedente' AS base, p.tribunal, count(*) AS n FROM precedente p" + p.consulta +
-    (p.condicoes.length ? ' WHERE ' + p.condicoes.join(' AND ') : '') + ' GROUP BY p.tribunal');
-  // Tribunais em que a pesquisa e por palavras: uma consulta so, agrupada, para o banco usar o indice de busca.
-  // (Separada por tribunal, o banco escolheu ler a TNU inteira recalculando o texto: "recurso" levou 1,8 s.)
-  // Tribunais em que o termo e um numero (tema do STJ, processo): a mesma condicao da lista daquele tribunal.
-  const porPalavras = TRIBUNAIS_ACORDAO.filter((t) => condicoesAcordaos(query, t, [], true).indiceTermo > 0);
-  TRIBUNAIS_ACORDAO.filter((t) => porPalavras.indexOf(t) === -1).forEach((t) => {
-    const c = condicoesAcordaos(query, t, params, true);
-    partes.push("SELECT 'acordao' AS base, a.tribunal, count(*) AS n FROM acordao a WHERE " + c.condicoes.join(' AND ') + ' GROUP BY a.tribunal');
+  // Uma consulta (UNION ALL) por banco: o principal leva os precedentes e os tribunais que moram nele; cada banco
+  // proprio de tribunal (JURIS_LEITURA_URL_<TRIBUNAL>) leva os seus. Os bancos respondem em paralelo.
+  const grupos = gruposPorBanco(TRIBUNAIS_ACORDAO);
+  const principal = process.env.JURIS_LEITURA_URL;
+  if (!grupos.some((g) => g.url === principal)) grupos.unshift({ url: principal, tribunais: [] });
+  const consultas = grupos.map((g) => {
+    const params = [];
+    const partes = [];
+    if (g.url === principal) {
+      const p = condicoesPrecedentes(query, params, true);
+      partes.push("SELECT 'precedente' AS base, p.tribunal, count(*) AS n FROM precedente p" + p.consulta +
+        (p.condicoes.length ? ' WHERE ' + p.condicoes.join(' AND ') : '') + ' GROUP BY p.tribunal');
+    }
+    // Tribunais em que a pesquisa e por palavras: uma consulta so, agrupada, para o banco usar o indice de busca.
+    // (Separada por tribunal, o banco escolheu ler a TNU inteira recalculando o texto: "recurso" levou 1,8 s.)
+    // Tribunais em que o termo e um numero (tema do STJ, processo): a mesma condicao da lista daquele tribunal.
+    const porPalavras = g.tribunais.filter((t) => condicoesAcordaos(query, t, [], true).indiceTermo > 0);
+    g.tribunais.filter((t) => porPalavras.indexOf(t) === -1).forEach((t) => {
+      const c = condicoesAcordaos(query, t, params, true);
+      partes.push("SELECT 'acordao' AS base, a.tribunal, count(*) AS n FROM acordao a WHERE " + c.condicoes.join(' AND ') + ' GROUP BY a.tribunal');
+    });
+    if (porPalavras.length) {
+      params.push('{' + porPalavras.join(',') + '}');
+      const cond = ['a.tribunal = ANY($' + params.length + '::text[])'];
+      params.push(termo);
+      cond.push(BUSCA_ACORDAO + " @@ websearch_to_tsquery('portuguese', public.f_unaccent($" + params.length + '))');
+      // Mesma data de cada base que a lista usa: TJAP pela publicacao no DJEN, TRT8 pela assinatura; STJ e TNU pelo julgamento.
+      const data = "(CASE WHEN a.tribunal IN ('" + DATA_PUBLICACAO.join("', '") + "') THEN a.data_publicacao ELSE a.data_julgamento END)";
+      if (de) { params.push(de); cond.push(data + ' >= $' + params.length + '::date'); }
+      if (ate) { params.push(ate); cond.push(data + ' <= $' + params.length + '::date'); }
+      partes.push("SELECT 'acordao' AS base, a.tribunal, count(*) AS n FROM acordao a WHERE " + cond.join(' AND ') + ' GROUP BY a.tribunal');
+    }
+    return partes.length ? consultar(partes.join(' UNION ALL '), params, g.url) : Promise.resolve([]);
   });
-  if (porPalavras.length) {
-    params.push('{' + porPalavras.join(',') + '}');
-    const cond = ['a.tribunal = ANY($' + params.length + '::text[])'];
-    params.push(termo);
-    cond.push(BUSCA_ACORDAO + " @@ websearch_to_tsquery('portuguese', public.f_unaccent($" + params.length + '))');
-    // Mesma data de cada base que a lista usa: TJAP pela publicacao no DJEN, TRT8 pela assinatura; STJ e TNU pelo julgamento.
-    const data = "(CASE WHEN a.tribunal IN ('" + DATA_PUBLICACAO.join("', '") + "') THEN a.data_publicacao ELSE a.data_julgamento END)";
-    if (de) { params.push(de); cond.push(data + ' >= $' + params.length + '::date'); }
-    if (ate) { params.push(ate); cond.push(data + ' <= $' + params.length + '::date'); }
-    partes.push("SELECT 'acordao' AS base, a.tribunal, count(*) AS n FROM acordao a WHERE " + cond.join(' AND ') + ' GROUP BY a.tribunal');
-  }
-  const linhas = await consultar(partes.join(' UNION ALL '), params);
+  const linhas = [].concat(...(await Promise.all(consultas)));
   const porTribunal = {};
   const acordaos = {};
   linhas.forEach((l) => {
@@ -569,7 +604,7 @@ async function opcoesAcordaos() {
   const linhas = await consultar(
     "SELECT orgao_julgador, count(*) AS n, min(data_julgamento) AS de, max(data_julgamento) AS ate, " +
     "(SELECT max(fim) FROM coleta_execucao WHERE erro IS NULL AND fonte = 'stj_acordaos') AS ultima_coleta " +
-    "FROM acordao WHERE tribunal = 'STJ' GROUP BY orgao_julgador", []
+    "FROM acordao WHERE tribunal = 'STJ' GROUP BY orgao_julgador", [], urlDoTribunal('STJ')
   );
   let total = 0;
   let de = null;
@@ -593,7 +628,7 @@ async function opcoesAcordaosTjap() {
   const linhas = await consultar(
     "SELECT coalesce(orgao_julgador, '') AS orgao_julgador, count(*) AS n, min(data_publicacao) AS de, max(data_publicacao) AS ate, " +
     "(SELECT max(fim) FROM coleta_execucao WHERE erro IS NULL AND fonte = 'tjap_djen_acordaos') AS ultima_coleta " +
-    "FROM acordao WHERE tribunal = 'TJAP' GROUP BY 1", []
+    "FROM acordao WHERE tribunal = 'TJAP' GROUP BY 1", [], urlDoTribunal('TJAP')
   );
   let total = 0;
   let de = null;
@@ -651,21 +686,21 @@ function agruparRelatores(linhas) {
   return { relatores, sem_relator: semRelator, relator_desde: desde };
 }
 async function opcoesRelatores() {
-  const linhas = await consultar(
+  const linhas = await consultarPorBanco(TRIBUNAIS_ACORDAO, (lista) => consultar(
     'SELECT tribunal, relator, count(*) AS n, min(coalesce(data_julgamento, data_publicacao)) AS desde ' +
     'FROM acordao WHERE tribunal = ANY($1::text[]) GROUP BY tribunal, relator',
-    ['{' + TRIBUNAIS_ACORDAO.join(',') + '}']
-  );
+    ['{' + lista.tribunais.join(',') + '}'], lista.url
+  ));
   return agruparRelatores(linhas);
 }
 
 // Quantos acordaos de cada resultado em cada base, para o filtro (le so o indice de tribunal + resultado).
 async function opcoesResultados() {
-  const linhas = await consultar(
+  const linhas = await consultarPorBanco(TRIBUNAIS_ACORDAO, (lista) => consultar(
     "SELECT tribunal, coalesce(resultado, 'nao_identificado') AS resultado, count(*) AS n " +
     'FROM acordao WHERE tribunal = ANY($1::text[]) GROUP BY 1, 2',
-    ['{' + TRIBUNAIS_ACORDAO.join(',') + '}']
-  );
+    ['{' + lista.tribunais.join(',') + '}'], lista.url
+  ));
   const porTribunal = {};
   linhas.forEach((l) => {
     if (!resultadoPedido(l.resultado)) return;
@@ -682,7 +717,7 @@ async function opcoesAcordaosTrt8() {
   const linhas = await consultar(
     "SELECT coalesce(orgao_julgador, '') AS orgao_julgador, count(*) AS n, min(data_publicacao) AS de, max(data_publicacao) AS ate, " +
     "(SELECT max(fim) FROM coleta_execucao WHERE erro IS NULL AND fonte = 'trt8_acordaos') AS ultima_coleta " +
-    "FROM acordao WHERE tribunal = 'TRT8' GROUP BY 1", []
+    "FROM acordao WHERE tribunal = 'TRT8' GROUP BY 1", [], urlDoTribunal('TRT8')
   );
   let total = 0;
   let de = null;
@@ -705,8 +740,8 @@ async function opcoesAcordaosTrt8() {
 async function opcoesAcordaosTrf1() {
   const linhas = await consultar(
     "SELECT coalesce(orgao_julgador, '') AS orgao_julgador, count(*) AS n, min(data_publicacao) AS de, max(data_publicacao) AS ate, " +
-    "(SELECT max(fim) FROM coleta_execucao WHERE erro IS NULL AND fonte = 'trf1_djen_acordaos_prev') AS ultima_coleta " +
-    "FROM acordao WHERE tribunal = 'TRF1' GROUP BY 1", []
+    "(SELECT max(fim) FROM coleta_execucao WHERE erro IS NULL AND fonte IN ('trf1_djen_acordaos_prev', 'trf1_djen_acordaos')) AS ultima_coleta " +
+    "FROM acordao WHERE tribunal = 'TRF1' GROUP BY 1", [], urlDoTribunal('TRF1')
   );
   let total = 0;
   let de = null;
@@ -723,6 +758,8 @@ async function opcoesAcordaosTrf1() {
     total, de, ate,
     ultima_coleta: linhas.length ? linhas[0].ultima_coleta : null,
     orgaos: ORGAOS_TRF1.filter((o) => porOrgao[o]).map((o) => ({ codigo: o, nome: o, total: porOrgao[o] })),
+    // No banco proprio (JURIS_LEITURA_URL_TRF1) o TRF1 e o 2o grau inteiro; no principal, so o previdenciario de 6 meses.
+    completo: Boolean(process.env.JURIS_LEITURA_URL_TRF1),
   };
 }
 
@@ -731,7 +768,7 @@ async function opcoesAcordaosTnu() {
   const linhas = await consultar(
     "SELECT count(*) AS n, min(data_julgamento) AS de, max(data_julgamento) AS ate, " +
     "(SELECT max(fim) FROM coleta_execucao WHERE erro IS NULL AND fonte = 'tnu_eproc_acordaos') AS ultima_coleta " +
-    "FROM acordao WHERE tribunal = 'TNU'", []
+    "FROM acordao WHERE tribunal = 'TNU'", [], urlDoTribunal('TNU')
   );
   const l = linhas[0] || {};
   return { total: parseInt(l.n, 10) || 0, de: l.de || null, ate: l.ate || null, ultima_coleta: l.ultima_coleta || null, orgaos: [] };
@@ -951,7 +988,7 @@ async function lerJulgado(id) {
   const s = String(id || '').trim();
   const a = /^(STJ|TJAP|TNU|TRT8|TRF1):([A-Za-z0-9._\/:-]{1,80})$/.exec(s);
   if (a) {
-    const linhas = await consultar('SELECT ' + COLUNAS_ACORDAO + ' FROM acordao a WHERE a.tribunal = $1 AND a.id_fonte = $2 LIMIT 1', [a[1], a[2]]);
+    const linhas = await consultar('SELECT ' + COLUNAS_ACORDAO + ' FROM acordao a WHERE a.tribunal = $1 AND a.id_fonte = $2 LIMIT 1', [a[1], a[2]], urlDoTribunal(a[1]));
     return linhas.length ? { tipo: 'acordao', julgado: montarAcordao(linhas[0]) } : null;
   }
   const p = /^PREC:(\d{1,15})$/i.exec(s);
@@ -967,4 +1004,4 @@ async function lerJulgado(id) {
 module.exports = handler;
 // Pesquisa sem a conferencia da sessao do painel: so para quem ja conferiu o acesso de outro jeito (api/mcp.js, pela chave).
 module.exports.pesquisa = { buscar, buscarAcordaos, contarTodas, lerJulgado, TRIBUNAIS, ESPECIES, TRIBUNAIS_ACORDAO, RESULTADOS, ORGAOS_TJAP, ORGAOS_TRT8, ORGAOS_TRF1, ORGAOS_ACORDAO };
-module.exports._interno = { consultar, buscarPeca, termosDaPeca, variantesDaTese, consultaDaTese, frequenciaDasPalavras, AREAS_PECA, resultadoPedido, RESULTADOS, contarTodas, dataValida, periodo, chaveRelator, relatoresDoTexto, relatorPedido, agruparRelatores, nomeLegivel, formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, classeCurta, linkAcordaoStj, linkProcessoTrt8, ementaTrt8, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };
+module.exports._interno = { consultar, urlDoTribunal, gruposPorBanco, buscarPeca, termosDaPeca, variantesDaTese, consultaDaTese, frequenciaDasPalavras, AREAS_PECA, resultadoPedido, RESULTADOS, contarTodas, dataValida, periodo, chaveRelator, relatoresDoTexto, relatorPedido, agruparRelatores, nomeLegivel, formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, classeCurta, linkAcordaoStj, linkProcessoTrt8, ementaTrt8, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };

@@ -118,7 +118,7 @@
               '<label class="juris-check"><input type="radio" name="juris-base" value="tjap"> Acórdãos do TJAP (2º grau e Turmas Recursais)</label>' +
               '<label class="juris-check"><input type="radio" name="juris-base" value="tnu"> Acórdãos da TNU (desde 2017)</label>' +
               '<label class="juris-check"><input type="radio" name="juris-base" value="trt8"> Acórdãos do TRT8 (desde jan/2025)</label>' +
-              '<label class="juris-check"><input type="radio" name="juris-base" value="trf1"> Acórdãos previdenciários do TRF1 (últimos 6 meses)</label>' +
+              '<label class="juris-check"><input type="radio" name="juris-base" value="trf1"> <span id="juris-rotulo-trf1">Acórdãos previdenciários do TRF1 (últimos 6 meses)</span></label>' +
             '</div>' +
             '<div class="juris-filtros" id="juris-filtros-precedentes">' +
               '<label>Tribunal <select id="juris-tribunal"><option value="">Todos</option></select></label>' +
@@ -166,6 +166,13 @@
     });
     selT.value = estado.tribunal; selE.value = estado.especie;
     estado.opcoes = dados;
+    // TRF1: enquanto mora no banco principal, só o previdenciário de 6 meses; no banco próprio, o 2º grau inteiro.
+    if (trf1Completo()) {
+      BASES_ACORDAOS.trf1.nome = 'acórdãos do TRF1';
+      NOME_ACORDAOS.TRF1 = 'TRF1';
+      var rotuloTrf1 = raiz.querySelector('#juris-rotulo-trf1');
+      if (rotuloTrf1) rotuloTrf1.textContent = 'Acórdãos do TRF1 (2º grau, desde 2026)';
+    }
     preencherOrgaos();
     atualizarAvisoFiltros();
     atualizarInfo();
@@ -179,6 +186,7 @@
     trt8: { tribunal: 'TRT8', opcoes: 'acordaos_trt8', nome: 'acórdãos do TRT8' },
     trf1: { tribunal: 'TRF1', opcoes: 'acordaos_trf1', nome: 'acórdãos previdenciários do TRF1' },
   };
+  function trf1Completo() { return !!(estado.opcoes && estado.opcoes.acordaos_trf1 && estado.opcoes.acordaos_trf1.completo); }
   function ehAcordaos() { return Object.prototype.hasOwnProperty.call(BASES_ACORDAOS, estado.base); }
   function ehTodas() { return estado.base === 'todas'; }
 
@@ -248,7 +256,8 @@
       aviso = 'No TJAP, o período conta pela data de publicação no DJEN (a fonte não traz a data da sessão).';
       if (base && base.relator_desde) aviso += ' O DJEN só informa o relator desde ' + mmaaaa(base.relator_desde) + ': ao escolher um relator, os acórdãos anteriores ficam de fora.';
     } else if (estado.base === 'trf1') {
-      aviso = 'No TRF1, o período conta pela data de publicação no DJEN (a fonte não traz a data da sessão). Só entram acórdãos previdenciários do 2º grau dos últimos 6 meses.';
+      aviso = 'No TRF1, o período conta pela data de publicação no DJEN (a fonte não traz a data da sessão). ' +
+        (trf1Completo() ? 'Só o 2º grau: o diário passou a trazer a ementa entre abril e junho de 2026, conforme o gabinete.' : 'Só entram acórdãos previdenciários do 2º grau dos últimos 6 meses.');
     } else if (estado.base === 'trt8') {
       aviso = 'No TRT8, o período conta pela data de assinatura do acórdão (a fonte não traz a data da sessão).';
     } else if (estado.base === 'tnu') {
@@ -271,17 +280,17 @@
     if (ehTodas()) {
       var nAc = ['acordaos', 'acordaos_tjap', 'acordaos_tnu', 'acordaos_trt8', 'acordaos_trf1'].reduce(function (s, k) { return s + ((dados[k] && dados[k].total) || 0); }, 0);
       info = 'Pesquisa ao mesmo tempo em ' + fmtNumero(dados.total || 0) + ' precedentes, súmulas e OJs e em ' + fmtNumero(nAc) +
-        ' acórdãos do STJ, do TJAP (2º grau e Turmas Recursais), da TNU, do TRT8 e do TRF1 (previdenciário).';
+        ' acórdãos do STJ, do TJAP (2º grau e Turmas Recursais), da TNU, do TRT8 e do TRF1' + (trf1Completo() ? '' : ' (previdenciário)') + '.';
       alvo.textContent = info;
       return;
     }
     if (estado.base === 'trf1') {
       var f1 = dados.acordaos_trf1;
       if (!f1 || !f1.total) { alvo.textContent = 'Os acórdãos do TRF1 ainda estão sendo carregados.'; return; }
-      info = fmtNumero(f1.total) + ' acórdãos previdenciários do TRF1';
+      info = fmtNumero(f1.total) + (trf1Completo() ? ' acórdãos do TRF1' : ' acórdãos previdenciários do TRF1');
       if (f1.de && f1.ate) info += ' publicados de ' + fmtData(f1.de) + ' a ' + fmtData(f1.ate);
       if (f1.ultima_coleta) info += ' · base atualizada em ' + fmtData(f1.ultima_coleta);
-      info += '. Fonte: Diário de Justiça Eletrônico Nacional (CNJ). Só o 2º grau, últimos 6 meses. Guardamos a ementa; o inteiro teor abre em "Abrir inteiro teor".';
+      info += '. Fonte: Diário de Justiça Eletrônico Nacional (CNJ). ' + (trf1Completo() ? 'Só o 2º grau, desde que o diário passou a trazer a ementa (abr-jun/2026).' : 'Só o 2º grau, últimos 6 meses.') + ' Guardamos a ementa; o inteiro teor abre em "Abrir inteiro teor".';
       alvo.textContent = info;
       return;
     }
