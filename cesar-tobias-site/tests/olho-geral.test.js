@@ -175,8 +175,8 @@ t('varredura completa de um elemento (textos + dicas dos descendentes)', () => {
 });
 
 // ---------------------------------------------------------------------------------------------------------------- ligacao no painel
-t('o botao do olho geral existe nas 26 paginas, ao lado do "+" (antes dele), com acessibilidade e o icone inicial', () => {
-  assert.strictEqual(htmls.length, 26);
+t('o botao do olho geral existe nas 27 paginas, ao lado do "+" (antes dele), com acessibilidade e o icone inicial', () => {
+  assert.strictEqual(htmls.length, 27);
   htmls.forEach((f) => {
     const h = fs.readFileSync(path.join(raiz, f), 'utf8').replace(/\r\n/g, '\n');
     const i = h.indexOf('id="hdr-btn-olho-geral"'), j = h.indexOf('<div class="hdr-add-wrap">');
