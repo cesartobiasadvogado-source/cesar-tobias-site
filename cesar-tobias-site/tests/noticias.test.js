@@ -154,7 +154,7 @@ test('fontes com falha: so o administrador ve', () => {
 
 test('menu: Noticias logo abaixo de Jurisprudencia em todas as paginas, sem exigir permissao', () => {
   const paginas = fs.readdirSync(raiz).filter((f) => /^painel.*\.html$/.test(f));
-  assert.strictEqual(paginas.length, 27);
+  assert.strictEqual(paginas.length, 28);
   paginas.forEach((f) => {
     const h = fs.readFileSync(path.join(raiz, f), 'utf8');
     assert(/Jurisprudência\s*<\/a>\s*<a class="nav-item" href="painel-noticias\.html#sec-noticias">/.test(h), f);

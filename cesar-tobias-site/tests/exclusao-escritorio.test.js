@@ -25,7 +25,7 @@ test('o aviso diz que contratos, processos e backups sao apagados e que nao ha v
   const [apagado, mantido] = a.secoes;
   assert.strictEqual(apagado.titulo, 'Será apagado');
   const textoApagado = apagado.itens.join(' ');
-  for (const item of ['clientes', 'processos', 'prazos', 'contratos', 'financeiro', 'triagens', 'auditoria',
+  for (const item of ['clientes', 'processos', 'prazos', 'contratos', 'financeiro', 'triagens', 'conversas internas', 'auditoria',
     'cópias de segurança', 'Google', 'Asaas', 'WhatsApp', 'cadastro']) {
     assert(textoApagado.includes(item), 'falta em "Será apagado": ' + item);
   }
