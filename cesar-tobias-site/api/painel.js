@@ -353,7 +353,7 @@ module.exports = async (req, res) => {
     }
     const envio = { op: corpo.op };
     ['endpoint', 'p256dh', 'auth'].forEach(function (c) { if (typeof corpo[c] === 'string') envio[c] = corpo[c].slice(0, 1000); });
-    ['resumo', 'movimentacoes', 'audiencias', 'prazo_aberto', 'compromissos', 'financeiro', 'falhas', 'detalhes'].forEach(function (c) { if (typeof corpo[c] === 'boolean') envio[c] = corpo[c]; });
+    ['resumo', 'movimentacoes', 'audiencias', 'prazo_aberto', 'compromissos', 'financeiro', 'falhas', 'detalhes', 'conversas', 'conversas_texto'].forEach(function (c) { if (typeof corpo[c] === 'boolean') envio[c] = corpo[c]; });
     try {
       const resposta = await fetch(base + '?action=painel_notificacoes&token=' + encodeURIComponent(tokenSessao), {
         method: 'POST',
@@ -372,7 +372,7 @@ module.exports = async (req, res) => {
   // Conversas da equipe. So passam a operacao e os campos conhecidos, sempre no corpo. O texto nao e registrado aqui.
   // 'marcador' (a consulta repetida) leva so o passe: a sessao nem segue para a Lambda.
   if (acao === 'chat') {
-    const OPERACOES_CHAT = ['marcador', 'entrar', 'conversas', 'mensagens', 'abrir_direta', 'abrir_processo', 'enviar', 'editar', 'apagar', 'lida', 'criar_tarefa'];
+    const OPERACOES_CHAT = ['marcador', 'entrar', 'conversas', 'mensagens', 'abrir_direta', 'abrir_processo', 'enviar', 'editar', 'apagar', 'lida', 'criar_tarefa', 'avisar'];
     if (req.method !== 'POST' || OPERACOES_CHAT.indexOf(corpo.op) === -1) {
       res.status(400).json({ erro: 'Operacao invalida.' });
       return;

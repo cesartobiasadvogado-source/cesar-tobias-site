@@ -18538,6 +18538,8 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     ['audiencias', 'Audiência chegando', 'De 45 minutos a duas horas antes.'],
     ['compromissos', 'Compromisso da agenda', 'De 45 minutos a duas horas antes.'],
     ['financeiro', 'Financeiro do dia', 'Perto das 9h: o que vence hoje e o que ficou sem baixa. Sem valores.'],
+    ['conversas', 'Mensagem nova nas Conversas', 'Das 7h às 21h, só “Nova mensagem de” e o nome de quem escreveu.'],
+    ['conversas_texto', 'Mostrar o texto das mensagens', 'O começo da mensagem aparece na própria notificação, também nas conversas diretas. Quem pegar o aparelho pode ler com a tela bloqueada.'],
     ['falhas', 'Falha no Vero', 'WhatsApp fora do ar, busca de intimações parada ou IA sem créditos.']
   ];
 
@@ -18626,7 +18628,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         return explicar('As notificações do Vero estão bloqueadas neste aparelho. Libere nos ajustes do aparelho, em Notificações, e volte aqui.');
       }
       if (!estado.ligado) {
-        area.innerHTML = titulo + '<p>Receba avisos de prazos, movimentações e audiências. Por sigilo, a mensagem mostra só quantidades e horários, sem nomes nem números de processo. Depois de ativar, você pode escolher ver os detalhes.</p>' +
+        area.innerHTML = titulo + '<p>Receba avisos de prazos, movimentações e audiências. Por sigilo, a notificação mostra só quantidades e horários, sem nomes de clientes nem números de processo. Nas conversas da equipe, mostra só quem escreveu. Depois de ativar, você pode escolher ver os detalhes.</p>' +
           '<button type="button" class="btn-conexao" id="notificacoes-ativar">Ativar notificações</button>';
         document.getElementById('notificacoes-ativar').addEventListener('click', function () {
           var botao = this;

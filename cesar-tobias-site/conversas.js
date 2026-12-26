@@ -207,6 +207,10 @@
       if (est.conversa) est.conversa.marcarLida();
     });
     document.addEventListener('click', function (ev) { if (est && est.conversa && !ev.target.closest('.conv-acoes')) est.conversa.fecharMenu(); });
+    // toque na notificacao com a pagina Conversas ja aberta: troca so a conversa; o que estava sendo escrito fica guardado
+    if (navigator.serviceWorker && navigator.serviceWorker.addEventListener) navigator.serviceWorker.addEventListener('message', function (ev) {
+      if (est && est.pagina && ev.data && /^#conversa-\d+$/.test(ev.data.conversa)) location.hash = ev.data.conversa;
+    });
     window.addEventListener('hashchange', function () { if (est && est.pagina) est.pagina.seguirEndereco(); });
     if (window.visualViewport) ['resize', 'scroll'].forEach(function (t) { window.visualViewport.addEventListener(t, ajustarTeclado); });
     if (window.BroadcastChannel) {
@@ -221,6 +225,21 @@
     el.style.setProperty('--conv-altura', vv.height + 'px');
     el.style.setProperty('--conv-topo', vv.offsetTop + 'px');
     if (est && est.conversa) est.conversa.manterNoFim();
+  }
+
+  // ---------------------------------------------------------------- notificacoes no aparelho
+
+  // Pedido a parte, depois de a mensagem estar salva: se falhar, a mensagem ja foi e so a notificacao nao sai.
+  function avisarEquipe(mensagemId) {
+    fetch('/api/painel?acao=chat', { method: 'POST', cache: 'no-store', keepalive: true,
+      headers: { 'Authorization': 'Bearer ' + (sessionStorage.getItem('painel_token') || ''), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ op: 'avisar', mensagem_id: mensagemId }) }).catch(function () {});
+  }
+  // Conversa lida (ou saida do painel, sem id): tira da tela do aparelho as notificacoes dela.
+  function limparNotificacoes(id) {
+    if (!navigator.serviceWorker || !navigator.serviceWorker.getRegistration) return;
+    navigator.serviceWorker.getRegistration('/painel').then(function (r) { return r && r.getNotifications ? r.getNotifications() : []; })
+      .then(function (lista) { lista.forEach(function (n) { if (id ? n.tag === 'conversa-' + id : /^conversa-/.test(n.tag)) n.close(); }); }).catch(function () {});
   }
 
   // ---------------------------------------------------------------- pessoas e permissoes (junto com a lista)
@@ -397,6 +416,7 @@
     function marcarLida() {
       if (!info || !msgs.length || document.hidden || !visivel()) return;
       var ultima = msgs[msgs.length - 1].id;
+      limparNotificacoes(id);
       if (ultima <= marcadaAte || !(est.contadores[id] || info.tipo === 'processo')) return;
       marcadaAte = ultima;
       pedir({ op: 'lida', conversa_id: id, ate: ultima }).then(function (r) { if (vivo()) definirContadores(r.contadores, true); }).catch(function () { marcadaAte = 0; });
@@ -423,6 +443,7 @@
       }).then(function (r) {
         pendentes.splice(pendentes.indexOf(p), 1);
         if (est !== minhaVez) return;
+        avisarEquipe(r.mensagem.id);
         juntar([r.mensagem]);
         mudeiAlgo(r);
         if (!morta) repintar(true); else if (reaberta()) est.conversa.buscarNovas().catch(function () {});
@@ -735,6 +756,7 @@
       if (!est) return;
       clearTimeout(est.timer);
       if (est.conversa) est.conversa.destruir();
+      limparNotificacoes();
       document.querySelectorAll('#conversas-raiz, #procficha-conversa').forEach(function (el) { el.innerHTML = ''; });
       document.documentElement.classList.remove('conversa-tela-cheia');
       est.disponivel = false; est.contadores = {};
