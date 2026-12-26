@@ -437,6 +437,7 @@
       headers: { 'Authorization': 'Bearer ' + (sessionStorage.getItem('painel_token') || ''), 'Content-Type': 'application/json' }, body: '{}' }).catch(function () {});
     localStorage.removeItem('painel_manter_conectado');
     esquecerNotificacoes();
+    if (window.ConversasUI) window.ConversasUI.encerrar();
     sessionStorage.removeItem('painel_token');
     document.documentElement.removeAttribute('data-tem-sessao');
     shell.classList.add('hidden');
@@ -5675,6 +5676,7 @@
       triagem_previdenciaria: htmlTriagemPrevDashboard,
       criar_triagem_prev: htmlCriarTriagemPrev,
       conteudo: htmlConteudo,
+      conversas: '<section id="sec-conversas"><div id="conversas-raiz"></div></section>',
     };
     var MAPA_PERMISSAO_POR_PAGINA = {
       financeiro_antigo: 'financeiro', financeiro_novo: 'financeiro', pje: 'pje', clientes: 'clientes', ficha_processos: 'processos',
@@ -5752,6 +5754,14 @@
 
     if (document.getElementById('hdr-btn-avisos')) { sinoDefinirPermissoes(dados.usuario_permissoes); carregarAvisosHeader(); }
     if (document.getElementById('hdr-busca-input')) wireBuscaTopo();
+    if (window.ConversasUI) {
+      window.ConversasUI.iniciar({
+        quem: [sessaoEhTenant ? (sessionStorage.getItem('painel_token') || '').split(':')[0] : '', dados.usuario_logado || '', dados.nome_escritorio || ''].join('|'),
+        post: function (corpo) { return apiPostJson('/api/painel?acao=chat', corpo); },
+        usuarios: function () { return apiGetJson('/api/painel?acao=usuarios_nomes'); },
+        confirmar: confirmarModal, avisar: mostrarAviso,
+      });
+    }
 
     if (!temAcessoPagina) return;
 
@@ -5783,6 +5793,7 @@
     }
     if (PAGINA_ATUAL === 'calculos' && window.CalculosUI) window.CalculosUI.montar(document.getElementById('calculos-raiz'));
     if (PAGINA_ATUAL === 'jurisprudencia' && window.JurisprudenciaUI) window.JurisprudenciaUI.montar(document.getElementById('jurisprudencia-raiz'));
+    if (PAGINA_ATUAL === 'conversas' && window.ConversasUI) window.ConversasUI.montarPagina(document.getElementById('conversas-raiz'));
     if (PAGINA_ATUAL === 'noticias' && window.NoticiasUI) {
       window.NoticiasUI.montar(document.getElementById('noticias-raiz'), {
         admin: !!dados.usuario_admin,
@@ -12599,6 +12610,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         ABAS_FICHA_PROCESSO.map(function (a, i) {
           return '<button type="button" class="procficha-tab' + (i === 0 ? ' ativo' : '') + '" data-procficha-tab="' + a.chave + '">' + esc(a.rotulo) + '</button>';
         }).join('') +
+        '<button type="button" class="procficha-tab hidden" data-conversas data-procficha-tab="conversa">Conversa</button>' +
       '</div>' +
 
       '<div class="procficha-corpo">' +
@@ -12746,6 +12758,8 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
             '<div id="procficha-financeiro-corpo"><div class="empty-state"><div class="msg" style="color:var(--ink-faint);">Carregando…</div></div></div>' +
           '</div>' +
 
+          '<div class="procficha-painel hidden" data-procficha-painel="conversa"><div id="procficha-conversa"></div></div>' +
+
         '</div>' +
 
         '<div class="procficha-resumo">' +
@@ -12763,6 +12777,11 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         '</div>' +
       '</div>'
     );
+  }
+
+  function _textoExcluirProcesso(processo) {
+    return 'Excluir o processo de ' + processo.cliente_nome + '?' +
+      (window.ConversasUI && window.ConversasUI.disponivel() ? ' A conversa da equipe sobre ele também será apagada.' : '') + ' Essa ação não pode ser desfeita.';
   }
 
   function abrirFichaProcesso(processo) {
@@ -12787,7 +12806,9 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
       document.querySelectorAll('[data-procficha-tab]').forEach(function (btn) {
         btn.classList.toggle('ativo', btn.getAttribute('data-procficha-tab') === chave);
       });
+      if (chave === 'conversa') window.ConversasUI.montarNoProcesso(document.getElementById('procficha-conversa'), processo.id);
     }
+    if (window.ConversasUI) window.ConversasUI.pintar();
 
     document.querySelectorAll('[data-procficha-tab]').forEach(function (btn) {
       btn.addEventListener('click', function () { mostrarAba(btn.getAttribute('data-procficha-tab')); });
@@ -12821,7 +12842,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     });
     document.getElementById('procficha-btn-excluir').addEventListener('click', function () {
       document.getElementById('procficha-menu-acoes').classList.add('hidden');
-      confirmarModal('Excluir o processo de ' + processo.cliente_nome + '? Essa ação não pode ser desfeita.').then(function (ok) {
+      confirmarModal(_textoExcluirProcesso(processo)).then(function (ok) {
         if (!ok) return;
         apiPostJson('/api/painel?acao=processo_manual_excluir', { id: processo.id })
           .then(function () {
@@ -16093,7 +16114,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         var indiceExcluir = parseInt(btnExcluir.getAttribute('data-procman-excluir'), 10);
         var processoExcluir = _processosManuaisCarregados[indiceExcluir];
         if (!processoExcluir) return;
-        confirmarModal('Excluir o processo de ' + processoExcluir.cliente_nome + '? Essa ação não pode ser desfeita.').then(function (ok) {
+        confirmarModal(_textoExcluirProcesso(processoExcluir)).then(function (ok) {
           if (!ok) return;
           apiPostJson('/api/painel?acao=processo_manual_excluir', { id: processoExcluir.id })
             .then(function () { carregarProcessosManuais(); })
@@ -18548,6 +18569,8 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     ['audiencias', 'Audiência chegando', 'De 45 minutos a duas horas antes.'],
     ['compromissos', 'Compromisso da agenda', 'De 45 minutos a duas horas antes.'],
     ['financeiro', 'Financeiro do dia', 'Perto das 9h: o que vence hoje e o que ficou sem baixa. Sem valores.'],
+    ['conversas', 'Mensagem nova nas Conversas', 'Das 7h às 21h, só “Nova mensagem de” e o nome de quem escreveu.'],
+    ['conversas_texto', 'Mostrar o texto das mensagens', 'O começo da mensagem aparece na própria notificação, também nas conversas diretas. Quem pegar o aparelho pode ler com a tela bloqueada.'],
     ['falhas', 'Falha no Vero', 'WhatsApp fora do ar, busca de intimações parada ou IA sem créditos.']
   ];
 
@@ -18636,7 +18659,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         return explicar('As notificações do Vero estão bloqueadas neste aparelho. Libere nos ajustes do aparelho, em Notificações, e volte aqui.');
       }
       if (!estado.ligado) {
-        area.innerHTML = titulo + '<p>Receba avisos de prazos, movimentações e audiências. Por sigilo, a mensagem mostra só quantidades e horários, sem nomes nem números de processo. Depois de ativar, você pode escolher ver os detalhes.</p>' +
+        area.innerHTML = titulo + '<p>Receba avisos de prazos, movimentações e audiências. Por sigilo, a notificação mostra só quantidades e horários, sem nomes de clientes nem números de processo. Nas conversas da equipe, mostra só quem escreveu. Depois de ativar, você pode escolher ver os detalhes.</p>' +
           '<button type="button" class="btn-conexao" id="notificacoes-ativar">Ativar notificações</button>';
         document.getElementById('notificacoes-ativar').addEventListener('click', function () {
           var botao = this;

@@ -353,7 +353,7 @@ module.exports = async (req, res) => {
     }
     const envio = { op: corpo.op };
     ['endpoint', 'p256dh', 'auth'].forEach(function (c) { if (typeof corpo[c] === 'string') envio[c] = corpo[c].slice(0, 1000); });
-    ['resumo', 'movimentacoes', 'audiencias', 'prazo_aberto', 'compromissos', 'financeiro', 'falhas', 'detalhes'].forEach(function (c) { if (typeof corpo[c] === 'boolean') envio[c] = corpo[c]; });
+    ['resumo', 'movimentacoes', 'audiencias', 'prazo_aberto', 'compromissos', 'financeiro', 'falhas', 'detalhes', 'conversas', 'conversas_texto'].forEach(function (c) { if (typeof corpo[c] === 'boolean') envio[c] = corpo[c]; });
     try {
       const resposta = await fetch(base + '?action=painel_notificacoes&token=' + encodeURIComponent(tokenSessao), {
         method: 'POST',
@@ -365,6 +365,41 @@ module.exports = async (req, res) => {
       res.status(resposta.status).json(dados);
     } catch (e) {
       res.status(502).json({ erro: 'Erro de conexao ao consultar as notificacoes.' });
+    }
+    return;
+  }
+
+  // Conversas da equipe. So passam a operacao e os campos conhecidos, sempre no corpo. O texto nao e registrado aqui.
+  // 'marcador' (a consulta repetida) leva so o passe: a sessao nem segue para a Lambda.
+  if (acao === 'chat') {
+    const OPERACOES_CHAT = ['marcador', 'entrar', 'conversas', 'mensagens', 'abrir_direta', 'abrir_processo', 'enviar', 'editar', 'apagar', 'lida', 'criar_tarefa', 'avisar'];
+    if (req.method !== 'POST' || OPERACOES_CHAT.indexOf(corpo.op) === -1) {
+      res.status(400).json({ erro: 'Operacao invalida.' });
+      return;
+    }
+    const envioChat = { op: corpo.op };
+    if (corpo.op === 'marcador') envioChat.passe = String(corpo.passe || '').slice(0, 1000);
+    else {
+      ['conversa_id', 'mensagem_id', 'membro_id', 'processo_id', 'antes_de', 'desde_versao', 'ate', 'marcador'].forEach(function (c) {
+        if (Number.isSafeInteger(corpo[c]) && corpo[c] >= 0) envioChat[c] = corpo[c];
+      });
+      // um caractere alem do limite, para a Lambda recusar em vez de salvar cortado
+      Object.entries({ texto: 4001, titulo: 301, pedido_id: 65, responsavel: 200, prioridade: 20, vencimento: 20 }).forEach(function (par) {
+        if (typeof corpo[par[0]] === 'string') envioChat[par[0]] = corpo[par[0]].slice(0, par[1]);
+      });
+      if (Array.isArray(corpo.mencoes)) envioChat.mencoes = corpo.mencoes.filter(Number.isSafeInteger).slice(0, 20);
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const resposta = await fetch(base + '?action=painel_chat' + (corpo.op === 'marcador' ? '' : '&token=' + encodeURIComponent(tokenSessao)), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(envioChat)
+      });
+      const dados = await resposta.json();
+      res.status(resposta.status).json(dados);
+    } catch (e) {
+      res.status(502).json({ erro: 'Erro de conexao ao abrir as conversas.' });
     }
     return;
   }
