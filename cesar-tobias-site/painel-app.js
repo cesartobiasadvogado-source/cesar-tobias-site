@@ -11433,7 +11433,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
           });
         return;
       }
-      if (acao === 'para_gravar') mudarStatus(c, 'para_gravar', botao);
+      if (acao === 'para_gravar') abrirRoteiroConteudo(c, carregar);
       else if (acao === 'gravei') mudarStatus(c, 'gravado', botao);
       else if (acao === 'nao_gravei') mudarStatus(c, 'para_gravar', botao);
       else if (acao === 'editar_agora' || acao === 'salvar_edicao_agora') {
@@ -11720,6 +11720,163 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
       overlay.classList.remove('hidden');
       document.getElementById(opcoes.foco || 'conteudo-form-titulo').focus();
     };
+  }
+
+  // "Virar roteiro": a IA escreve as falas a partir da notícia, a pessoa revisa e só ao salvar a ideia vai para "Para gravar".
+  // Enquanto nada é salvo, a ideia continua como estava.
+  var PALAVRAS_POR_SEGUNDO_ROTEIRO = 2.4;
+  var LIMITE_TEXTO_ROTEIRO = 20000;
+
+  function _tempoDeFala(texto) {
+    var palavras = (String(texto || '').match(/\S+/g) || []).length;
+    return palavras ? palavras + ' palavras, cerca de ' + Math.round(palavras / PALAVRAS_POR_SEGUNDO_ROTEIRO) + ' segundos de fala' : '';
+  }
+
+  // As falas vêm primeiro; o que já estava na ideia (notícia, fonte e link) fica no fim, para conferir depois.
+  function _roteiroComFonte(falas, ideia) {
+    var origem = String(ideia || '').trim();
+    return falas.trim() + (origem ? '\n\n---\n' + origem : '');
+  }
+
+  function _garantirModalRoteiro() {
+    if (document.getElementById('modal-roteiro')) return;
+    var div = document.createElement('div');
+    div.innerHTML =
+      '<div id="modal-roteiro" class="modal-overlay hidden">' +
+        '<div class="modal-drill-caixa roteiro-caixa" role="dialog" aria-modal="true" aria-labelledby="roteiro-titulo-janela">' +
+          '<div class="modal-drill-cabecalho">' +
+            '<span class="modal-drill-titulo" id="roteiro-titulo-janela">Criar as falas do vídeo</span>' +
+            '<button type="button" class="modal-drill-fechar" id="roteiro-fechar" aria-label="Fechar">✕</button>' +
+          '</div>' +
+          '<div class="roteiro-corpo">' +
+            '<div class="roteiro-ideia" id="roteiro-ideia"></div>' +
+            '<fieldset class="roteiro-duracoes"><legend>Duração do vídeo</legend>' +
+              [30, 60, 90].map(function (d) {
+                return '<label><input type="radio" name="roteiro-duracao" value="' + d + '"' + (d === 60 ? ' checked' : '') + '><span>' + d + ' segundos</span></label>';
+              }).join('') +
+            '</fieldset>' +
+            '<div id="roteiro-bloco-texto" hidden>' +
+              '<label for="roteiro-texto">Texto da matéria</label>' +
+              '<textarea id="roteiro-texto" rows="6" maxlength="' + LIMITE_TEXTO_ROTEIRO + '" placeholder="Cole aqui o texto da matéria"></textarea>' +
+            '</div>' +
+            '<div id="roteiro-aviso" class="roteiro-aviso" role="status" aria-live="polite"></div>' +
+            '<div id="roteiro-bloco-falas" hidden>' +
+              '<label for="roteiro-falas">Suas falas (pode mudar o que quiser)</label>' +
+              '<textarea id="roteiro-falas" rows="14"></textarea>' +
+              '<div id="roteiro-tempo" class="roteiro-nota"></div>' +
+              '<div id="roteiro-oab" class="conteudo-publicacao-alertas"></div>' +
+              '<div id="roteiro-conferir" class="roteiro-conferir"></div>' +
+            '</div>' +
+            '<div class="roteiro-acoes">' +
+              '<button type="button" class="btn-conexao-secundario" id="roteiro-sem-falas">Mandar para gravar sem falas</button>' +
+              '<button type="button" class="procpage-btn procpage-btn-primary" id="roteiro-gerar">Criar as falas</button>' +
+              '<button type="button" class="procpage-btn procpage-btn-primary" id="roteiro-salvar" hidden>Salvar e mandar para gravar</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(div.firstChild);
+
+    function el(id) { return document.getElementById('roteiro-' + id); }
+    var overlay = document.getElementById('modal-roteiro');
+    var conteudo = null, aoSalvar = null, ocupado = false, pedidoAtual = 0;
+
+    function avisar(texto, erro) {
+      el('aviso').textContent = texto || '';
+      el('aviso').classList.toggle('roteiro-aviso-erro', !!erro);
+    }
+    function temFalas() { return !el('bloco-falas').hidden; }
+    function atualizarFalas() {
+      el('tempo').textContent = _tempoDeFala(el('falas').value);
+      el('oab').innerHTML = _htmlAlertasOab(_alertasOabLegenda(el('falas').value));
+    }
+    function ocupar(sim, rotulo) {
+      ocupado = sim;
+      ['gerar', 'salvar', 'sem-falas'].forEach(function (id) { el(id).disabled = sim; });
+      overlay.querySelectorAll('[name="roteiro-duracao"]').forEach(function (r) { r.disabled = sim; });
+      el('falas').readOnly = sim;
+      el('gerar').textContent = sim && rotulo ? rotulo : (temFalas() ? 'Gerar outra versão' : 'Criar as falas');
+    }
+    function botoes() {
+      var tem = temFalas();
+      el('salvar').hidden = !tem;
+      el('sem-falas').hidden = tem;
+      el('gerar').className = tem ? 'btn-conexao-secundario' : 'procpage-btn procpage-btn-primary';
+    }
+    function fecharJa() { pedidoAtual++; overlay.classList.add('hidden'); }
+    function fechar() {
+      if (!temFalas()) { fecharJa(); return; }
+      confirmarModal('Fechar sem salvar as falas? A ideia continua guardada, mas este texto se perde.').then(function (ok) { if (ok) fecharJa(); });
+    }
+
+    function gerar() {
+      if (ocupado) return;
+      var corpo = { id: conteudo.id, duracao: Number(overlay.querySelector('[name="roteiro-duracao"]:checked').value) };
+      var colado = el('texto').value.trim();
+      if (!el('bloco-texto').hidden) {
+        if (!colado) { avisar('Cole o texto da matéria para continuar.', true); el('texto').focus(); return; }
+        corpo.texto = colado;
+      }
+      if (temFalas()) corpo.anterior = el('falas').value;
+      var meu = ++pedidoAtual;
+      ocupar(true, 'Escrevendo...');
+      avisar('Lendo a matéria e escrevendo as falas. Costuma levar menos de 30 segundos.');
+      apiPostJson('/api/painel?acao=conteudo_gerar_roteiro', corpo).then(function (r) {
+        if (meu !== pedidoAtual) return;
+        el('falas').value = r.falas || '';
+        el('conferir').innerHTML = (r.conferir || []).length
+          ? '<strong>Confira antes de gravar</strong><ul>' + r.conferir.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '';
+        el('bloco-falas').hidden = false;
+        ocupar(false); botoes(); atualizarFalas();
+        avisar(typeof r.restantes === 'number' && r.restantes <= 5 ? 'Restam ' + r.restantes + ' roteiros hoje para o escritório.' : '');
+        el('falas').scrollTop = 0;
+      }).catch(function (e) {
+        if (meu !== pedidoAtual) return;
+        ocupar(false);
+        if (e.dados && e.dados.precisa_texto) { el('bloco-texto').hidden = false; el('texto').focus(); }
+        avisar(e.message || 'Não foi possível criar as falas agora. A ideia continua guardada.', true);
+      });
+    }
+
+    function salvar(corpo) {
+      if (ocupado) return;
+      ocupar(true);
+      avisar('Salvando...');
+      apiPostJson('/api/painel?acao=conteudo_atualizar', Object.assign({ id: conteudo.id, status: 'para_gravar' }, corpo)).then(function () {
+        ocupar(false); fecharJa();
+        if (aoSalvar) aoSalvar();
+      }).catch(function (e) {
+        ocupar(false);
+        avisar(e.message || 'Não foi possível salvar agora. Suas falas continuam aqui.', true);
+      });
+    }
+
+    el('fechar').addEventListener('click', fechar);
+    overlay.addEventListener('click', function (ev) { if (ev.target === overlay) fechar(); });
+    el('falas').addEventListener('input', atualizarFalas);
+    el('gerar').addEventListener('click', gerar);
+    el('sem-falas').addEventListener('click', function () { salvar({}); });
+    el('salvar').addEventListener('click', function () {
+      var falas = el('falas').value.trim();
+      if (!falas) { avisar('As falas estão vazias.', true); return; }
+      salvar({ roteiro: _roteiroComFonte(falas, conteudo.roteiro) });
+    });
+
+    overlay._abrir = function (c, onSalvo) {
+      conteudo = c; aoSalvar = onSalvo || null; pedidoAtual++;
+      el('ideia').textContent = c.titulo;
+      el('texto').value = ''; el('falas').value = ''; el('conferir').innerHTML = '';
+      el('bloco-texto').hidden = true; el('bloco-falas').hidden = true;
+      overlay.querySelector('[name="roteiro-duracao"][value="60"]').checked = true;
+      ocupar(false); botoes(); avisar('');
+      overlay.classList.remove('hidden');
+      el('gerar').focus();
+    };
+  }
+
+  function abrirRoteiroConteudo(c, onSalvo) {
+    _garantirModalRoteiro();
+    document.getElementById('modal-roteiro')._abrir(c, onSalvo);
   }
 
   function abrirModalConteudo(conteudoExistente, onSalvo, opcoes) {

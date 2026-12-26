@@ -14,9 +14,9 @@ const app = ler('painel-app.js');
 let falhas = 0;
 function t(nome, fn) { try { fn(); console.log('ok  ' + nome); } catch (e) { falhas++; console.log('FALHA ' + nome + ': ' + e.message); } }
 
-const ACOES = ['conteudo_listar', 'conteudo_criar', 'conteudo_atualizar', 'conteudo_excluir'];
+const ACOES = ['conteudo_listar', 'conteudo_criar', 'conteudo_atualizar', 'conteudo_excluir', 'conteudo_gerar_roteiro'];
 
-t('o proxy repassa as 4 ações de conteúdo ao Lambda com o mesmo nome', () => {
+t('o proxy repassa as 5 ações de conteúdo ao Lambda com o mesmo nome', () => {
   ACOES.forEach((a) => {
     assert(proxy.includes("'" + a + "'") || proxy.includes(a + ':'), 'proxy sem a ação ' + a);
   });
@@ -31,7 +31,7 @@ t('o proxy só aceita POST para criar/atualizar/excluir e repassa status, limite
 
 t('toda ação que o painel-app.js chama existe no proxy', () => {
   // o nome pode estar direto na URL (acao=conteudo_listar) ou numa variável (acao = 'conteudo_criar')
-  const usadas = new Set([...app.matchAll(/\bconteudo_[a-z]+\b(?=[&'"])/g)].map((m) => m[0]));
+  const usadas = new Set([...app.matchAll(/\bconteudo_[a-z_]+\b(?=[&'"])/g)].map((m) => m[0]));
   [...usadas].forEach((a) => assert(ACOES.includes(a), 'acao desconhecida no front: ' + a));
   ACOES.forEach((a) => assert(usadas.has(a), 'o front nunca chama ' + a));
 });
@@ -43,6 +43,18 @@ t('a página está registrada: conteúdo, permissão "marketing" e wire', () => 
   assert(/conteudo: 'marketing'/.test(app), 'mapa de permissao');
   assert(app.includes("PAGINA_ATUAL === 'conteudo') { wireConteudo(); }"), 'wire da pagina');
   assert(app.includes("perms.indexOf('marketing') === -1 ? ''"), 'a secao nao e travada pela permissao');
+});
+
+t('"Virar roteiro" abre a janela das falas e só muda a etapa ao salvar', () => {
+  assert(app.includes("if (acao === 'para_gravar') abrirRoteiroConteudo(c, carregar);"), 'o botao nao abre a janela');
+  const janela = app.slice(app.indexOf('function _garantirModalRoteiro'), app.indexOf('function abrirRoteiroConteudo'));
+  const gerar = janela.slice(janela.indexOf('function gerar()'), janela.indexOf('function salvar('));
+  assert(!gerar.includes('conteudo_atualizar') && !gerar.includes("'para_gravar'"), 'gerar nao pode gravar nada');
+  assert(janela.includes("'<li>' + esc(x) + '</li>'") && janela.includes("el('ideia').textContent = c.titulo"), 'texto do servidor sem esc()');
+  assert(janela.includes('precisa_texto') && janela.includes('_alertasOabLegenda'), 'falta colar o texto ou o alerta da OAB');
+  const f = new Function(app.slice(app.indexOf('function _roteiroComFonte'), app.indexOf('function _garantirModalRoteiro')) + 'return _roteiroComFonte;')();
+  assert.strictEqual(f(' Oi. ', 'Notícia: X\nhttps://a.b/c'), 'Oi.\n\n---\nNotícia: X\nhttps://a.b/c');
+  assert.strictEqual(f('Oi.', ''), 'Oi.');
 });
 
 t('painel-conteudo.html existe e declara PAGINA_ATUAL = "conteudo"', () => {
