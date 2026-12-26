@@ -5,6 +5,7 @@
   var FORMAS = ['Pix', 'Débito', 'Dinheiro', 'Cartão de crédito', 'Boleto', 'Outro'];
   var MAX_PARCELAS = 60;
   var GRUPOS = { vencidas: 'Vencidas', hoje: 'Vencem hoje', proximas: 'Próximos 30 dias', sem_data: 'Sem data' };
+  var periodo = 0;      // 0 = mes; 7, 15 ou 30 = ultimos dias
   var parcelas = 1, pedido = '', enviando = false;
   var podeBaixar = false, dados = null, totais = null, tipo = 'receber', atual = null, pedidoBaixa = '', leitura = 0;
   function el(id) { return document.getElementById(id); }
@@ -148,26 +149,33 @@
 
   // totais do gasto pessoal, no topo da aba Gasto; sem eles (falha na soma) a tela segue igual, so sem o quadro
   function guardarTotais(t) {
-    var quadro = el('resumo'), s = t && t.semana, topo, lista, mais;
     totais = t && typeof t.total === 'number' ? t : null;
-    quadro.textContent = '';
-    if (!totais) return;
-    topo = novo('div', 'par');
-    function total(nome, valor) { var c = novo('div'); c.appendChild(novo('small', '', nome)); c.appendChild(novo('b', '', 'R$\u00a0' + dinheiro(valor))); topo.appendChild(c); }
-    if (s) total('Esta semana', s.total);
-    total(s ? t.mes.charAt(0).toUpperCase() + t.mes.slice(1) : 'Seus gastos de ' + t.mes, t.total);
-    quadro.appendChild(topo);
-    lista = novo('dl');
-    function parte(nome) { lista.appendChild(novo('dt', 'parte', nome)); }
+    if (totais) desenharTotais();
+  }
+  function desenharTotais() {
+    var quadro = el('resumo'), t = totais, p = (t.periodos || []).filter(function (x) { return x.dias === periodo; })[0];
+    var antes = quadro.querySelector('details'), aberto = !!antes && antes.open, botoes = novo('div', 'periodos'), lista = novo('dl'), mais;
     function linha(nome, valor) { lista.appendChild(novo('dt', '', nome)); lista.appendChild(novo('dd', '', 'R$\u00a0' + dinheiro(valor))); }
-    if (s && s.categorias.length) { parte('Na semana, pelo dia da compra'); s.categorias.forEach(function (c) { linha(c.categoria, c.total); }); }
-    if (s && (t.categorias || []).length) parte('Em ' + t.mes + ', pelo vencimento');
-    (t.categorias || []).forEach(function (c) { linha(c.categoria, c.total); });
-    if (t.total_anterior > 0) linha('Em ' + t.mes_anterior, t.total_anterior);
-    if (t.ano > t.total) linha('No ano, até agora', t.ano);
-    if (t.futuro > 0) linha('Parcelas dos próximos meses', t.futuro);
+    quadro.textContent = '';
+    if (t.periodos) {
+      [[0, 'Mês'], [30, '30 dias'], [15, '15 dias'], [7, '7 dias']].forEach(function (o) {
+        var b = botao(o[1], o[0] ? 'Últimos ' + o[1] : 'Este mês', function () {
+          periodo = o[0]; desenharTotais(); quadro.querySelector('[aria-pressed=true]').focus();
+        });
+        b.setAttribute('aria-pressed', String(o[0] === (p ? periodo : 0))); botoes.appendChild(b);
+      });
+      quadro.appendChild(botoes);
+    }
+    quadro.appendChild(novo('small', '', p ? 'Últimos ' + p.dias + ' dias, pelo dia da compra' : 'Seus gastos de ' + t.mes));
+    quadro.appendChild(novo('b', '', 'R$\u00a0' + dinheiro((p || t).total)));
+    ((p || t).categorias || []).forEach(function (c) { linha(c.categoria, c.total); });
+    if (!p) {
+      if (t.total_anterior > 0) linha('Em ' + t.mes_anterior, t.total_anterior);
+      if (t.ano > t.total) linha('No ano, até agora', t.ano);
+      if (t.futuro > 0) linha('Parcelas dos próximos meses', t.futuro);
+    }
     if (!lista.childNodes.length) return;
-    mais = novo('details'); mais.appendChild(novo('summary', '', 'Ver por categoria')); mais.appendChild(lista);
+    mais = novo('details'); mais.open = aberto; mais.appendChild(novo('summary', '', 'Ver por categoria')); mais.appendChild(lista);
     quadro.appendChild(mais);
   }
 
