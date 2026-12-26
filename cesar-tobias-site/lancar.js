@@ -148,20 +148,26 @@
 
   // totais do gasto pessoal, no topo da aba Gasto; sem eles (falha na soma) a tela segue igual, so sem o quadro
   function guardarTotais(t) {
-    var quadro = el('resumo'), lista, mais;
+    var quadro = el('resumo'), s = t && t.semana, topo, lista, mais;
     totais = t && typeof t.total === 'number' ? t : null;
     quadro.textContent = '';
     if (!totais) return;
-    quadro.appendChild(novo('small', '', 'Seus gastos de ' + t.mes));
-    quadro.appendChild(novo('b', '', 'R$\u00a0' + dinheiro(t.total)));
+    topo = novo('div', 'par');
+    function total(nome, valor) { var c = novo('div'); c.appendChild(novo('small', '', nome)); c.appendChild(novo('b', '', 'R$\u00a0' + dinheiro(valor))); topo.appendChild(c); }
+    if (s) total('Esta semana', s.total);
+    total(s ? t.mes.charAt(0).toUpperCase() + t.mes.slice(1) : 'Seus gastos de ' + t.mes, t.total);
+    quadro.appendChild(topo);
     lista = novo('dl');
+    function parte(nome) { lista.appendChild(novo('dt', 'parte', nome)); }
     function linha(nome, valor) { lista.appendChild(novo('dt', '', nome)); lista.appendChild(novo('dd', '', 'R$\u00a0' + dinheiro(valor))); }
+    if (s && s.categorias.length) { parte('Na semana, pelo dia da compra'); s.categorias.forEach(function (c) { linha(c.categoria, c.total); }); }
+    if (s && (t.categorias || []).length) parte('Em ' + t.mes + ', pelo vencimento');
     (t.categorias || []).forEach(function (c) { linha(c.categoria, c.total); });
     if (t.total_anterior > 0) linha('Em ' + t.mes_anterior, t.total_anterior);
     if (t.ano > t.total) linha('No ano, até agora', t.ano);
     if (t.futuro > 0) linha('Parcelas dos próximos meses', t.futuro);
     if (!lista.childNodes.length) return;
-    mais = novo('details'); mais.appendChild(novo('summary', '', 'Ver por categoria e no ano')); mais.appendChild(lista);
+    mais = novo('details'); mais.appendChild(novo('summary', '', 'Ver por categoria')); mais.appendChild(lista);
     quadro.appendChild(mais);
   }
 
