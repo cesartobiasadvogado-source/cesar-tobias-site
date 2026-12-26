@@ -713,7 +713,7 @@
       var data = String(c0.data_inicio).slice(0, 10);
       var c = _sinoClassificar(data, hojeIso, janela, false);
       if (!c) return;
-      var hora = String(c0.data_inicio).length >= 16 ? String(c0.data_inicio).slice(11, 16) : '';
+      var hora = c0.hora !== undefined ? c0.hora : String(c0.data_inicio).slice(11, 16);
       var horaTxt = hora ? ' às ' + hora : '';
       itens.push({ tipo: 'agenda', id: c0.id, urgencia: c.urgencia, ordem: data + hora, titulo: c0.titulo,
         detalhe: _sinoQuando({ hoje: 'Hoje' + horaTxt, amanha: 'Amanhã' + horaTxt, emDias: 'Em' }, c) + (c.dif > 1 ? ' · ' + fmtDataProcesso(data) + horaTxt : '') + (c0.local ? ' · ' + c0.local : ''),
@@ -888,7 +888,8 @@
       buscar('/api/painel?acao=prazo_listar', 'prazos'),
       buscar('/api/painel?acao=tarefa_listar', 'tarefas'),
       buscar('/api/painel?acao=pauta_audiencias', 'pauta'),
-      buscar('/api/painel?acao=compromisso_listar&data_de=' + hojeIso + '&data_ate=' + _fmtISOData(fim) + 'T23:59:59', 'compromissos'),
+      buscar('/api/painel?acao=compromisso_listar&data_de=' + hojeIso + '&data_ate=' + _fmtISOData(fim) + 'T23:59:59', 'compromissos')
+        .then(function (lista) { return lista.map(_compromissoLocal); }),
       apiGetJson('/api/painel?acao=whatsapp_estado').then(function (d) { return d.estado || ''; }).catch(function () { return ''; }),
       verTriagens ? buscar('/api/painel?acao=triagem_listar', 'triagens').then(marcar('trab')) : Promise.resolve([]),
       verTriagens ? buscar('/api/painel?acao=triagem_prev_listar', 'triagens').then(marcar('prev')) : Promise.resolve([]),
@@ -3222,10 +3223,53 @@
     });
   }
 
-  function fmtDataHora(iso) {
-    var d = new Date(iso);
-    return d.toLocaleString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  // FUSO:inicio (trecho extraido pelos testes tests/fuso-agenda.test.js, mensagem-sincronizar e ultimo-andamento)
+  // Toda data COM hora aparece no relogio do ESCRITORIO, nao no do aparelho: quem abre o painel em viagem ve a audiencia
+  // na hora de la. O servidor manda o instante com deslocamento e o nome do fuso (docs/tarefa-fuso-horario.md, no
+  // repositorio da Lambda).
+  var FUSO_PADRAO = 'America/Belem';
+  var _fusoAtual = FUSO_PADRAO;
+  function _definirFusoEscritorio(nome) {
+    try { new Intl.DateTimeFormat('pt-BR', { timeZone: nome || FUSO_PADRAO }); _fusoAtual = nome || FUSO_PADRAO; } catch (e) { _fusoAtual = FUSO_PADRAO; }
   }
+  // Date ou texto com deslocamento -> 'AAAA-MM-DDTHH:MM:SS' no relogio do fuso. Texto sem deslocamento volta como esta.
+  function _noFuso(valor, fuso) {
+    var texto = valor instanceof Date ? valor.toISOString() : String(valor || '').replace(' ', 'T');
+    if (!/(Z|[+-]\d\d:?\d\d)$/.test(texto)) return texto.slice(0, 19);
+    var p = {};
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: fuso || _fusoAtual, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+    }).formatToParts(new Date(texto)).forEach(function (x) { p[x.type] = x.value; });
+    return p.year + '-' + p.month + '-' + p.day + 'T' + p.hour + ':' + p.minute + ':' + p.second;
+  }
+  // Date cujos getHours()/getDate() dao a hora e o dia do escritorio, para botoes "Hoje"/"Agora" e o calendario.
+  function _agoraNoEscritorio(agora) {
+    var p = _noFuso(agora || new Date()).split(/[-T:]/).map(Number);
+    return new Date(p[0], p[1] - 1, p[2], p[3], p[4], p[5]);
+  }
+  // Compromisso como veio do servidor -> data_inicio/data_fim no relogio do escritorio, hora e hora_fim ('' se dia inteiro).
+  // Sem o campo fuso (servidor na versao anterior) os digitos ja sao os locais, apesar do rotulo +00:00: nao converte.
+  // As telas so leem o resultado daqui, para nao haver dois jeitos de mostrar a mesma audiencia.
+  function _compromissoLocal(c) {
+    function ler(valor) { return !valor ? '' : (c.fuso ? _noFuso(valor, c.fuso) : String(valor).replace(' ', 'T').slice(0, 19)); }
+    var inicio = ler(c.data_inicio), fim = ler(c.data_fim);
+    var diaInteiro = c.dia_inteiro === undefined ? inicio.slice(11) === '00:00:00' && (!fim || fim.slice(11) === '23:59:59') : c.dia_inteiro;
+    return Object.assign({}, c, {
+      data_inicio: inicio, data_fim: fim, dia_inteiro: diaInteiro,
+      hora: diaInteiro ? '' : inicio.slice(11, 16), hora_fim: diaInteiro ? '' : fim.slice(11, 16),
+    });
+  }
+
+  function fmtDataHora(iso) {
+    if (!iso) return '';
+    var texto = String(iso).replace(' ', 'T');
+    if (!/(Z|[+-]\d\d:?\d\d)$/.test(texto)) texto += 'Z'; // gerado_em da versao anterior do servidor: UTC sem rotulo
+    return new Date(texto).toLocaleString('pt-BR', {
+      day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: _fusoAtual,
+    });
+  }
+  // FUSO:fim
 
   // Fase 1 do diagnostico de sincronizacao (ver processos_manuais.py, migrations/034): quantos
   // dias inteiros se passaram desde uma data ISO -- usado tanto na ficha do processo (item 3)
@@ -3245,29 +3289,14 @@
     return 'há ' + inteiro + (inteiro === 1 ? ' dia' : ' dias');
   }
 
-  // Os 3 formatadores abaixo sao de uso EXCLUSIVO dos campos novos da Fase 1
-  // (ultima_consulta_ok_em/ultimo_erro_em/base_datajud_atualizada_em, todos TIMESTAMPTZ vindos
-  // do Postgres com offset real na string) -- por isso especificam timeZone: 'America/Sao_Paulo'
-  // explicitamente, em vez de depender do fuso do sistema operacional de quem esta vendo a tela.
-  // Nao reaproveita fmtDataHora (usada em varios outros lugares do painel, inclusive no "Gerado
-  // em" do masthead) de proposito -- mudar o fmtDataHora compartilhado mudaria esses outros
-  // lugares tambem, o que nao foi pedido nem avaliado aqui.
-  function _fmtDataHoraSaoPaulo(iso) {
-    if (!iso) return '';
-    return new Date(iso).toLocaleString('pt-BR', {
-      day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit',
-      timeZone: 'America/Sao_Paulo',
-    });
-  }
-
   function _fmtDataSemHora(iso) {
     if (!iso) return '';
-    return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'America/Sao_Paulo' });
+    return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: _fusoAtual });
   }
 
   function _fmtDataDiaMes(iso) {
     if (!iso) return '';
-    return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' });
+    return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: _fusoAtual });
   }
 
   // Ajuste do item 2 (Fase 1, apos revisao): ha quantos dias a base publica do DataJud/CNJ foi
@@ -3327,7 +3356,7 @@
     });
     if (maisRecente === null) return '';
     var hoje = new Date(agoraMs === undefined ? Date.now() : agoraMs)
-      .toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+      .toLocaleDateString('en-CA', { timeZone: _fusoAtual });
     var h = /^(\d{4})-(\d{2})-(\d{2})$/.exec(hoje);
     if (!h) return '';
     var dias = Math.round((Date.UTC(Number(h[1]), Number(h[2]) - 1, Number(h[3])) - maisRecente.ms) / 86400000);
@@ -3355,7 +3384,7 @@
     }
     var partes = [];
     if (p.ultima_consulta_ok_em) {
-      partes.push('Última consulta ao DataJud com sucesso: <strong>' + _fmtDataHoraSaoPaulo(p.ultima_consulta_ok_em) + '</strong>.');
+      partes.push('Última consulta ao DataJud com sucesso: <strong>' + fmtDataHora(p.ultima_consulta_ok_em) + '</strong>.');
     }
     if (p.status_sincronizacao === 'sem_dados') {
       // A consulta funcionou (por isso ultima_consulta_ok_em esta preenchida acima), mas o
@@ -3389,7 +3418,7 @@
       if (erroEhAtual) {
         partes.push(
           '<span style="color:var(--crit);">⚠️ Falha na sincronização ' + _fmtTempoDesde(p.ultimo_erro_em) +
-          ' (' + _fmtDataHoraSaoPaulo(p.ultimo_erro_em) + '): ' + esc(p.ultimo_erro_msg || 'erro desconhecido') + '</span>'
+          ' (' + fmtDataHora(p.ultimo_erro_em) + '): ' + esc(p.ultimo_erro_msg || 'erro desconhecido') + '</span>'
         );
       } else {
         partes.push(
@@ -3405,6 +3434,7 @@
   }
 
   function renderPainel(dados) {
+    _definirFusoEscritorio(dados.fuso_horario);
     var avisoTenant = document.getElementById('aviso-tenant-incompleto');
     if (avisoTenant) avisoTenant.remove();
     if (sessionStorage.getItem('painel_token') && sessionStorage.getItem('painel_token').indexOf(':') !== -1) {
@@ -5676,7 +5706,7 @@
           '<small>Painel do escritório</small>' +
         '</div>' +
         '<div class="masthead-meta">Logado como <strong>' + esc(dados.usuario_logado || '') + '</strong><br>' +
-        'Gerado em <strong>' + fmtDataHora(dados.gerado_em) + '</strong> · Fuso America/Fortaleza</div>' +
+        'Gerado em <strong>' + fmtDataHora(dados.gerado_em) + '</strong> · Fuso ' + esc(_fusoAtual) + '</div>' +
       '</header>' +
       htmlConteudoPagina +
       '<footer><span>Dados de Contratos, Controle de Parcelas e Comunicações PJe</span>' +
@@ -11719,14 +11749,9 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     novo.setHours(0, 0, 0, 0);
     return novo;
   }
-  function _horaMinuto(isoDataHora) {
-    if (!isoDataHora) return null;
-    var parte = isoDataHora.split('T')[1];
-    return parte ? parte.slice(0, 5) : null;
-  }
 
   function wireAgendaCompleta() {
-    var estado = { view: 'lista', refData: new Date() };
+    var estado = { view: 'lista', refData: _agoraNoEscritorio() };
     var compromissosCarregados = [];
 
     var elTipo = document.getElementById('ag-filtro-tipo');
@@ -11765,7 +11790,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
 
     document.getElementById('ag-nav-anterior').addEventListener('click', function () { navegar(-1); });
     document.getElementById('ag-nav-proximo').addEventListener('click', function () { navegar(1); });
-    document.getElementById('ag-nav-hoje').addEventListener('click', function () { estado.refData = new Date(); carregar(); });
+    document.getElementById('ag-nav-hoje').addEventListener('click', function () { estado.refData = _agoraNoEscritorio(); carregar(); });
 
     function navegar(direcao) {
       var d = new Date(estado.refData);
@@ -11777,8 +11802,8 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
 
     function calcularIntervalo() {
       if (estado.view === 'lista') {
-        var hoje = new Date();
-        var fim = new Date();
+        var hoje = _agoraNoEscritorio();
+        var fim = _agoraNoEscritorio();
         fim.setDate(fim.getDate() + 90);
         return { de: _fmtISOData(hoje) + 'T00:00:00', ate: _fmtISOData(fim) + 'T23:59:59' };
       }
@@ -11820,7 +11845,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
       if (elVinculo.value) qs += '&vinculo=' + encodeURIComponent(elVinculo.value);
       apiGetJson('/api/painel?acao=compromisso_listar' + qs)
         .then(function (dados) {
-          compromissosCarregados = dados.compromissos || [];
+          compromissosCarregados = (dados.compromissos || []).map(_compromissoLocal);
           renderizar();
         })
         .catch(function () {
@@ -11851,7 +11876,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         '<thead><tr><th>Título</th><th>Tipo</th><th>Data/Hora</th><th>Responsável</th><th>Local</th><th>Cliente / Processo</th><th>Ações</th></tr></thead>' +
         '<tbody>' + compromissosCarregados.map(function (c) {
           return '<tr><td class="cartao-titulo">' + esc(c.titulo) + '</td><td data-rotulo="Tipo">' + _chipTipo(c.tipo) + '</td>' +
-            '<td data-rotulo="Quando">' + fmtDataProcesso(c.data_inicio.slice(0, 10)) + (_horaMinuto(c.data_inicio) ? ' · ' + _horaMinuto(c.data_inicio) : '') + '</td>' +
+            '<td data-rotulo="Quando">' + fmtDataProcesso(c.data_inicio.slice(0, 10)) + ' · ' + (c.hora || 'Dia inteiro') + '</td>' +
             '<td data-rotulo="Responsável"' + _cartaoVazio(c.responsavel) + '>' + esc(c.responsavel || '—') + '</td><td data-rotulo="Local"' + _cartaoVazio(c.local) + '>' + esc(c.local || '—') + '</td>' +
             '<td data-rotulo="Cliente"' + _cartaoVazio(c.cliente_nome || c.numero_cnj) + '>' + esc(c.cliente_nome || c.numero_cnj || '—') + '</td>' +
             '<td class="cartao-acoes">' + (_linkMeetSeguro(c.link_meet) ? '<a class="btn-conexao" href="' + esc(c.link_meet) + '" target="_blank" rel="noopener">Entrar no Meet</a> ' : '') +
@@ -11886,7 +11911,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         var chips = eventosDia.slice(0, 3).map(function (c) {
           var corTipo = COR_TIPO_COMPROMISSO[c.tipo] || 'var(--ink-faint)';
           return '<div data-ag-editar="' + c.id + '" style="font-size:10.5px; padding:2px 5px; border-radius:4px; margin-bottom:2px; background:color-mix(in srgb, ' + corTipo + ' 13%, transparent); color:' + corTipo + '; cursor:pointer; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' +
-            (_horaMinuto(c.data_inicio) ? esc(_horaMinuto(c.data_inicio)) + ' ' : '') + esc(c.titulo) + '</div>';
+            (c.hora ? esc(c.hora) + ' ' : '') + esc(c.titulo) + '</div>';
         }).join('');
         var maisTexto = eventosDia.length > 3 ? '<div style="font-size:10px; color:var(--ink-faint);">+' + (eventosDia.length - 3) + ' mais</div>' : '';
         html += '<div data-ag-dia="' + chaveDia + '" style="min-height:88px; padding:6px; border-right:1px solid var(--line); border-bottom:1px solid var(--line); background:' + (doMes ? 'var(--bg)' : 'var(--surface-sunken)') + '; cursor:pointer;">' +
@@ -11940,24 +11965,21 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         var dia2 = new Date(inicioSem);
         dia2.setDate(dia2.getDate() + d2);
         var chaveDia2 = _fmtISOData(dia2);
-        var eventosDia2 = (porDia[chaveDia2] || []).filter(function (c) { return _horaMinuto(c.data_inicio); });
+        var eventosDia2 = (porDia[chaveDia2] || []).filter(function (c) { return c.hora; });
         html += '<div style="position:relative; border-left:1px solid var(--line);">';
         for (var h2 = horaInicioGrid; h2 <= horaFimGrid; h2++) {
           html += '<div style="height:' + alturaHora + 'px; border-top:1px solid var(--line);"></div>';
         }
         eventosDia2.forEach(function (c) {
-          var hm = _horaMinuto(c.data_inicio).split(':');
+          var hm = c.hora.split(':');
           var horaFloat = parseInt(hm[0], 10) + parseInt(hm[1], 10) / 60;
           if (horaFloat < horaInicioGrid || horaFloat > horaFimGrid) return;
           var topo = (horaFloat - horaInicioGrid) * alturaHora;
           var duracaoH = 1;
-          if (c.data_fim) {
-            var hmFim = _horaMinuto(c.data_fim);
-            if (hmFim) {
-              var hmFimArr = hmFim.split(':');
-              var horaFimFloat = parseInt(hmFimArr[0], 10) + parseInt(hmFimArr[1], 10) / 60;
-              duracaoH = Math.max(0.5, horaFimFloat - horaFloat);
-            }
+          if (c.hora_fim) {
+            var hmFimArr = c.hora_fim.split(':');
+            var horaFimFloat = parseInt(hmFimArr[0], 10) + parseInt(hmFimArr[1], 10) / 60;
+            duracaoH = Math.max(0.5, horaFimFloat - horaFloat);
           }
           var corTipoSemana = COR_TIPO_COMPROMISSO[c.tipo] || 'var(--ink-faint)';
           html += '<div data-ag-editar="' + c.id + '" style="position:absolute; top:' + topo + 'px; left:2px; right:2px; height:' + (duracaoH * alturaHora - 2) + 'px; background:color-mix(in srgb, ' + corTipoSemana + ' 20%, transparent); border-left:3px solid ' + corTipoSemana + '; border-radius:4px; padding:2px 5px; font-size:10.5px; color:var(--ink); overflow:hidden; cursor:pointer;">' +
@@ -12006,10 +12028,10 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
       document.getElementById('ag-mais-opcoes').classList.toggle('hidden');
     });
     document.getElementById('ag-btn-hoje').addEventListener('click', function () {
-      document.getElementById('ag-form-data').value = _fmtISOData(new Date());
+      document.getElementById('ag-form-data').value = _fmtISOData(_agoraNoEscritorio());
     });
     document.getElementById('ag-btn-agora').addEventListener('click', function () {
-      var agora = new Date();
+      var agora = _agoraNoEscritorio();
       document.getElementById('ag-form-data').value = _fmtISOData(agora);
       document.getElementById('ag-form-hora').value = String(agora.getHours()).padStart(2, '0') + ':' + String(agora.getMinutes()).padStart(2, '0');
     });
@@ -12028,9 +12050,9 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
       document.getElementById('ag-form-titulo').value = compromissoExistente ? compromissoExistente.titulo : '';
       document.getElementById('ag-form-tipo').value = compromissoExistente ? compromissoExistente.tipo : 'reuniao';
       document.getElementById('ag-form-responsavel').value = compromissoExistente ? (compromissoExistente.responsavel || '') : '';
-      document.getElementById('ag-form-data').value = compromissoExistente ? compromissoExistente.data_inicio.slice(0, 10) : (dataPreset || _fmtISOData(new Date()));
-      document.getElementById('ag-form-hora').value = compromissoExistente ? (_horaMinuto(compromissoExistente.data_inicio) || '') : '';
-      document.getElementById('ag-form-hora-fim').value = compromissoExistente ? (_horaMinuto(compromissoExistente.data_fim) || '') : '';
+      document.getElementById('ag-form-data').value = compromissoExistente ? compromissoExistente.data_inicio.slice(0, 10) : (dataPreset || _fmtISOData(_agoraNoEscritorio()));
+      document.getElementById('ag-form-hora').value = compromissoExistente ? compromissoExistente.hora : '';
+      document.getElementById('ag-form-hora-fim').value = compromissoExistente ? compromissoExistente.hora_fim : '';
       document.getElementById('ag-form-repetir').value = compromissoExistente ? compromissoExistente.repetir : 'nao_repete';
       document.getElementById('ag-form-local').value = compromissoExistente ? (compromissoExistente.local || '') : '';
       document.getElementById('ag-form-meet').checked = false;
@@ -18691,7 +18713,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
       var itens = dados.aparelhos || [];
       lista.innerHTML = (itens.length ? itens.map(function (a) {
         return '<div class="aparelho-linha"><div><strong>' + esc(a.rotulo) + '</strong>' + (a.atual ? ' <span class="chip good">este aparelho</span>' : '') +
-          '<div class="aparelho-uso">Último acesso: ' + esc(_fmtDataHoraSaoPaulo(a.visto_em)) + '</div></div>' +
+          '<div class="aparelho-uso">Último acesso: ' + esc(fmtDataHora(a.visto_em)) + '</div></div>' +
           (a.atual ? '' : '<button type="button" class="btn-remover" data-encerrar-aparelho="' + esc(a.id) + '" aria-label="Encerrar acesso de ' + esc(a.rotulo) + '">Encerrar</button>') + '</div>';
       }).join('') : '<p>Nenhum aparelho com “Manter conectado” ligado.</p>') +
         '<button type="button" class="btn-conexao-secundario" id="aparelhos-encerrar-outros">Sair de todos os outros acessos</button>';

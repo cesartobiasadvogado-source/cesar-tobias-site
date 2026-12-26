@@ -7,7 +7,8 @@ const fonte = fs.readFileSync(path.join(__dirname, '..', 'painel-app.js'), 'utf8
 const ini = fonte.indexOf('// ULTIMO-ANDAMENTO:inicio');
 const fim = fonte.indexOf('// ULTIMO-ANDAMENTO:fim');
 assert(ini > 0 && fim > ini, 'marcadores nao encontrados em painel-app.js');
-const html = new Function(fonte.slice(ini, fim) + '; return _htmlUltimoAndamentoTribunal;')();
+const fuso = fonte.slice(fonte.indexOf('// FUSO:inicio'), fonte.indexOf('// FUSO:fim'));
+const html = new Function(fuso + fonte.slice(ini, fim) + '; return _htmlUltimoAndamentoTribunal;')();
 
 const AGORA = Date.parse('2026-10-02T15:00:00Z');
 const ato = (data, origem) => ({ origem: origem === undefined ? 'Tribunal' : origem, data });
