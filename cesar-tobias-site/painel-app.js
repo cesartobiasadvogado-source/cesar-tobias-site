@@ -7115,23 +7115,11 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
   // GASTOS:fim
 
   var GASTO_FORMAS = { dinheiro: 'Dinheiro', pix: 'Pix', debito: 'Débito', credito: 'Cartão de crédito', boleto: 'Boleto', outro: 'Outro' };
-  var gastosEstado = { natureza: 'escritorio', periodo: 'mes', mes: '', semana: '', pedido: 0, cartoes: [], listaCarregada: false };
+  var gastosEstado = { natureza: 'escritorio', periodo: 'mes', mes: '', pedido: 0, cartoes: [], listaCarregada: false };
 
   function _gastosMesAtual() {
     var d = new Date();
     return d.getFullYear() + '-' + _gastoPad(d.getMonth() + 1);
-  }
-
-  // Segunda-feira da semana, deslocada em semanas. Meio-dia: a conta de dias nunca cai na virada da meia-noite.
-  function _gastosSemana(iso, delta) {
-    var p = iso ? iso.split('-') : null, d = p ? new Date(+p[0], +p[1] - 1, +p[2], 12) : new Date();
-    d.setHours(12, 0, 0, 0);
-    d.setDate(d.getDate() - (d.getDay() + 6) % 7 + (delta || 0) * 7);
-    return d.getFullYear() + '-' + _gastoPad(d.getMonth() + 1) + '-' + _gastoPad(d.getDate());
-  }
-  function gastosSemanaRotulo(inicio, fim) {
-    var a = inicio.split('-'), b = fim.split('-');
-    return +a[2] + (a[1] === b[1] ? '' : ' de ' + MESES_GASTO[a[1] - 1]) + ' a ' + (+b[2]) + ' de ' + MESES_GASTO[b[1] - 1];
   }
 
   function _gastosMesDeslocado(mes, delta) {
@@ -7151,9 +7139,9 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     });
     area.innerHTML = '<div class="empty-state"><div class="msg" style="color:var(--ink-faint);">Carregando…</div></div>';
     if (gastosEstado.natureza === 'cartoes') { gastosEstado.pedido++; carregarCartoesGastos(); return; }
-    var pedido = ++gastosEstado.pedido;       // trocar de semana ou de aba depressa: so a ultima resposta vale
+    var pedido = ++gastosEstado.pedido;       // trocar de periodo ou de aba depressa: so a ultima resposta vale
     apiGetJson('/api/painel?acao=gasto_listar&natureza=' + gastosEstado.natureza +
-      (gastosEstado.periodo === 'semana' ? '&periodo=semana&semana=' + (gastosEstado.semana || _gastosSemana()) : '&mes=' + gastosEstado.mes))
+      (gastosEstado.periodo === 'mes' ? '&mes=' + gastosEstado.mes : '&periodo=' + gastosEstado.periodo))
       .then(function (d) { if (pedido === gastosEstado.pedido) renderGastos(d); })
       .catch(function () {
         if (pedido !== gastosEstado.pedido) return;
@@ -7169,18 +7157,16 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     return p === 0 ? 'Igual a ' + mesAnterior : Math.abs(p) + '% ' + (p > 0 ? 'a mais' : 'a menos') + ' que em ' + mesAnterior;
   }
 
-  function gastosTotaisSemanaHtml(d, pessoal) {
-    var atual = d.semana === _gastosSemana();
-    // semana em andamento nao se compara em porcentagem com uma semana inteira
-    var variacao = atual ? '' : gastosVariacao(d.total, d.semana_anterior, '#').replace('em #', 'na semana anterior').replace('a #', 'à semana anterior');
+  function gastosTotaisDiasHtml(d, pessoal) {
+    var n = d.dias, variacao = gastosVariacao(d.total, d.anterior, '#').replace('em #', 'nos ' + n + ' dias anteriores').replace('a #', 'aos ' + n + ' dias anteriores');
     return '<div class="gastos-totais">' +
-      cardValorCss({ chave: 'gastos_total', valor: fmtMoeda(d.total), rotulo: (atual ? 'Gastos desta semana' : 'Gastos da semana') + (variacao ? '<br>' + variacao : '') }) +
-      cardValorCss({ chave: 'gastos_semana_anterior', valor: fmtMoeda(d.semana_anterior), rotulo: 'Semana anterior' }) +
+      cardValorCss({ chave: 'gastos_total', valor: fmtMoeda(d.total), rotulo: 'Últimos ' + n + ' dias' + (variacao ? '<br>' + variacao : '') }) +
+      cardValorCss({ chave: 'gastos_anterior', valor: fmtMoeda(d.anterior), rotulo: 'Nos ' + n + ' dias anteriores' }) +
       (pessoal && typeof d.total_escritorio === 'number'
-        ? cardValorCss({ chave: 'gastos_escritorio', valor: fmtMoeda(d.total_escritorio), rotulo: 'Escritório na semana' }) +
+        ? cardValorCss({ chave: 'gastos_escritorio', valor: fmtMoeda(d.total_escritorio), rotulo: 'Escritório em ' + n + ' dias' }) +
           cardValorCss({ chave: 'gastos_geral', valor: fmtMoeda(d.total + d.total_escritorio), rotulo: 'Pessoal + escritório' })
         : '') +
-      '</div><p class="gastos-nota">Aqui vale o dia da compra, de segunda a domingo. Compra parcelada conta pelo valor total. No mês, vale o vencimento da fatura.</p>';
+      '</div><p class="gastos-nota">De ' + esc(fmtDataCurta(d.inicio)) + ' até hoje, pelo dia da compra. Compra parcelada conta pelo valor total. No mês, vale o vencimento da fatura.</p>';
   }
 
   function gastosTotaisHtml(d, pessoal) {
@@ -7202,24 +7188,25 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
 
   function renderGastos(d) {
     var area = document.getElementById('gastos-conteudo');
-    var pessoal = gastosEstado.natureza === 'pessoal', semana = !!d.semana;
+    var pessoal = gastosEstado.natureza === 'pessoal', porDias = !!d.dias;
     var itens = d.itens || [];
     var maior = (d.por_categoria || []).reduce(function (m, c) { return Math.max(m, c.total); }, 0) || 1;
     var html =
       (pessoal ? '<div class="aviso-tenant" style="margin-bottom:12px;">Só você vê estes gastos. Eles não entram em nenhum gráfico nem saldo do escritório.</div>' : '') +
       '<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:14px;">' +
-        '<div class="gastos-periodo" role="group" aria-label="Período">' +
-          '<button type="button" class="subtab-btn' + (semana ? ' ativo' : '') + '" data-gper="semana" aria-pressed="' + semana + '">Semana</button>' +
-          '<button type="button" class="subtab-btn' + (semana ? '' : ' ativo') + '" data-gper="mes" aria-pressed="' + !semana + '">Mês</button></div>' +
-        '<div class="gastos-mes-nav"><button type="button" class="btn-conexao-secundario" id="gastos-mes-ant" aria-label="' + (semana ? 'Semana anterior' : 'Mês anterior') + '">‹</button>' +
-        (semana ? '<span class="gastos-semana" aria-live="polite">' + esc(gastosSemanaRotulo(d.semana, d.semana_fim)) + '</span>' :
-        '<input type="month" id="gastos-mes" value="' + esc(d.mes) + '" style="padding:8px 10px;border:1px solid var(--line);border-radius:7px;font-size:13px;background:var(--bg);color:var(--ink);">') +
-        '<button type="button" class="btn-conexao-secundario" id="gastos-mes-prox" aria-label="' + (semana ? 'Próxima semana' : 'Próximo mês') + '">›</button></div>' +
+        '<div class="gastos-periodo" role="group" aria-label="Período">' + [['mes', 'Mês'], ['30', '30 dias'], ['15', '15 dias'], ['7', '7 dias']].map(function (o) {
+          var ativo = o[0] === String(d.dias || 'mes');
+          return '<button type="button" class="subtab-btn' + (ativo ? ' ativo' : '') + '" data-gper="' + o[0] + '" aria-pressed="' + ativo + '">' + o[1] + '</button>';
+        }).join('') + '</div>' +
+        (porDias ? '' :
+        '<div class="gastos-mes-nav"><button type="button" class="btn-conexao-secundario" id="gastos-mes-ant" aria-label="Mês anterior">‹</button>' +
+        '<input type="month" id="gastos-mes" value="' + esc(d.mes) + '" style="padding:8px 10px;border:1px solid var(--line);border-radius:7px;font-size:13px;background:var(--bg);color:var(--ink);">' +
+        '<button type="button" class="btn-conexao-secundario" id="gastos-mes-prox" aria-label="Próximo mês">›</button></div>') +
         '<span style="flex:1;"></span>' +
         (pessoal ? '<button type="button" class="btn-conexao-secundario" id="gastos-btn-atalho">Lançar pelo iPhone</button>' : '') +
         '<button type="button" class="btn-conexao" id="gastos-btn-novo">+ Novo gasto</button>' +
       '</div>' +
-      (semana ? gastosTotaisSemanaHtml(d, pessoal) : gastosTotaisHtml(d, pessoal)) +
+      (porDias ? gastosTotaisDiasHtml(d, pessoal) : gastosTotaisHtml(d, pessoal)) +
       ((d.por_categoria || []).length
         ? '<div style="margin-bottom:16px;">' + d.por_categoria.map(function (c) {
             return '<div style="display:flex; align-items:center; gap:10px; font-size:12.5px; margin-bottom:6px;">' +
@@ -7229,23 +7216,23 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
           }).join('') + '</div>'
         : '');
     if (!itens.length) {
-      html += '<div class="empty-state"><div class="msg" style="color:var(--ink-faint);">Nenhum gasto ' + (semana ? 'nesta semana' : 'neste mês') + '.</div></div>';
+      html += '<div class="empty-state"><div class="msg" style="color:var(--ink-faint);">Nenhum gasto ' + (porDias ? 'nos últimos ' + d.dias + ' dias' : 'neste mês') + '.</div></div>';
     } else {
       html += '<div style="overflow-x:auto;"><table class="tabela-simples" style="width:100%; border-collapse:collapse; font-size:13px;">' +
-        '<thead><tr style="text-align:left; color:var(--ink-faint); font-size:12px;"><th>' + (semana ? 'Compra' : 'Vencimento') + '</th><th>Descrição</th><th>Categoria</th><th>Pagamento</th><th>' + (semana ? 'Parcelas' : 'Parcela') + '</th>' + (pessoal || semana ? '' : '<th>Status</th>') + '<th style="text-align:right;">Valor</th><th></th></tr></thead><tbody>' +
+        '<thead><tr style="text-align:left; color:var(--ink-faint); font-size:12px;"><th>' + (porDias ? 'Compra' : 'Vencimento') + '</th><th>Descrição</th><th>Categoria</th><th>Pagamento</th><th>' + (porDias ? 'Parcelas' : 'Parcela') + '</th>' + (pessoal || porDias ? '' : '<th>Status</th>') + '<th style="text-align:right;">Valor</th><th></th></tr></thead><tbody>' +
         itens.map(function (g) {
           var parcelado = g.total_parcelas > 1;
           return '<tr style="border-top:1px solid var(--line);">' +
-            '<td style="padding:8px 6px;">' + esc(fmtDataCurta(semana ? g.data_gasto : g.vencimento)) + '</td>' +
+            '<td style="padding:8px 6px;">' + esc(fmtDataCurta(porDias ? g.data_gasto : g.vencimento)) + '</td>' +
             '<td style="padding:8px 6px;">' + esc(g.descricao) + (g.origem === 'whatsapp' ? ' <span class="chip neutral" title="Lançado pelo WhatsApp ou Telegram">Mensagem</span>' : g.origem === 'atalho' ? ' <span class="chip neutral" title="Lançado pelo Atalho do iPhone">iPhone</span>' : '') + '</td>' +
             '<td style="padding:8px 6px;">' + esc(g.categoria || '—') + '</td>' +
             '<td style="padding:8px 6px;">' + esc(GASTO_FORMAS[g.forma_pagamento] || g.forma_pagamento || '—') + '</td>' +
-            '<td style="padding:8px 6px;">' + (parcelado ? (semana ? g.total_parcelas + 'x' : g.parcela_numero + '/' + g.total_parcelas) : '—') + '</td>' +
-            (pessoal || semana ? '' : '<td style="padding:8px 6px;">' + esc(g.status || '') + '</td>') +
+            '<td style="padding:8px 6px;">' + (parcelado ? (porDias ? g.total_parcelas + 'x' : g.parcela_numero + '/' + g.total_parcelas) : '—') + '</td>' +
+            (pessoal || porDias ? '' : '<td style="padding:8px 6px;">' + esc(g.status || '') + '</td>') +
             '<td style="padding:8px 6px; text-align:right;">R$ ' + fmtMoeda(g.valor) + '</td>' +
             '<td style="padding:8px 6px; white-space:nowrap;">' +
-              // na semana a linha e a compra inteira: nao existe "excluir so a parcela"
-              (semana && parcelado && g.compra_id ? '' : '<button type="button" class="btn-conexao-secundario" data-gasto-excluir="' + g.id + '" style="padding:3px 9px; font-size:12px;">' + (parcelado ? 'Excluir parcela' : 'Excluir') + '</button>') +
+              // por dias, a linha e a compra inteira: nao existe "excluir so a parcela"
+              (porDias && parcelado && g.compra_id ? '' : '<button type="button" class="btn-conexao-secundario" data-gasto-excluir="' + g.id + '" style="padding:3px 9px; font-size:12px;">' + (parcelado ? 'Excluir parcela' : 'Excluir') + '</button>') +
               (parcelado && g.compra_id ? ' <button type="button" class="btn-conexao-secundario" data-gasto-excluir-compra="' + esc(g.compra_id) + '" style="padding:3px 9px; font-size:12px;">Excluir compra</button>' : '') +
             '</td></tr>';
         }).join('') + '</tbody></table></div>';
@@ -7253,15 +7240,13 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     area.innerHTML = html;
 
     function irParaMes(mes) { gastosEstado.mes = mes; carregarGastos(); }
-    function andar(delta) {
-      if (!semana) { irParaMes(_gastosMesDeslocado(gastosEstado.mes, delta)); return; }
-      gastosEstado.semana = _gastosSemana(d.semana, delta); carregarGastos();
+    if (!porDias) {
+      document.getElementById('gastos-mes-ant').addEventListener('click', function () { irParaMes(_gastosMesDeslocado(gastosEstado.mes, -1)); });
+      document.getElementById('gastos-mes-prox').addEventListener('click', function () { irParaMes(_gastosMesDeslocado(gastosEstado.mes, 1)); });
+      document.getElementById('gastos-mes').addEventListener('change', function () { if (this.value) irParaMes(this.value); });
     }
-    document.getElementById('gastos-mes-ant').addEventListener('click', function () { andar(-1); });
-    document.getElementById('gastos-mes-prox').addEventListener('click', function () { andar(1); });
-    if (!semana) document.getElementById('gastos-mes').addEventListener('change', function () { if (this.value) irParaMes(this.value); });
     area.querySelectorAll('[data-gper]').forEach(function (b) {
-      b.addEventListener('click', function () { gastosEstado.periodo = b.getAttribute('data-gper'); gastosEstado.semana = ''; carregarGastos(); });
+      b.addEventListener('click', function () { gastosEstado.periodo = b.getAttribute('data-gper'); carregarGastos(); });
     });
     document.getElementById('gastos-btn-novo').addEventListener('click', function () { abrirModalGasto(d.categorias_sugeridas || []); });
     var btnAtalho = document.getElementById('gastos-btn-atalho');
