@@ -381,7 +381,7 @@
   var AREAS = {
     civel: { nome: 'Cível / consumidor (TJAP e STJ)' },
     trabalhista: { nome: 'Trabalhista (TRT8 e súmulas/OJs do TST)' },
-    previdenciario: { nome: 'Previdenciário, tributário federal e JEF (TNU e STJ)' },
+    previdenciario: { nome: 'Previdenciário, tributário federal e JEF (TNU, TRF1 e STJ)' },
   };
   function detectarArea(paragrafos) {
     var t = normalizar((paragrafos || []).map(function (p) { return p.texto; }).join('\n'));

@@ -118,6 +118,7 @@
               '<label class="juris-check"><input type="radio" name="juris-base" value="tjap"> Acórdãos do TJAP (2º grau e Turmas Recursais)</label>' +
               '<label class="juris-check"><input type="radio" name="juris-base" value="tnu"> Acórdãos da TNU (desde 2017)</label>' +
               '<label class="juris-check"><input type="radio" name="juris-base" value="trt8"> Acórdãos do TRT8 (desde jan/2025)</label>' +
+              '<label class="juris-check"><input type="radio" name="juris-base" value="trf1"> Acórdãos previdenciários do TRF1 (últimos 6 meses)</label>' +
             '</div>' +
             '<div class="juris-filtros" id="juris-filtros-precedentes">' +
               '<label>Tribunal <select id="juris-tribunal"><option value="">Todos</option></select></label>' +
@@ -176,6 +177,7 @@
     tjap: { tribunal: 'TJAP', opcoes: 'acordaos_tjap', nome: 'acórdãos do TJAP' },
     tnu: { tribunal: 'TNU', opcoes: 'acordaos_tnu', nome: 'acórdãos da TNU' },
     trt8: { tribunal: 'TRT8', opcoes: 'acordaos_trt8', nome: 'acórdãos do TRT8' },
+    trf1: { tribunal: 'TRF1', opcoes: 'acordaos_trf1', nome: 'acórdãos previdenciários do TRF1' },
   };
   function ehAcordaos() { return Object.prototype.hasOwnProperty.call(BASES_ACORDAOS, estado.base); }
   function ehTodas() { return estado.base === 'todas'; }
@@ -239,12 +241,14 @@
     var aviso = '';
     if (ehTodas()) {
       aviso = 'A pesquisa procura em todas as bases ao mesmo tempo e mostra quantos julgados cada uma tem; clique numa delas para ver os julgados. ' +
-        'O período vale para os acórdãos (STJ e TNU pela data do julgamento; TJAP pela publicação no DJEN; TRT8 pela assinatura do acórdão). Órgão julgador, relator e tipo ficam dentro de cada base.';
+        'O período vale para os acórdãos (STJ e TNU pela data do julgamento; TJAP e TRF1 pela publicação no DJEN; TRT8 pela assinatura do acórdão). Órgão julgador, relator e tipo ficam dentro de cada base.';
     } else if (!ehAcordaos()) {
       aviso = 'Período e relator ficam nas bases de acórdãos: nos precedentes, a fonte quase nunca informa a data do julgamento e o relator. "Mais recentes" usa a data do julgamento quando existe e, se não, a da última atualização.';
     } else if (estado.base === 'tjap') {
       aviso = 'No TJAP, o período conta pela data de publicação no DJEN (a fonte não traz a data da sessão).';
       if (base && base.relator_desde) aviso += ' O DJEN só informa o relator desde ' + mmaaaa(base.relator_desde) + ': ao escolher um relator, os acórdãos anteriores ficam de fora.';
+    } else if (estado.base === 'trf1') {
+      aviso = 'No TRF1, o período conta pela data de publicação no DJEN (a fonte não traz a data da sessão). Só entram acórdãos previdenciários do 2º grau dos últimos 6 meses.';
     } else if (estado.base === 'trt8') {
       aviso = 'No TRT8, o período conta pela data de assinatura do acórdão (a fonte não traz a data da sessão).';
     } else if (estado.base === 'tnu') {
@@ -265,9 +269,19 @@
     if (!dados) return;
     var info;
     if (ehTodas()) {
-      var nAc = ['acordaos', 'acordaos_tjap', 'acordaos_tnu', 'acordaos_trt8'].reduce(function (s, k) { return s + ((dados[k] && dados[k].total) || 0); }, 0);
+      var nAc = ['acordaos', 'acordaos_tjap', 'acordaos_tnu', 'acordaos_trt8', 'acordaos_trf1'].reduce(function (s, k) { return s + ((dados[k] && dados[k].total) || 0); }, 0);
       info = 'Pesquisa ao mesmo tempo em ' + fmtNumero(dados.total || 0) + ' precedentes, súmulas e OJs e em ' + fmtNumero(nAc) +
-        ' acórdãos do STJ, do TJAP (2º grau e Turmas Recursais), da TNU e do TRT8.';
+        ' acórdãos do STJ, do TJAP (2º grau e Turmas Recursais), da TNU, do TRT8 e do TRF1 (previdenciário).';
+      alvo.textContent = info;
+      return;
+    }
+    if (estado.base === 'trf1') {
+      var f1 = dados.acordaos_trf1;
+      if (!f1 || !f1.total) { alvo.textContent = 'Os acórdãos do TRF1 ainda estão sendo carregados.'; return; }
+      info = fmtNumero(f1.total) + ' acórdãos previdenciários do TRF1';
+      if (f1.de && f1.ate) info += ' publicados de ' + fmtData(f1.de) + ' a ' + fmtData(f1.ate);
+      if (f1.ultima_coleta) info += ' · base atualizada em ' + fmtData(f1.ultima_coleta);
+      info += '. Fonte: Diário de Justiça Eletrônico Nacional (CNJ). Só o 2º grau, últimos 6 meses. Guardamos a ementa; o inteiro teor abre em "Abrir inteiro teor".';
       alvo.textContent = info;
       return;
     }
@@ -315,7 +329,7 @@
     raiz.querySelector('#juris-filtros-ordem').hidden = ehTodas();
     // A TNU e um orgao so: sem filtro de orgao julgador.
     raiz.querySelector('#juris-orgao-rotulo').hidden = estado.base === 'tnu';
-    raiz.querySelector('#juris-periodo-nome').textContent = estado.base === 'tjap' ? 'Publicados no DJEN' : estado.base === 'trt8' ? 'Assinados' : ehTodas() ? 'Acórdãos do período' : 'Julgados';
+    raiz.querySelector('#juris-periodo-nome').textContent = estado.base === 'tjap' || estado.base === 'trf1' ? 'Publicados no DJEN' : estado.base === 'trt8' ? 'Assinados' : ehTodas() ? 'Acórdãos do período' : 'Julgados';
     raiz.querySelector('#juris-ordem').value = ordemEscolhida();
     raiz.querySelector('#juris-resultado').value = estado.resultado;
     raiz.querySelector('#juris-de').value = estado.de;
@@ -820,8 +834,8 @@
       (tribunal ? ' data-tribunal="' + esc(tribunal) + '"' : '') + (total ? '' : ' disabled') + (atual ? ' aria-current="true"' : '') + '>' +
       esc(rotulo) + ' <strong>' + fmtNumero(total) + '</strong></button>';
   }
-  var BASE_DO_TRIBUNAL = { STJ: 'acordaos', TJAP: 'tjap', TNU: 'tnu', TRT8: 'trt8' };
-  var NOME_ACORDAOS = { STJ: 'STJ', TJAP: 'TJAP', TNU: 'TNU', TRT8: 'TRT8' };
+  var BASE_DO_TRIBUNAL = { STJ: 'acordaos', TJAP: 'tjap', TNU: 'tnu', TRT8: 'trt8', TRF1: 'trf1' };
+  var NOME_ACORDAOS = { STJ: 'STJ', TJAP: 'TJAP', TNU: 'TNU', TRT8: 'TRT8', TRF1: 'TRF1 (previdenciário)' };
   function mostrarContagem(dados) {
     var alvo = raiz.querySelector('#juris-todas');
     var periodo = (dados.de || dados.ate) ? ' (acórdãos ' + (dados.de && dados.ate ? 'de ' + fmtData(dados.de) + ' a ' + fmtData(dados.ate) : dados.de ? 'desde ' + fmtData(dados.de) : 'até ' + fmtData(dados.ate)) + ')' : '';
