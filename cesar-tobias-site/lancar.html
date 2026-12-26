@@ -56,6 +56,16 @@
   .abas { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin: 0 0 18px; border-radius: 14px; background: var(--line); }
   .abas button { min-height: 44px; border: 0; padding: 6px 8px; border-radius: 11px; background: none; color: var(--ink); font-weight: 600; }
   .abas button[aria-pressed=true] { background: var(--surface); }
+  .resumo { padding: 12px 16px 6px; margin-bottom: 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+  .resumo b { display: block; font-size: 28px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .resumo small { display: block; font-size: 14px; color: var(--soft); }
+  .resumo summary { min-height: 40px; display: flex; align-items: center; font-size: 15px; color: var(--accent); cursor: pointer; list-style: none; }
+  .resumo summary::-webkit-details-marker { display: none; }
+  .resumo summary::after { content: "›"; margin-left: 8px; font-size: 18px; }
+  .resumo details[open] summary::after { transform: rotate(90deg); }
+  .resumo dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 0; padding: 10px 0 2px; border-top: 1px solid var(--line); font-size: 15px; }
+  .resumo dt { min-width: 0; overflow-wrap: anywhere; color: var(--soft); }
+  .resumo dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
   .abas.sub { background: none; padding: 0; gap: 8px; }
   .abas.sub button { border: 1px solid var(--line); background: var(--surface); }
   .abas.sub button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--on); }
@@ -90,6 +100,7 @@
     <button type="button" class="discreto" id="manter" hidden>Continuar com a chave atual</button>
   </form>
 
+  <div class="resumo" id="resumo" hidden></div>
   <form id="tela-gasto" hidden novalidate>
     <label class="rotulo" for="valor">Valor total</label>
     <div class="valor"><span aria-hidden="true">R$</span><input type="text" id="valor" inputmode="decimal" autocomplete="off" placeholder="0,00"></div>
@@ -128,6 +139,6 @@
     <button type="button" class="discreto" id="voltar">Voltar sem dar baixa</button>
   </form>
 </main>
-<script src="/lancar.js?v=2"></script>
+<script src="/lancar.js?v=3"></script>
 </body>
 </html>

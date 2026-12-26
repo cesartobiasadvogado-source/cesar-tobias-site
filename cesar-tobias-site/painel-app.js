@@ -7076,6 +7076,31 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
       });
   }
 
+  var MESES_GASTO = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  // Em porcentagem, e nao em reais: o olho que esconde o valor do mes nao pode ser contornado por esta linha.
+  function gastosVariacao(total, anterior, mesAnterior) {
+    if (!(anterior > 0) || !(total > 0)) return '';
+    var p = Math.round((total - anterior) / anterior * 100);
+    return p === 0 ? 'Igual a ' + mesAnterior : Math.abs(p) + '% ' + (p > 0 ? 'a mais' : 'a menos') + ' que em ' + mesAnterior;
+  }
+
+  function gastosTotaisHtml(d, pessoal) {
+    var n = parseInt(String(d.mes).slice(5, 7), 10), mes = MESES_GASTO[n - 1], c = d.comparacao;
+    var variacao = c ? gastosVariacao(d.total, c.mes_anterior, MESES_GASTO[(n + 10) % 12]) : '';
+    return '<div class="gastos-totais">' +
+      cardValorCss({ chave: 'gastos_total', valor: fmtMoeda(d.total), rotulo: 'Gastos de ' + mes + (variacao ? '<br>' + variacao : '') }) +
+      (c ? cardValorCss({ chave: 'gastos_ano', valor: fmtMoeda(c.ano), rotulo: 'Total de ' + esc(String(d.mes).slice(0, 4)) + ' até ' + mes }) +
+        cardValorCss({ chave: 'gastos_media', valor: fmtMoeda(c.media), rotulo: 'Média por mês' + (c.meses > 1 ? ' (' + c.meses + ' meses)' : '') }) : '') +
+      cardValorCss({ chave: 'gastos_comprometido', cor: 'var(--warn)', valor: fmtMoeda(d.comprometido_futuro), rotulo: 'Já comprometido nos próximos meses' }) +
+      '</div>' +
+      (pessoal && typeof d.total_escritorio === 'number'
+        ? '<div class="gastos-totais gastos-geral">' +
+            cardValorCss({ chave: 'gastos_escritorio', valor: fmtMoeda(d.total_escritorio), rotulo: 'Escritório em ' + mes }) +
+            cardValorCss({ chave: 'gastos_geral', valor: fmtMoeda(d.total + d.total_escritorio), rotulo: 'Pessoal + escritório' }) +
+          '</div>'
+        : '');
+  }
+
   function renderGastos(d) {
     var area = document.getElementById('gastos-conteudo');
     var pessoal = gastosEstado.natureza === 'pessoal';
@@ -7084,21 +7109,18 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     var html =
       (pessoal ? '<div class="aviso-tenant" style="margin-bottom:12px;">Só você vê estes gastos. Eles não entram em nenhum gráfico nem saldo do escritório.</div>' : '') +
       '<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:14px;">' +
-        '<button type="button" class="btn-conexao-secundario" id="gastos-mes-ant" aria-label="Mês anterior">‹</button>' +
+        '<div class="gastos-mes-nav"><button type="button" class="btn-conexao-secundario" id="gastos-mes-ant" aria-label="Mês anterior">‹</button>' +
         '<input type="month" id="gastos-mes" value="' + esc(d.mes) + '" style="padding:8px 10px;border:1px solid var(--line);border-radius:7px;font-size:13px;background:var(--bg);color:var(--ink);">' +
-        '<button type="button" class="btn-conexao-secundario" id="gastos-mes-prox" aria-label="Próximo mês">›</button>' +
+        '<button type="button" class="btn-conexao-secundario" id="gastos-mes-prox" aria-label="Próximo mês">›</button></div>' +
         '<span style="flex:1;"></span>' +
         (pessoal ? '<button type="button" class="btn-conexao-secundario" id="gastos-btn-atalho">Lançar pelo iPhone</button>' : '') +
         '<button type="button" class="btn-conexao" id="gastos-btn-novo">+ Novo gasto</button>' +
       '</div>' +
-      '<div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:14px;">' +
-        cardValorCss({ chave: 'gastos_total', valor: fmtMoeda(d.total), rotulo: 'Gastos do mês' }) +
-        cardValorCss({ chave: 'gastos_comprometido', cor: 'var(--warn)', valor: fmtMoeda(d.comprometido_futuro), rotulo: 'Já comprometido nos próximos meses' }) +
-      '</div>' +
+      gastosTotaisHtml(d, pessoal) +
       ((d.por_categoria || []).length
         ? '<div style="margin-bottom:16px;">' + d.por_categoria.map(function (c) {
             return '<div style="display:flex; align-items:center; gap:10px; font-size:12.5px; margin-bottom:6px;">' +
-              '<span style="width:170px; color:var(--ink-soft); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + esc(c.categoria) + '</span>' +
+              '<span class="gastos-categoria">' + esc(c.categoria) + '</span>' +
               '<span style="flex:1; background:var(--surface-sunken); border-radius:4px; height:8px;"><span style="display:block; height:8px; border-radius:4px; background:var(--accent); width:' + Math.max(2, Math.round(c.total / maior * 100)) + '%;"></span></span>' +
               '<span style="width:110px; text-align:right; color:var(--ink);">R$ ' + fmtMoeda(c.total) + '</span></div>';
           }).join('') + '</div>'
