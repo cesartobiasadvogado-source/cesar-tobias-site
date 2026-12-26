@@ -734,6 +734,8 @@ async function opcoesAcordaosTrt8() {
     total, de, ate,
     ultima_coleta: linhas.length ? linhas[0].ultima_coleta : null,
     orgaos: ORGAOS_TRT8.filter((o) => porOrgao[o]).map((o) => ({ codigo: o, nome: o, total: porOrgao[o] })),
+    // No banco proprio (JURIS_LEITURA_URL_TRT8) o TRT8 e o acervo inteiro da pesquisa (desde 2014); no principal, desde jan/2025.
+    completo: Boolean(process.env.JURIS_LEITURA_URL_TRT8),
   };
 }
 

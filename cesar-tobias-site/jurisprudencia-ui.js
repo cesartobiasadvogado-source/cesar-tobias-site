@@ -117,7 +117,7 @@
               '<label class="juris-check"><input type="radio" name="juris-base" value="acordaos"> Acórdãos do STJ (últimos 12 meses)</label>' +
               '<label class="juris-check"><input type="radio" name="juris-base" value="tjap"> Acórdãos do TJAP (2º grau e Turmas Recursais)</label>' +
               '<label class="juris-check"><input type="radio" name="juris-base" value="tnu"> Acórdãos da TNU (desde 2017)</label>' +
-              '<label class="juris-check"><input type="radio" name="juris-base" value="trt8"> Acórdãos do TRT8 (desde jan/2025)</label>' +
+              '<label class="juris-check"><input type="radio" name="juris-base" value="trt8"> <span id="juris-rotulo-trt8">Acórdãos do TRT8 (desde jan/2025)</span></label>' +
               '<label class="juris-check"><input type="radio" name="juris-base" value="trf1"> <span id="juris-rotulo-trf1">Acórdãos previdenciários do TRF1 (últimos 6 meses)</span></label>' +
             '</div>' +
             '<div class="juris-filtros" id="juris-filtros-precedentes">' +
@@ -173,6 +173,11 @@
       var rotuloTrf1 = raiz.querySelector('#juris-rotulo-trf1');
       if (rotuloTrf1) rotuloTrf1.textContent = 'Acórdãos do TRF1 (2º grau, desde 2026)';
     }
+    // TRT8: no banco próprio, o acervo inteiro da pesquisa do TRT8 (desde 2014).
+    if (trt8Completo()) {
+      var rotuloTrt8 = raiz.querySelector('#juris-rotulo-trt8');
+      if (rotuloTrt8) rotuloTrt8.textContent = 'Acórdãos do TRT8 (desde 2014)';
+    }
     preencherOrgaos();
     atualizarAvisoFiltros();
     atualizarInfo();
@@ -186,6 +191,7 @@
     trt8: { tribunal: 'TRT8', opcoes: 'acordaos_trt8', nome: 'acórdãos do TRT8' },
     trf1: { tribunal: 'TRF1', opcoes: 'acordaos_trf1', nome: 'acórdãos previdenciários do TRF1' },
   };
+  function trt8Completo() { return !!(estado.opcoes && estado.opcoes.acordaos_trt8 && estado.opcoes.acordaos_trt8.completo); }
   function trf1Completo() { return !!(estado.opcoes && estado.opcoes.acordaos_trf1 && estado.opcoes.acordaos_trf1.completo); }
   function ehAcordaos() { return Object.prototype.hasOwnProperty.call(BASES_ACORDAOS, estado.base); }
   function ehTodas() { return estado.base === 'todas'; }
@@ -300,7 +306,7 @@
       info = fmtNumero(r8.total) + ' acórdãos do TRT8';
       if (r8.de && r8.ate) info += ' assinados de ' + fmtData(r8.de) + ' a ' + fmtData(r8.ate);
       if (r8.ultima_coleta) info += ' · base atualizada em ' + fmtData(r8.ultima_coleta);
-      info += '. Fonte: pesquisa de jurisprudência do PJe do TRT8, que publica os acórdãos com cerca de 3 meses de atraso. Guardamos a ementa; o acórdão inteiro fica no processo, em "Abrir o processo no PJe do TRT8".';
+      info += '. Fonte: pesquisa de jurisprudência do PJe do TRT8, que publica os acórdãos com atraso (em dez/2026, nada depois de 17/09/2026). Guardamos a ementa; o acórdão inteiro fica no processo, em "Abrir o processo no PJe do TRT8".';
     } else if (estado.base === 'tnu') {
       var u = dados.acordaos_tnu;
       if (!u || !u.total) { alvo.textContent = 'Os acórdãos da TNU ainda estão sendo carregados.'; return; }

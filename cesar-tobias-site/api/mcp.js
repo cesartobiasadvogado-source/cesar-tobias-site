@@ -26,12 +26,13 @@ const LIMITE_POR_MINUTO = 60; // por instancia da funcao: segura um robo descont
 const RECORTE_TRF1 = process.env.JURIS_LEITURA_URL_TRF1
   ? '2º grau, desde que o DJEN passou a trazer a ementa, abr-jun/2026'
   : 'só previdenciário do 2º grau, últimos 6 meses';
+const RECORTE_TRT8 = process.env.JURIS_LEITURA_URL_TRT8 ? 'desde 2014' : 'desde jan/2025';
 const INSTRUCOES =
   'Banco de jurisprudência do escritório César Tobias (Macapá/AP). Use para achar precedentes e acórdãos que ' +
   'sustentem uma tese ao escrever peças. Pesquise pela TESE ou pelo tema jurídico, nunca pelo nome do cliente ou ' +
   'por dados do caso. Bases: precedentes qualificados (STF, STJ, TST, TNU, TRF1, TRT8, TJAP; súmulas, OJs e PNs do ' +
   'TST); acórdãos do STJ (últimos 12 meses), TJAP (desde mar/2025, inclui Turmas Recursais), TNU (desde 2017), ' +
-  'TRT8 (desde jan/2025) e TRF1 (' + RECORTE_TRF1 + '). Fluxo sugerido: contar_por_tribunal para ver onde há resultado; pesquisar_acordaos ou ' +
+  'TRT8 (' + RECORTE_TRT8 + ') e TRF1 (' + RECORTE_TRF1 + '). Fluxo sugerido: contar_por_tribunal para ver onde há resultado; pesquisar_acordaos ou ' +
   'pesquisar_precedentes no tribunal que interessa; ler_julgado para a ementa inteira antes de citar. Só cite o que ' +
   'veio do banco, com o link da fonte. O campo "resultado" é estimativa por regra de texto: confira no inteiro teor.';
 
@@ -64,7 +65,7 @@ const FERRAMENTAS = [
     title: 'Pesquisar acórdãos',
     description: 'Lista acórdãos de um tribunal (20 por página), com ementa resumida, órgão, relator, data, resultado ' +
       'estimado e link. STJ: últimos 12 meses. TJAP: desde mar/2025, data da publicação no DJEN; inclui Turmas ' +
-      'Recursais do JEC. TNU: desde 2017. TRT8: desde jan/2025, data de assinatura. TRF1: ' + RECORTE_TRF1 + ', data da publicação no DJEN.',
+      'Recursais do JEC. TNU: desde 2017. TRT8: ' + RECORTE_TRT8 + ', data de assinatura. TRF1: ' + RECORTE_TRF1 + ', data da publicação no DJEN.',
     inputSchema: {
       type: 'object',
       properties: {

@@ -1041,6 +1041,13 @@ t('banco proprio do TRT8: lista, contagem, opcoes e leitura do TRT8 vao para JUR
     await lerJulgado('STJ:1');
     assert.strictEqual(banco(c.neon[1]), process.env.JURIS_LEITURA_URL);
 
+    // opcoes: o TRT8 no banco proprio vem marcado como completo (a tela mostra "desde 2014")
+    interno.limparCache();
+    c = falsoFetch({ sessao: 400, linhas: [{ orgao_julgador: '1ª Turma', n: '5', de: '2014-01-14', ate: '2026-09-17', ultima_coleta: null }] });
+    r = res();
+    await handler(req({ acao: 'opcoes' }), r);
+    assert.strictEqual(r.corpo.acordaos_trt8.completo, true, JSON.stringify(r.corpo.acordaos_trt8));
+    assert(c.neon.some((n) => banco(n) === URL_TRT8 && n.corpo.query.includes("tribunal = 'TRT8'")));
     // variavel com nome estranho nao e lida
     assert.strictEqual(interno.urlDoTribunal('TRT8; x'), process.env.JURIS_LEITURA_URL);
   } finally {
