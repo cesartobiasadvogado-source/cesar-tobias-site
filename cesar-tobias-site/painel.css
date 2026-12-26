@@ -2027,6 +2027,9 @@ td > input[type="time"] { padding: 7px 10px; border: 1px solid var(--line); bord
 .gastos-totais .stat-value.money::before { font-size: 15px; }
 .gastos-totais .stat-label { line-height: 1.4; }
 .gastos-geral { padding-top: 14px; border-top: 1px solid var(--line); }
+.gastos-periodo { display: inline-flex; gap: 6px; }
+.gastos-semana { min-width: 170px; text-align: center; font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.gastos-nota { margin: -4px 0 14px; font-size: 12.5px; color: var(--ink-soft); }
 .gastos-mes-nav { display: inline-flex; gap: 8px; align-items: center; }
 .gastos-categoria { width: 170px; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 640px) {
@@ -2034,7 +2037,9 @@ td > input[type="time"] { padding: 7px 10px; border: 1px solid var(--line); bord
   .gastos-totais .stat-card { padding: 8px 14px 12px; }
   .gastos-mes-nav { display: flex; flex: 1 1 100%; }
   .gastos-mes-nav > button { flex: 0 0 48px !important; }
-  .gastos-mes-nav > input { flex: 1 1 0; min-width: 0; }
+  .gastos-mes-nav > input, .gastos-mes-nav > .gastos-semana { flex: 1 1 0; min-width: 0; }
+  .gastos-periodo { display: flex; flex: 1 1 100%; }
+  .gastos-periodo > button { flex: 1 1 0; }
   .gastos-categoria { width: 96px; }
 }
 /* Cartao de numero dentro de painel: fundo mais escuro, senao some no tom do proprio painel. */
