@@ -464,7 +464,7 @@ module.exports = async (req, res) => {
   // Gastos (escritorio/pessoais) e cartoes: o corpo vai INTEIRO pra Lambda (sem lista de campos).
   if (acao === 'gasto_listar' || acao === 'cartao_listar' || acao === 'atalho_chave_listar') {
     var qsGasto = '';
-    ['natureza', 'mes'].forEach(function (campo) {
+    ['natureza', 'mes', 'periodo', 'semana'].forEach(function (campo) {
       if (req.query && req.query[campo]) qsGasto += '&' + campo + '=' + encodeURIComponent(req.query[campo]);
     });
     try {
