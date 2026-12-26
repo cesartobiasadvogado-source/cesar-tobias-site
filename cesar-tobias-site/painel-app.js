@@ -5612,10 +5612,13 @@
       '<p class="aviso-so-celular" role="note">No celular, dá para pesquisar e ler os julgados. Para buscar pela peça (.docx), use o tablet ou o computador.</p>' +
       '<div id="jurisprudencia-raiz"></div></section>';
 
+    var htmlNoticias = '<section id="sec-noticias"><p class="section-label">Notícias do direito</p><div id="noticias-raiz"></div></section>';
+
     var MAPA_CONTEUDO_POR_PAGINA = {
       inicio: htmlInicio,
       calculos: htmlCalculos,
       jurisprudencia: htmlJurisprudencia,
+      noticias: htmlNoticias, // qualquer usuario logado, como o Inicio: de proposito fora do mapa de permissoes
       // O Financeiro antigo (dashboard/fluxo de caixa) foi descontinuado -- ja existe uma
       // versao melhor em painel.html (financeiro_novo, com Painel Executivo). Notificacao
       // Extrajudicial e Clientes da planilha continuam aqui, sao features proprias, nao parte
@@ -5759,6 +5762,12 @@
     }
     if (PAGINA_ATUAL === 'calculos' && window.CalculosUI) window.CalculosUI.montar(document.getElementById('calculos-raiz'));
     if (PAGINA_ATUAL === 'jurisprudencia' && window.JurisprudenciaUI) window.JurisprudenciaUI.montar(document.getElementById('jurisprudencia-raiz'));
+    if (PAGINA_ATUAL === 'noticias' && window.NoticiasUI) {
+      window.NoticiasUI.montar(document.getElementById('noticias-raiz'), {
+        admin: !!dados.usuario_admin,
+        levarParaConteudo: perms.indexOf('marketing') === -1 ? null : function (ideia) { return apiPostJson('/api/painel?acao=conteudo_criar', ideia); },
+      });
+    }
     if (PAGINA_ATUAL === 'padrao_operacional') carregarPadraoOperacional();
     if (PAGINA_ATUAL === 'audiencias') { wireAudienciasSubtabs(); wireUploadAudiencia(); wireAudienciaAoVivo(); carregarAudiencias(); carregarPautaAudiencias(); }
     if (PAGINA_ATUAL === 'inicio') {
