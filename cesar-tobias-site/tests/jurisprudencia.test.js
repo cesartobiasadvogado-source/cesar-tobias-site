@@ -955,6 +955,57 @@ t('pesquisas salvas: nome escapado na tela', async () => {
   assert.ok(alvo.innerHTML.indexOf('&lt;img src=x onerror=1&gt;') !== -1);
 });
 
+t('banco proprio do TRT8: lista, contagem, opcoes e leitura do TRT8 vao para JURIS_LEITURA_URL_TRT8; o resto fica no principal', async () => {
+  const URL_TRT8 = 'postgresql://leitor_juris:senha@ep-trt8-9-pooler.c-3.us-east-2.aws.neon.tech/jurisprudencia?sslmode=require';
+  process.env.JURIS_LEITURA_URL_TRT8 = URL_TRT8;
+  try {
+    const banco = (n) => n.opc.headers['Neon-Connection-String'];
+    interno.limparCache();
+    let c = falsoFetch({ sessao: 400 });
+    let r = res();
+    await handler(req({ base: 'acordaos', tribunal: 'TRT8', q: 'horas extras' }), r);
+    assert.strictEqual(r.codigo, 200, JSON.stringify(r.corpo));
+    assert.strictEqual(c.neon.length, 1);
+    assert.strictEqual(banco(c.neon[0]), URL_TRT8);
+    assert.strictEqual(c.neon[0].url, 'https://api.c-3.us-east-2.aws.neon.tech/sql');
+
+    interno.limparCache();
+    c = falsoFetch({ sessao: 400 });
+    r = res();
+    await handler(req({ base: 'acordaos', tribunal: 'STJ', q: 'juros' }), r);
+    assert.strictEqual(banco(c.neon[0]), process.env.JURIS_LEITURA_URL);
+
+    // busca unica: uma consulta por banco; precedentes so no principal; TRT8 so no banco dele
+    interno.limparCache();
+    c = falsoFetch({ sessao: 400, linhas: [{ base: 'acordao', tribunal: 'TRT8', n: '7' }] });
+    r = res();
+    await handler(req({ acao: 'contagem', q: 'dano moral' }), r);
+    assert.strictEqual(r.codigo, 200, JSON.stringify(r.corpo));
+    assert.strictEqual(c.neon.length, 2);
+    const doTrt8 = c.neon.find((n) => banco(n) === URL_TRT8);
+    const doPrincipal = c.neon.find((n) => banco(n) === process.env.JURIS_LEITURA_URL);
+    assert(doTrt8 && doPrincipal);
+    assert(!doTrt8.corpo.query.includes('FROM precedente'), 'precedentes nao vao ao banco do TRT8');
+    assert(doPrincipal.corpo.query.includes('FROM precedente'));
+    assert(doTrt8.corpo.params.indexOf('{TRT8}') !== -1, JSON.stringify(doTrt8.corpo.params));
+    assert(!doPrincipal.corpo.params.some((p) => String(p).includes('TRT8')), 'o principal nao conta o TRT8');
+
+    // leitura de um julgado
+    const lerJulgado = handler.pesquisa.lerJulgado;
+    c = falsoFetch({ sessao: 400 });
+    await lerJulgado('TRT8:abc123');
+    assert.strictEqual(banco(c.neon[0]), URL_TRT8);
+    await lerJulgado('STJ:1');
+    assert.strictEqual(banco(c.neon[1]), process.env.JURIS_LEITURA_URL);
+
+    // variavel com nome estranho nao e lida
+    assert.strictEqual(interno.urlDoTribunal('TRT8; x'), process.env.JURIS_LEITURA_URL);
+  } finally {
+    delete process.env.JURIS_LEITURA_URL_TRT8;
+    interno.limparCache();
+  }
+});
+
 (async () => {
   let falhas = 0;
   for (const { nome, fn } of fila) {
