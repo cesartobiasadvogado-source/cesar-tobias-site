@@ -650,13 +650,13 @@ t('busca unica: uma ida ao banco, mesmas condicoes de cada base, contagem por tr
   const { query, params } = c.neon[0].corpo;
   // duas partes: precedentes + acordaos dos quatro tribunais numa consulta agrupada (o banco usa o indice de busca)
   assert.strictEqual(query.split(' UNION ALL ').length, 2);
-  assert.ok(params.indexOf('{STJ,TJAP,TNU,TRT8}') !== -1);
+  assert.ok(params.indexOf('{STJ,TJAP,TNU,TRT8,TRF1}') !== -1);
   assert.ok(query.indexOf("!~* '^cancelad'") !== -1, 'cancelados fora, como na lista');
   // tribunal/tipo dos precedentes, orgao e relator dos acordaos nao entram na contagem
   assert.ok(params.indexOf('SUM') === -1 && params.indexOf('TERCEIRA TURMA') === -1 && params.indexOf('NANCY ANDRIGHI') === -1);
   assert.ok(query.indexOf('a.orgao_julgador =') === -1 && query.indexOf('r.chave') === -1);
   // periodo destrocado e aplicado com a data de cada base (TJAP = publicacao no DJEN; TRT8 = assinatura)
-  assert.ok(query.indexOf("(CASE WHEN a.tribunal IN ('TJAP', 'TRT8') THEN a.data_publicacao ELSE a.data_julgamento END) >=") !== -1);
+  assert.ok(query.indexOf("(CASE WHEN a.tribunal IN ('TJAP', 'TRT8', 'TRF1') THEN a.data_publicacao ELSE a.data_julgamento END) >=") !== -1);
   assert.ok(params.indexOf('2026-01-01') !== -1 && params.indexOf('2026-12-31') !== -1);
   assert.ok(query.indexOf('dano moral') === -1, 'o termo vai como parametro, nunca no SQL');
   const d = r.corpo;
@@ -664,7 +664,7 @@ t('busca unica: uma ida ao banco, mesmas condicoes de cada base, contagem por tr
   assert.strictEqual(d.de, '2026-01-01');
   assert.strictEqual(d.precedentes.total, 42);
   assert.deepStrictEqual(d.precedentes.tribunais.map((x) => x.nome + ':' + x.total), ['STF:5', 'STJ:36', 'TRT8:1']);
-  assert.deepStrictEqual(d.acordaos.map((x) => x.tribunal + ':' + x.total), ['STJ:2230', 'TJAP:1651', 'TNU:0', 'TRT8:0']);
+  assert.deepStrictEqual(d.acordaos.map((x) => x.tribunal + ':' + x.total), ['STJ:2230', 'TJAP:1651', 'TNU:0', 'TRT8:0', 'TRF1:0']);
   assert.strictEqual(d.total, 42 + 2230 + 1651);
 });
 
@@ -675,13 +675,13 @@ t('busca unica: numero de tema vai para o numero do precedente e o tema do STJ; 
   await handler(req({ acao: 'contagem', q: 'Tema 1474' }), r);
   let q = c.neon[0].corpo.query;
   assert.ok(q.indexOf('p.numero =') !== -1 && q.indexOf('a.tema =') !== -1);
-  assert.ok(c.neon[0].corpo.params.indexOf('{TJAP,TNU,TRT8}') !== -1, 'TJAP, TNU e TRT8 seguem por palavras, juntos');
+  assert.ok(c.neon[0].corpo.params.indexOf('{TJAP,TNU,TRT8,TRF1}') !== -1, 'TJAP, TNU, TRT8 e TRF1 seguem por palavras, juntos');
   interno.limparCache();
   c = falsoFetch({ linhas: [] });
   r = res();
   await handler(req({ acao: 'contagem', q: '6000001-00.2026.8.03.0001' }), r);
   q = c.neon[0].corpo.query;
-  assert.strictEqual(q.split('a.numero_processo = ').length - 1, 3, 'TJAP, TNU e TRT8 pelo CNJ (no STJ, como na lista, vira pesquisa por palavras)');
+  assert.strictEqual(q.split('a.numero_processo = ').length - 1, 4, 'TJAP, TNU, TRT8 e TRF1 pelo CNJ (no STJ, como na lista, vira pesquisa por palavras)');
   assert.ok(c.neon[0].corpo.params.indexOf('6000001-00.2026.8.03.0001') !== -1);
 });
 
@@ -720,6 +720,31 @@ t('TRT8: lista pela data de assinatura, filtro de turma por lista, link da consu
   // link so para processo da 8a Regiao da Justica do Trabalho
   assert.strictEqual(interno.linkProcessoTrt8('6000001-00.2026.8.03.0001'), null);
   assert.strictEqual(interno.linkProcessoTrt8('0000720-14.2024.5.08.0119"><script>'), null);
+});
+
+t('TRF1: acordaos previdenciarios pela data do DJEN, filtro de turma, link do inteiro teor e processo CNJ', async () => {
+  interno.limparCache();
+  const linha = {
+    tribunal: 'TRF1', id_fonte: '1000000-00.2024.4.01.3900:abc', classe: 'Apelação Cível', numero_processo: '1000000-00.2024.4.01.3900',
+    numero_registro: null, orgao_julgador: '1ª Turma', relator: 'Desembargador Federal Fulano', data_julgamento: null,
+    data_publicacao: '2026-12-04', ementa: 'PREVIDENCIÁRIO. BENEFÍCIO ASSISTENCIAL. Apelação desprovida.', tese_juridica: null, tema: null,
+    informacoes_complementares: null, url_inteiro_teor: 'https://pje2g.trf1.jus.br/consultapublica/x', resultado: 'nao_provido', total: '1',
+  };
+  const c = falsoFetch({ linhas: [linha] });
+  const r = res();
+  await handler(req({ base: 'acordaos', tribunal: 'TRF1', q: 'miserabilidade', orgao: '1ª Turma', de: '2026-07-01' }), r);
+  assert.strictEqual(r.codigo, 200);
+  const { query, params } = c.neon[0].corpo;
+  assert.ok(params.indexOf('TRF1') !== -1 && params.indexOf('1ª Turma') !== -1);
+  assert.ok(query.indexOf('a.data_publicacao >= ') !== -1, 'periodo pela publicacao no DJEN');
+  const a = r.corpo.resultados[0];
+  assert.strictEqual(r.corpo.tribunal, 'TRF1');
+  assert.strictEqual(a.link, 'https://pje2g.trf1.jus.br/consultapublica/x');
+  assert.strictEqual(a.link_nome, 'Abrir inteiro teor');
+  assert.strictEqual(a.fonte_data, 'DJEN');
+  const c2 = falsoFetch({ linhas: [] });
+  await handler(req({ base: 'acordaos', tribunal: 'TRF1', q: '10000000020244013900' }), res());
+  assert.ok(c2.neon[0].corpo.params.indexOf('1000000-00.2024.4.01.3900') !== -1);
 });
 
 t('TRT8: opcoes trazem a base com turmas, relatores e resultados', async () => {
