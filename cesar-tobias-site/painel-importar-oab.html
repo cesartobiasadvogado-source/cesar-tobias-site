@@ -50,7 +50,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="painel.css?v=20261224-35">
+<link rel="stylesheet" href="painel.css?v=20261225-36">
+<link rel="stylesheet" href="conversas.css?v=20261225-36">
 </head>
 <body>
 
@@ -119,6 +120,10 @@
         <a class="nav-item" data-secao="inicio" href="painel-inicio.html#sec-inicio">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V21h14V9.5"></path></svg>
           Início
+        </a>
+        <a class="nav-item hidden" data-conversas href="painel-conversas.html#sec-conversas">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 5h12v9H9l-4 3.5V14H4z"></path><path d="M19 9h1v9h-1v3l-3.5-3H11"></path></svg>
+          Conversas
         </a>
         <div class="nav-label">Financeiro</div>
         <a class="nav-item" data-secao="financeiro" href="painel.html#sec-financeiro-novo">
@@ -304,6 +309,10 @@
               <a href="painel-agenda.html#sec-agenda-completa">Novo Compromisso</a>
             </div>
           </div>
+          <a class="hdr-icone-btn hidden" id="hdr-btn-conversas" data-conversas href="painel-conversas.html#sec-conversas" aria-label="Conversas" title="Conversas">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h12v9H9l-4 3.5V14H4z"></path><path d="M19 9h1v9h-1v3l-3.5-3H11"></path></svg>
+            <span id="hdr-conversas-badge" class="hdr-badge hdr-badge-info hidden">0</span>
+          </a>
           <div class="hdr-avisos-wrap" style="position:relative;">
             <button type="button" class="hdr-icone-btn" id="hdr-btn-avisos" aria-label="Avisos" aria-haspopup="true" aria-expanded="false">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 8a6 6 0 0 1 12 0c0 4 1.5 5.5 2 6H4c.5-.5 2-2 2-6z"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg>
@@ -362,6 +371,7 @@
   </div>
 
 <script>var PAGINA_ATUAL = "importar_oab";</script>
-<script src="painel-app.js?v=20261224-35"></script>
+<script src="conversas.js?v=20261225-36"></script>
+<script src="painel-app.js?v=20261225-36"></script>
 </body>
 </html>
