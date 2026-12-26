@@ -57,7 +57,7 @@ const AVISO = { titulo: 'Nova mensagem de Beto', texto: 'Toque para ver no Vero.
   await t('tela: aviso pedido so com o numero da mensagem, depois do envio; proxy aceita a operacao e as opcoes', () => {
     const c = ler('conversas.js'), p = ler('api/painel.js'), app = ler('painel-app.js');
     assert(/body: JSON\.stringify\(\{ op: 'avisar', mensagem_id: mensagemId \}\)/.test(c) && /keepalive: true/.test(c));
-    assert.strictEqual(c.split('avisarEquipe(').length, 3, 'so o envio de mensagem nova avisa');
+    assert.strictEqual(c.split('avisarEquipe(').length, 4, 'so mensagem nova avisa: enviar e encaminhar');
     assert(/OPERACOES_CHAT = \[[^\]]*'avisar'/.test(p) && /'conversas', 'conversas_texto'\]/.test(p));
     assert(/\['conversas', /.test(app) && /\['conversas_texto', /.test(app));
   });
