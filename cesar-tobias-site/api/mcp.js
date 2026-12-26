@@ -26,8 +26,8 @@ const INSTRUCOES =
   'Banco de jurisprudência do escritório César Tobias (Macapá/AP). Use para achar precedentes e acórdãos que ' +
   'sustentem uma tese ao escrever peças. Pesquise pela TESE ou pelo tema jurídico, nunca pelo nome do cliente ou ' +
   'por dados do caso. Bases: precedentes qualificados (STF, STJ, TST, TNU, TRF1, TRT8, TJAP; súmulas, OJs e PNs do ' +
-  'TST); acórdãos do STJ (últimos 12 meses), TJAP (desde mar/2025, inclui Turmas Recursais), TNU (desde 2017) e ' +
-  'TRT8 (desde jan/2025). Fluxo sugerido: contar_por_tribunal para ver onde há resultado; pesquisar_acordaos ou ' +
+  'TST); acórdãos do STJ (últimos 12 meses), TJAP (desde mar/2025, inclui Turmas Recursais), TNU (desde 2017), ' +
+  'TRT8 (desde jan/2025) e TRF1 (só previdenciário do 2º grau, últimos 6 meses). Fluxo sugerido: contar_por_tribunal para ver onde há resultado; pesquisar_acordaos ou ' +
   'pesquisar_precedentes no tribunal que interessa; ler_julgado para a ementa inteira antes de citar. Só cite o que ' +
   'veio do banco, com o link da fonte. O campo "resultado" é estimativa por regra de texto: confira no inteiro teor.';
 
@@ -60,7 +60,8 @@ const FERRAMENTAS = [
     title: 'Pesquisar acórdãos',
     description: 'Lista acórdãos de um tribunal (20 por página), com ementa resumida, órgão, relator, data, resultado ' +
       'estimado e link. STJ: últimos 12 meses. TJAP: desde mar/2025, data da publicação no DJEN; inclui Turmas ' +
-      'Recursais do JEC. TNU: desde 2017. TRT8: desde jan/2025, data de assinatura.',
+      'Recursais do JEC. TNU: desde 2017. TRT8: desde jan/2025, data de assinatura. TRF1: só acórdãos ' +
+      'previdenciários do 2º grau, últimos 6 meses, data da publicação no DJEN.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -68,7 +69,8 @@ const FERRAMENTAS = [
         tribunal: { type: 'string', enum: pesquisa.TRIBUNAIS_ACORDAO, description: 'Tribunal dos acórdãos.' },
         orgao: {
           type: 'string',
-          enum: [].concat(pesquisa.ORGAOS_ACORDAO, pesquisa.ORGAOS_TJAP, pesquisa.ORGAOS_TRT8),
+          enum: [].concat(pesquisa.ORGAOS_ACORDAO, pesquisa.ORGAOS_TJAP, pesquisa.ORGAOS_TRT8,
+            pesquisa.ORGAOS_TRF1.filter((o) => pesquisa.ORGAOS_TRT8.indexOf(o) === -1)),
           description: 'Órgão julgador (opcional). STJ: seções e turmas; TJAP: "Câmara Única", "Turma Recursal"...; ' +
             'TRT8: turmas e seções. Não vale para a TNU.',
         },

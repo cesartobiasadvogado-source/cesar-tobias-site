@@ -223,7 +223,7 @@
           gateError.textContent = resultado.corpo.erro || 'Não foi possível enviar o código.';
           return;
         }
-        gateMsg.textContent = 'Código enviado no seu WhatsApp!';
+        gateMsg.textContent = 'Se este número estiver cadastrado, o código chega no seu WhatsApp. Não chegou? Fale com o escritório.';
         passoTelefone.classList.add('hidden');
         passoCodigo.classList.remove('hidden');
       })

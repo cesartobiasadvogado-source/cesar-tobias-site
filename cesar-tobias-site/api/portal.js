@@ -8,6 +8,13 @@ function obterToken(req) {
   return (req.query && req.query.token) || '';
 }
 
+// Endereco do visitante (a Vercel escreve o primeiro valor de x-forwarded-for): a Lambda limita pedidos de codigo por ele.
+function obterIp(req) {
+  const encaminhado = req.headers['x-forwarded-for'];
+  if (encaminhado) return String(encaminhado).split(',')[0].trim();
+  return (req.socket && req.socket.remoteAddress) || '';
+}
+
 module.exports = async (req, res) => {
   const segredoLambda = process.env.DASHBOARD_SECRET;
   if (!segredoLambda) {
@@ -28,7 +35,8 @@ module.exports = async (req, res) => {
     const telefone = corpo.telefone || '';
     try {
       const resposta = await fetch(
-        base + '?action=portal_solicitar_codigo&telefone=' + encodeURIComponent(telefone) + segredoQS
+        base + '?action=portal_solicitar_codigo&telefone=' + encodeURIComponent(telefone) +
+        '&ip=' + encodeURIComponent(obterIp(req)) + segredoQS
       );
       const dados = await resposta.json();
       res.status(resposta.status).json(dados);
