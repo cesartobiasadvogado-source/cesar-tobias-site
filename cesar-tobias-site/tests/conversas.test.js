@@ -9,7 +9,7 @@ const ler = n => fs.readFileSync(path.join(raiz, n), 'utf8').replace(/\r\n/g, '\
 const fonte = ler('conversas.js');
 const trecho = n => { const a = fonte.indexOf('// ' + n + ':inicio'), b = fonte.indexOf('// ' + n + ':fim'); assert(a > 0 && b > a, n); return fonte.slice(a, b); };
 const { intervalo, RITMO } = new Function(trecho('RITMO') + 'return { intervalo, RITMO };')();
-const { esc, textoHtml, mencoesDoTexto } = new Function(trecho('TEXTO') + 'return { esc, textoHtml, mencoesDoTexto };')();
+const { esc, textoHtml, mencoesDoTexto, quemLeu } = new Function(trecho('TEXTO') + 'return { esc, textoHtml, mencoesDoTexto, quemLeu };')();
 
 let falhas = 0;
 async function t(nome, fn) { try { await fn(); console.log('ok  ' + nome); } catch (e) { falhas++; console.log('FALHA ' + nome + ': ' + e.message); } }
@@ -102,7 +102,7 @@ function criar(guardado) {
   await t('no navegador ficam so passe, numero e contadores; sair apaga', async () => {
     const r = criar(); r.iniciar(); await r.passar(MIN);
     assert.deepStrictEqual(Object.keys(r.guarda), ['painel_chat']);
-    assert.deepStrictEqual(Object.keys(JSON.parse(r.guarda.painel_chat)).sort(), ['contadores', 'disponivel', 'em', 'marcador', 'passe', 'quem', 'validoAte']);
+    assert.deepStrictEqual(Object.keys(JSON.parse(r.guarda.painel_chat)).sort(), ['contadores', 'disponivel', 'em', 'marcador', 'passe', 'quem', 'silenciadas', 'validoAte']);
     r.ui.encerrar();
     assert.deepStrictEqual(r.guarda, {});
     const antes = r.consultas.length;
@@ -129,6 +129,22 @@ function criar(guardado) {
     assert(textoHtml('@<b>x', ['<b>x']).includes('<b class="conv-mencao">@&lt;b&gt;x</b>'));
   });
 
+  await t('tracos de lida: so quando todos que contam leram; quem entrou depois nao conta', () => {
+    const m = { id: 10, criada_em: '2026-12-26T12:00:00+00:00' }, p = (lida_ate, extra) => Object.assign({ nome: 'x', lida_ate, conta: true, desde: null }, extra);
+    assert.strictEqual(quemLeu(m, [p(10), p(12)]).todos, true);
+    assert.strictEqual(quemLeu(m, [p(10), p(9)]).todos, false);
+    assert.strictEqual(quemLeu(m, []).todos, false);
+    assert.strictEqual(quemLeu(m, [p(10), p(0, { desde: '2026-12-26T10:00:00-03:00' })]).todos, true);
+    const r = quemLeu(m, [p(10, { conta: false }), p(0, { conta: false }), p(3)]);
+    assert.deepStrictEqual([r.leram.length, r.faltam.length, r.todos], [1, 1, false]);
+  });
+
+  await t('reacoes da tela cabem no limite do proxy', () => {
+    const lista = fonte.match(/var REACOES = \[([^\]]+)\]/)[1].split(',').map(x => x.trim().slice(1, -1));
+    assert.strictEqual(lista.length, 8);
+    lista.forEach(e => assert(e.length <= 8, e));
+  });
+
   await t('proxy: so POST, operacoes e campos conhecidos; o marcador vai sem a sessao', async () => {
     const chamadas = [], fetchReal = globalThis.fetch;
     process.env.DASHBOARD_SECRET = process.env.DASHBOARD_SECRET || 'teste';
@@ -152,6 +168,13 @@ function criar(guardado) {
       assert.deepStrictEqual(Object.keys(chamadas[1].corpo).sort(), ['conversa_id', 'mencoes', 'op', 'pedido_id', 'texto']);
       assert.strictEqual(chamadas[1].corpo.texto.length, 4001);
       assert.deepStrictEqual(chamadas[1].corpo.mencoes, [1, 4]);
+      await chamar({ op: 'ajustar', conversa_id: 3, fixada: true, silenciada: 'sim' });
+      assert.deepStrictEqual(chamadas[2].corpo, { op: 'ajustar', conversa_id: 3, fixada: true });
+      await chamar({ op: 'buscar', termo: 'b'.repeat(500) });
+      assert.strictEqual(chamadas[3].corpo.termo.length, 101);
+      assert(!chamadas[3].url.includes('bbb'), 'o termo da busca nao pode ir no endereco');
+      await chamar({ op: 'reagir', mensagem_id: 4, emoji: '❤️' });
+      assert.deepStrictEqual(chamadas[4].corpo, { op: 'reagir', mensagem_id: 4, emoji: '❤️' });
     } finally { globalThis.fetch = fetchReal; }
   });
 
