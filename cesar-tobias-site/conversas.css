@@ -5,6 +5,8 @@
   background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .conversas-lista { border-right: 1px solid var(--line); overflow-y: auto; overscroll-behavior: contain; padding: 0 8px 12px; }
 .conversas-titulo { font-size: 17px; font-weight: 600; color: var(--ink); margin: 0; padding: 16px 10px 10px; }
+.conversas-busca { padding: 0 10px 8px; }
+.conversas-busca input { width: 100%; box-sizing: border-box; height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font-family: inherit; font-size: 14px; }
 .conversas-grupo { font-size: 12px; font-weight: 600; color: var(--ink-faint); margin: 14px 10px 4px; }
 .conversas-itens ul { list-style: none; margin: 0; padding: 0; }
 .conversas-item { display: flex; align-items: center; gap: 11px; width: 100%; box-sizing: border-box; min-height: 60px; padding: 8px 10px; border: 0; border-radius: 8px; background: none;
@@ -23,6 +25,10 @@
 .conversas-fim { flex: none; align-self: flex-start; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; padding-top: 2px; }
 .conversas-fim time { font-size: 12px; color: var(--ink-faint); }
 .conversas-selo { min-width: 20px; height: 20px; box-sizing: border-box; padding: 0 6px; border-radius: 999px; background: var(--accent-fill); color: var(--on-accent-fill); font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+.conversas-selo.quieto { background: var(--ink-faint); }
+.conversas-marcas { display: flex; gap: 4px; color: var(--ink-faint); }
+.conversas-marcas svg { display: block; width: 14px; height: 14px; }
+.conversas-achada .conversas-trecho { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .conversas-lado { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--surface); }
 .conversas-escolha { margin: auto; }
 
@@ -30,7 +36,7 @@
 .conv-vazio { margin: 0; padding: 28px 20px; text-align: center; font-size: 14px; color: var(--ink-faint); }
 .conv-vazio button, .conv-meta button, .conv-cancelar { border: 0; background: none; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
 .conv-topo { display: flex; align-items: center; gap: 6px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
-.conv-titulo-caixa { min-width: 0; }
+.conv-titulo-caixa { flex: 1; min-width: 0; }
 .conv-titulo { margin: 0; font-size: 15.5px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; outline: none; }
 .conv-sub { margin: 2px 0 0; font-size: 12.5px; color: var(--ink-faint); }
 .conv-sub a { color: var(--accent); }
@@ -47,6 +53,19 @@
 .conv-msg.minha { align-self: flex-end; flex-direction: row-reverse; }
 .conv-balao { min-width: 0; padding: 7px 12px 6px; border-radius: 8px; background: var(--surface-sunken); color: var(--ink); }
 .conv-msg.minha .conv-balao { background: var(--accent-soft); }
+.conv-msg.destaque .conv-balao { outline: 2px solid var(--accent); outline-offset: 1px; }
+.conv-encaminhada { display: flex; align-items: center; gap: 4px; font-size: 12px; font-style: italic; color: var(--ink-soft); }
+.conv-encaminhada svg { width: 14px; height: 14px; }
+.conv-citacao { display: block; width: 100%; box-sizing: border-box; margin: 2px 0 5px; padding: 5px 10px; border: 0; border-left: 3px solid var(--accent); border-radius: 4px; background: var(--surface); color: var(--ink-soft); font: inherit; font-size: 13px; text-align: left; }
+button.conv-citacao { cursor: pointer; }
+.conv-citacao b { display: block; font-weight: 600; color: var(--accent); }
+.conv-citacao span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.conv-reacoes { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 2px; }
+.conv-reacoes button { min-height: 26px; padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.conv-reacoes button.minha { border-color: var(--accent); background: var(--accent-soft); }
+.conv-tracos { display: inline-flex; color: var(--ink-faint); }
+.conv-tracos.lida { color: var(--accent); }
+.conv-tracos svg { width: 17px; height: 17px; }
 .conv-autor { font-size: 12.5px; font-weight: 600; color: var(--ink-soft); margin-bottom: 1px; }
 .conv-texto { font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .conv-texto a { color: var(--accent); }
@@ -63,6 +82,11 @@
 .conv-menu { position: absolute; z-index: 3; top: 100%; left: 0; min-width: 140px; padding: 5px; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 28px rgba(0,0,0,.2); }
 .conv-msg.minha .conv-menu { left: auto; right: 0; }
 .conv-menu button { padding: 9px 12px; border: 0; border-radius: 4px; background: none; color: var(--ink); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.conv-menu { box-sizing: border-box; overflow-y: auto; }
+.conv-menu p { margin: 4px 12px 6px; font-size: 12px; line-height: 1.4; color: var(--ink-faint); }
+.conv-opcoes .conv-menu { left: auto; right: 0; width: 220px; }
+.conv-menu .conv-reagir { display: grid; grid-template-columns: repeat(4, 1fr); flex: none; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.conv-menu .conv-reagir button { padding: 6px; font-size: 19px; line-height: 1.2; text-align: center; }
 .conv-menu button:hover { background: var(--surface-sunken); }
 .conv-menu [data-acao="apagar"] { color: var(--crit); }
 .conv-novas { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); min-height: 36px; padding: 6px 16px; border: 0; border-radius: 4px; background: var(--accent-fill); color: var(--on-accent-fill); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.2); }
@@ -72,13 +96,34 @@
 .conv-enviar { flex: none; width: 44px; height: 42px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 4px; background: var(--accent-fill); color: var(--on-accent-fill); cursor: pointer; }
 .conv-enviar:disabled { opacity: .6; }
 .conv-enviar svg { width: 20px; height: 20px; }
-.conv-editando { display: flex; justify-content: space-between; margin-bottom: 7px; font-size: 13px; color: var(--ink-soft); }
+.conv-emoji-botao { flex: none; width: 38px; height: 42px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: none; color: var(--ink-soft); cursor: pointer; }
+.conv-emoji-botao:hover { background: var(--surface-sunken); color: var(--ink); }
+.conv-emoji-botao svg { width: 22px; height: 22px; }
+.conv-emojis { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); max-height: 170px; margin-bottom: 8px; padding: 6px; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.conv-emojis button { height: 38px; padding: 0; border: 0; border-radius: 4px; background: none; font-size: 20px; cursor: pointer; }
+.conv-emojis button:hover { background: var(--surface-sunken); }
+.conv-editando span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conv-cancelar { flex: none; }
+.conv-editando { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 7px; font-size: 13px; color: var(--ink-soft); }
 .conv-contagem { margin: 5px 2px 0; font-size: 12px; color: var(--ink-faint); }
 .conv-encerrada { margin: 0; padding: 6px 4px; font-size: 13.5px; color: var(--ink-soft); }
 .conv-erro { margin: 0 0 8px; font-size: 13px; color: var(--crit); }
 .conv-sugestoes { position: absolute; z-index: 4; left: 14px; bottom: 100%; min-width: 220px; max-width: calc(100% - 28px); margin: 0 0 4px; padding: 5px; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 28px rgba(0,0,0,.2); }
 .conv-sugestoes li { padding: 9px 12px; border-radius: 4px; font-size: 14px; color: var(--ink); cursor: pointer; }
 .conv-sugestoes li[aria-selected="true"] { background: var(--accent-soft); }
+
+.conv-janela-corpo { padding: 14px 20px 20px; overflow-y: auto; }
+.conv-janela-corpo > .aviso-tenant { margin: 0 0 10px; }
+.conv-janela-corpo h3 { margin: 10px 0 4px; font-size: 13px; font-weight: 600; color: var(--ink-soft); }
+.conv-janela-corpo ul { margin: 0; padding: 0; list-style: none; }
+.conv-janela-corpo li { padding: 6px 0; font-size: 14px; color: var(--ink); }
+.conv-destinos { max-height: min(46vh, 380px); overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; }
+.conv-destinos label { display: flex; align-items: center; gap: 11px; min-height: 44px; box-sizing: border-box; padding: 6px 12px; font-size: 14px; color: var(--ink); cursor: pointer; }
+.conv-destinos label.hidden { display: none; }
+.conv-destinos label + label { border-top: 1px solid var(--line); }
+.conv-destinos input { flex: none; width: 18px; height: 18px; margin: 0; }
+.conv-destinos span { min-width: 0; overflow-wrap: anywhere; }
+.conv-destinos small { display: block; font-size: 12px; color: var(--ink-faint); }
 
 /* aba da ficha do processo */
 #procficha-conversa { display: flex; flex-direction: column; height: min(560px, 70vh); height: min(560px, 70dvh); min-height: 340px; }
@@ -95,8 +140,8 @@
 
 /* computador: as opcoes da mensagem aparecem ao passar o mouse ou com o teclado */
 @media (hover: hover) and (pointer: fine) {
-  .conv-mais { opacity: 0; }
-  .conv-msg:hover .conv-mais, .conv-mais:focus-visible, .conv-mais[aria-expanded="true"] { opacity: 1; }
+  .conv-msg .conv-mais { opacity: 0; }
+  .conv-msg:hover .conv-mais, .conv-msg .conv-mais:focus-visible, .conv-msg .conv-mais[aria-expanded="true"] { opacity: 1; }
 }
 @media (max-width: 1024px), (pointer: coarse) {
   .conv-mais { width: 44px; height: 44px; }
@@ -105,6 +150,9 @@
   .conv-meta button, .conv-cancelar, .conv-vazio button { min-height: 44px; padding: 0 6px; }
   .conv-linha textarea, .conv-tarefa-form :is(textarea, select, input) { font-size: 16px; }
   .conv-linha textarea, .conv-enviar { min-height: 44px; }
+  .conversas-busca input { height: 44px; font-size: 16px; }
+  .conv-reacoes button { min-height: 32px; padding: 3px 10px; font-size: 14px; }
+  .conv-emoji-botao, .conv-emojis { display: none; }      /* o teclado do aparelho ja tem emojis */
   .conv-texto { font-size: 15px; }
 }
 @media (min-width: 641px) and (max-width: 1024px) {
