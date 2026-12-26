@@ -6,12 +6,13 @@
   var MAX_PARCELAS = 60;
   var GRUPOS = { vencidas: 'Vencidas', hoje: 'Vencem hoje', proximas: 'Próximos 30 dias', sem_data: 'Sem data' };
   var parcelas = 1, pedido = '', enviando = false;
-  var podeBaixar = false, dados = null, tipo = 'receber', atual = null, pedidoBaixa = '', leitura = 0;
+  var podeBaixar = false, dados = null, totais = null, tipo = 'receber', atual = null, pedidoBaixa = '', leitura = 0;
   function el(id) { return document.getElementById(id); }
 
   function mostrar(tela) {
     ['abrindo', 'tela-chave', 'tela-gasto', 'tela-pronto', 'tela-sem-baixa', 'tela-baixas', 'tela-baixa'].forEach(function (id) { el(id).hidden = id !== tela; });
     var fora = tela === 'abrindo' || tela === 'tela-chave', gasto = tela === 'tela-gasto' || tela === 'tela-pronto';
+    el('resumo').hidden = !gasto || !totais;
     el('titulo').hidden = !fora; el('abas').hidden = fora;
     el('aba-gasto').setAttribute('aria-pressed', String(gasto)); el('aba-baixas').setAttribute('aria-pressed', String(!gasto));
   }
@@ -76,7 +77,7 @@
       if (r.status === 401) { pedirChave(/^Cole/.test(r.dados.mensagem || '') ? '' : r.dados.mensagem); return; }
       if (r.status !== 200) avisar(r.dados.mensagem || 'Não foi possível abrir agora.');
       podeBaixar = r.dados.pode_baixar === true; dados = null; contarVencidas();
-      receberCartoes(r.dados); limpar(); mostrar('tela-gasto');
+      guardarTotais(r.dados.resumo); receberCartoes(r.dados); limpar(); mostrar('tela-gasto');
       if (podeBaixar) lerBaixas().catch(function () {});      // so para mostrar quantas venceram, ao lado de "Baixas"
     }).catch(function () {
       receberCartoes({ mensagem: 'Sem internet: a lista de cartões não carregou. Feche e abra de novo.' });
@@ -126,6 +127,7 @@
       avisar(r.dados.mensagem, repetido ? 'atencao' : 'bom');
       // gasto igual ha menos de 2 minutos: nada foi gravado, o formulario continua para mudar a descricao
       if (repetido && r.dados.total_mes === null) return;
+      if (r.dados.resumo) guardarTotais(r.dados.resumo);
       limpar(); mostrar('tela-pronto');
     }).catch(function () {
       avisar('A resposta não chegou. Toque em Lançar de novo: se já entrou, não será lançado duas vezes.', 'atencao');
@@ -143,6 +145,25 @@
   function dia(iso) { var p = String(iso || '').split('-'); return p[2] + '/' + p[1] + '/' + p[0].slice(2); }
   function novo(tag, classe, texto) { var n = document.createElement(tag); if (classe) n.className = classe; if (texto) n.textContent = texto; return n; }
   function botao(texto, nome, aoTocar) { var b = novo('button', '', texto); b.type = 'button'; b.setAttribute('aria-label', nome); b.addEventListener('click', aoTocar); return b; }
+
+  // totais do gasto pessoal, no topo da aba Gasto; sem eles (falha na soma) a tela segue igual, so sem o quadro
+  function guardarTotais(t) {
+    var quadro = el('resumo'), lista, mais;
+    totais = t && typeof t.total === 'number' ? t : null;
+    quadro.textContent = '';
+    if (!totais) return;
+    quadro.appendChild(novo('small', '', 'Seus gastos de ' + t.mes));
+    quadro.appendChild(novo('b', '', 'R$\u00a0' + dinheiro(t.total)));
+    lista = novo('dl');
+    function linha(nome, valor) { lista.appendChild(novo('dt', '', nome)); lista.appendChild(novo('dd', '', 'R$\u00a0' + dinheiro(valor))); }
+    (t.categorias || []).forEach(function (c) { linha(c.categoria, c.total); });
+    if (t.total_anterior > 0) linha('Em ' + t.mes_anterior, t.total_anterior);
+    if (t.ano > t.total) linha('No ano, até agora', t.ano);
+    if (t.futuro > 0) linha('Parcelas dos próximos meses', t.futuro);
+    if (!lista.childNodes.length) return;
+    mais = novo('details'); mais.appendChild(novo('summary', '', 'Ver por categoria e no ano')); mais.appendChild(lista);
+    quadro.appendChild(mais);
+  }
 
   function contarVencidas() {
     var n = 0;

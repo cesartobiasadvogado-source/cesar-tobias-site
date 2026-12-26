@@ -2028,3 +2028,20 @@ td > input[type="time"] { padding: 7px 10px; border: 1px solid var(--line); bord
   .modal-overlay > .modal-drill-caixa:not(.conteudo-player-caixa) > .modal-drill-cabecalho { flex: none; }
   .modal-overlay > .modal-drill-caixa:not(.conteudo-player-caixa) > :not(.modal-drill-cabecalho):not(.modal-drill-busca) { max-height: none !important; min-height: 0; flex: 0 1 auto; overflow-y: auto; overscroll-behavior: contain; }
 }
+/* Financeiro > Gastos: totais do mes, do ano e a soma geral */
+.gastos-totais { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(225px, 100%), 1fr)); gap: 12px; margin-bottom: 14px; }
+.gastos-totais .stat-card { min-width: 0; padding: 16px 18px; }
+.gastos-totais .stat-value { font-size: 23px; white-space: nowrap; }
+.gastos-totais .stat-value.money::before { font-size: 15px; }
+.gastos-totais .stat-label { line-height: 1.4; }
+.gastos-geral { padding-top: 14px; border-top: 1px solid var(--line); }
+.gastos-mes-nav { display: inline-flex; gap: 8px; align-items: center; }
+.gastos-categoria { width: 170px; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) {
+  .gastos-totais { gap: 8px; }
+  .gastos-totais .stat-card { padding: 8px 14px 12px; }
+  .gastos-mes-nav { display: flex; flex: 1 1 100%; }
+  .gastos-mes-nav > button { flex: 0 0 48px !important; }
+  .gastos-mes-nav > input { flex: 1 1 0; min-width: 0; }
+  .gastos-categoria { width: 96px; }
+}
