@@ -635,6 +635,7 @@ module.exports = async (req, res) => {
     conteudo_criar: 'Erro de conexao ao salvar o conteudo.',
     conteudo_atualizar: 'Erro de conexao ao atualizar o conteudo.',
     conteudo_excluir: 'Erro de conexao ao excluir o conteudo.',
+    conteudo_gerar_roteiro: 'Não foi possível criar as falas agora. A ideia continua guardada.',
   };
   if (acoesConteudoPost[acao]) {
     if (req.method !== 'POST') {
