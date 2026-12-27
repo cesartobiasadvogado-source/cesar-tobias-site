@@ -1,6 +1,7 @@
 /* Aba "Notícias": destaques e lista das notícias do direito, lidas de /api/noticias.
    O clique abre a matéria original. "Salvar" guarda neste navegador (como as pesquisas salvas da Jurisprudência);
-   "Levar para Conteúdo" cria uma ideia na aba Conteúdo e só aparece para quem tem a permissão de marketing.
+   "Levar para Conteúdo" cria uma ideia na aba Conteúdo e só aparece para quem tem a permissão de marketing. Quem diz se a
+   notícia já foi levada é a própria lista de Conteúdo: excluir lá libera o botão aqui. O navegador só guarda o número da ideia.
    O texto vem de fora: tudo passa por esc() e o link só entra se for https. */
 (function () {
   'use strict';
@@ -11,7 +12,8 @@
     ['inss', 'INSS'], ['previdencia', 'Ministério da Previdência'], ['trabalho', 'Ministério do Trabalho'], ['senado', 'Senado Federal'],
     ['stj', 'STJ'], ['trt8', 'TRT8'], ['tst', 'TST']];
   var opcoes = {}, raiz = null, pedido = 0;
-  var estado = { aba: 'previdenciario', q: '', fonte: '', periodo: '90', pagina: 1, itens: [], destaques: [], fontes: [], temMais: false };
+  var estado = { aba: 'previdenciario', q: '', fonte: '', periodo: '90', pagina: 1, itens: [], destaques: [], fontes: [], temMais: false,
+    conteudos: null, conteudosCompletos: false, ocupadas: {} }, mudancas = 0;
 
   function esc(v) {
     return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -41,6 +43,45 @@
     return salvou ? 'Notícia salva neste navegador.' : 'Notícia retirada das salvas.';
   }
 
+  // Versões antigas guardavam só o link, sem o número da ideia.
+  function levadas() {
+    return lerGuardado(CHAVE_LEVADAS).map(function (v) { return typeof v === 'string' ? { link: v } : v; })
+      .filter(function (v) { return v && typeof v === 'object' && linkSeguro(v.link); });
+  }
+  function temLink(c, link) { return String(c.roteiro || '').split(/\s+/).indexOf(link) !== -1; }
+  function tituloDaIdeia(n) { return String(n.titulo).slice(0, 200).trim(); }
+
+  // A ideia criada a partir da notícia, ou null. Sem a lista de Conteúdo (ainda carregando ou fora do ar), vale o que o navegador lembra.
+  function ideiaLevada(n) {
+    var local = levadas().find(function (v) { return v.link === n.link; });
+    var lista = estado.conteudos || [];
+    return (local && local.id && lista.find(function (c) { return String(c.id) === String(local.id); })) ||
+      lista.find(function (c) { return temLink(c, n.link); }) ||
+      // "Virar roteiro" troca o texto e pode tirar o link; o título continua
+      lista.find(function (c) { return String(c.titulo || '').trim() === tituloDaIdeia(n); }) ||
+      (local && !(estado.conteudos && estado.conteudosCompletos) ? { id: local.id || null } : null);
+  }
+
+  function lembrarLevada(link, id) {
+    guardar(CHAVE_LEVADAS, (id === undefined ? [] : [{ link: link, id: id }])
+      .concat(levadas().filter(function (v) { return v.link !== link; })).slice(0, 500));
+  }
+
+  function conferirConteudo() {
+    if (!opcoes.conteudo) return Promise.resolve();
+    var antes = mudancas;
+    return opcoes.conteudo.listar().then(function (r) {
+      if (antes !== mudancas) return conferirConteudo(); // levou ou desfez no meio: esta lista já está velha
+      estado.conteudos = r.conteudos || []; estado.conteudosCompletos = !!r.completa;
+      if (r.completa) {
+        guardar(CHAVE_LEVADAS, levadas().filter(function (v) {
+          return estado.conteudos.some(function (c) { return (v.id && String(c.id) === String(v.id)) || temLink(c, v.link); });
+        }));
+      }
+      marcarTodas();
+    });
+  }
+
   // "2026-12-24T10:06" (já no horário de Belém) -> "Hoje, 10h06", "Ontem", "22/12/2026"
   function dataLegivel(v, temHora, agora) {
     var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(v || ''));
@@ -56,7 +97,7 @@
   function htmlNoticia(n, destaque) {
     var link = linkSeguro(n.link);
     if (!link) return '';
-    var salva = estaSalva(n), levada = lerGuardado(CHAVE_LEVADAS).indexOf(link) !== -1;
+    var salva = estaSalva(n);
     var areas = (n.areas || []).map(function (a) { return NOME_AREA[a]; }).filter(Boolean).join(' e ') || 'Outras áreas';
     var fontes = (n.fontes || []).length;
     var chips = etiqueta(n) + (fontes > 1 ? '<span class="chip neutral">Saiu em ' + fontes + ' fontes</span>' : '');
@@ -67,9 +108,17 @@
       '<p class="nt-meta">' + [esc(n.fonte), esc(dataLegivel(n.publicado_em, n.tem_hora)), esc(areas)].filter(Boolean).join(' · ') + '</p>' +
       '<div class="nt-acoes">' +
         '<button type="button" class="nt-botao nt-salvar" aria-pressed="' + (salva ? 'true' : 'false') + '">' + (salva ? 'Salva ✓' : 'Salvar') + '</button>' +
-        (opcoes.levarParaConteudo ? '<button type="button" class="nt-botao nt-levar"' + (levada ? ' disabled' : '') + '>' +
-          (levada ? 'Já está em Conteúdo' : 'Levar para Conteúdo') + '</button>' : '') +
+        (opcoes.conteudo ? '<span class="nt-conteudo">' + htmlConteudo(n) + '</span>' : '') +
       '</div></article>';
+  }
+
+  function htmlConteudo(n) {
+    var ocupada = estado.ocupadas[n.link], ideia = ideiaLevada(n);
+    if (ocupada) return '<button type="button" class="nt-botao" disabled>' + esc(ocupada) + '</button>';
+    if (!ideia) return '<button type="button" class="nt-botao nt-levar">Levar para Conteúdo</button>';
+    // Depois que sai de Ideias (já tem roteiro ou vídeo), só se apaga pela aba Conteúdo.
+    return '<button type="button" class="nt-botao" disabled>Já está em Conteúdo</button>' +
+      (ideia.id && (!ideia.status || ideia.status === 'ideia') ? '<button type="button" class="nt-botao nt-desfazer" aria-label="Desfazer: tirar de Conteúdo">Desfazer</button>' : '');
   }
 
   // Só o administrador vê: fontes que falharam na última coleta e coleta parada.
@@ -185,26 +234,75 @@
       if (estado.aba === 'salvas') desenhar(); else { marcarBotoes(n); desenharAbas(); }
       avisar(texto);
     } else if (botao.classList.contains('nt-levar')) {
-      botao.disabled = true; botao.textContent = 'Levando…';
-      opcoes.levarParaConteudo(ideiaDaNoticia(n)).then(function () {
-        guardar(CHAVE_LEVADAS, [n.link].concat(lerGuardado(CHAVE_LEVADAS)).slice(0, 500));
-        marcarBotoes(n);
-        avisar('Ideia criada na aba Conteúdo, com o link da notícia no roteiro.');
-      }).catch(function (e) {
-        marcarBotoes(n);
-        avisar((e && e.message) || 'Não foi possível levar para Conteúdo agora.');
-      });
+      levar(n);
+    } else if (botao.classList.contains('nt-desfazer')) {
+      desfazer(n);
     }
+  }
+
+  function ocupar(n, texto) {
+    avisar('');
+    if (texto) estado.ocupadas[n.link] = texto; else delete estado.ocupadas[n.link];
+    marcarBotoes(n);
+  }
+  function terminar(n, texto) { ocupar(n, null); avisar(texto); }
+
+  function levar(n) {
+    var ideia = ideiaDaNoticia(n);
+    mudancas++; ocupar(n, 'Levando…');
+    return opcoes.conteudo.criar(ideia).then(function (r) {
+      mudancas++;
+      var id = (r && r.id) || null;
+      lembrarLevada(n.link, id);
+      if (estado.conteudos) estado.conteudos.push(Object.assign({ id: id }, ideia));
+      terminar(n, 'Ideia criada na aba Conteúdo, com o link da notícia no roteiro.');
+    }).catch(function (e) { terminar(n, (e && e.message) || 'Não foi possível levar para Conteúdo agora.'); });
+  }
+
+  // Confere a ideia de novo antes de apagar: ela pode ter sido mudada ou excluída em outra aba ou por outra pessoa.
+  function desfazer(n) {
+    ocupar(n, 'Desfazendo…');
+    return conferirConteudo().then(function () {
+      var c = ideiaLevada(n);
+      if (!c || !c.id) return 'Essa ideia já não estava em Conteúdo.';
+      if (c.status !== 'ideia') return 'Essa ideia já avançou em Conteúdo. Para apagar, use Excluir na aba Conteúdo.';
+      var original = ideiaDaNoticia(n);
+      var mexida = String(c.roteiro || '').trim() !== original.roteiro.trim() || String(c.titulo || '').trim() !== tituloDaIdeia(n) ||
+        !!(c.observacao || c.data_gravar || c.data_postagem);
+      return Promise.resolve(!mexida || opcoes.conteudo.confirmar('Essa ideia foi alterada em Conteúdo. Se desfizer, ela será excluída com as alterações.')).then(function (ok) {
+        if (!ok) return '';
+        mudancas++;
+        return opcoes.conteudo.excluir(c.id).then(function () {
+          mudancas++;
+          lembrarLevada(n.link);
+          estado.conteudos = estado.conteudos.filter(function (x) { return x !== c; });
+          return 'Ideia retirada de Conteúdo.';
+        });
+      });
+    }).then(function (texto) { terminar(n, texto); }, function (e) {
+      terminar(n, (e && e.name !== 'TypeError' && e.message) || 'Não foi possível desfazer agora. Tente de novo.');
+    });
   }
 
   // A mesma notícia pode estar nos destaques e na lista: atualiza os dois cartões sem redesenhar nem perder o lugar.
   function marcarBotoes(n) {
-    var salva = estaSalva(n), levada = lerGuardado(CHAVE_LEVADAS).indexOf(n.link) !== -1;
+    var salva = estaSalva(n);
     raiz.querySelectorAll('.nt-item').forEach(function (c) {
       if (c.getAttribute('data-link') !== n.link) return;
-      var s = c.querySelector('.nt-salvar'), l = c.querySelector('.nt-levar');
+      var s = c.querySelector('.nt-salvar'), l = c.querySelector('.nt-conteudo');
       s.textContent = salva ? 'Salva ✓' : 'Salvar'; s.setAttribute('aria-pressed', salva ? 'true' : 'false');
-      if (l) { l.disabled = levada; l.textContent = levada ? 'Já está em Conteúdo' : 'Levar para Conteúdo'; }
+      if (l) {
+        var html = htmlConteudo(n);
+        if (l.getAttribute('data-html') !== html) { l.innerHTML = html; l.setAttribute('data-html', html); }
+      }
+    });
+  }
+  function marcarTodas() {
+    var vistos = {};
+    raiz.querySelectorAll('.nt-item').forEach(function (c) {
+      var link = c.getAttribute('data-link'), n = !vistos[link] && noticiaDoLink(link);
+      vistos[link] = 1;
+      if (n) marcarBotoes(n);
     });
   }
 
@@ -227,9 +325,17 @@
     pegar('nt-q').addEventListener('input', function () { if (!pegar('nt-q').value && estado.q) { estado.q = ''; carregar(); } });
     pegar('nt-fonte').addEventListener('change', function () { estado.fonte = pegar('nt-fonte').value; carregar(); });
     pegar('nt-periodo').addEventListener('change', function () { estado.periodo = pegar('nt-periodo').value; carregar(); });
+    if (opcoes.conteudo) {
+      var conferir = function () { conferirConteudo().catch(function () { /* fica valendo o que o navegador lembra */ }); };
+      conferir();
+      // voltou para esta tela depois de mexer em Conteúdo (outra aba do navegador ou botão Voltar)
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) conferir(); });
+      window.addEventListener('pageshow', function (ev) { if (ev.persisted) conferir(); });
+    }
     return carregar();
   }
 
   window.NoticiasUI = { montar: montar, _interno: { estado: estado, esc: esc, dataLegivel: dataLegivel, htmlNoticia: htmlNoticia, htmlSituacao: htmlSituacao,
-    alternarSalva: alternarSalva, salvas: salvas, ideiaDaNoticia: ideiaDaNoticia, opcoes: function (o) { opcoes = o; } } };
+    alternarSalva: alternarSalva, salvas: salvas, ideiaDaNoticia: ideiaDaNoticia,
+    levar: levar, desfazer: desfazer, conferirConteudo: conferirConteudo, opcoes: function (o, alvo) { opcoes = o; if (alvo) raiz = alvo; } } };
 })();
