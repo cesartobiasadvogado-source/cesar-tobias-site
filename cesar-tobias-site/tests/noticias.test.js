@@ -115,10 +115,76 @@ test('etiqueta so na prioridade alta', () => {
 test('Levar para Conteudo so para marketing, com fonte e link no roteiro', () => {
   const { ui } = tela();
   assert(!ui.htmlNoticia(N).includes('nt-levar'));
-  ui.opcoes({ levarParaConteudo() {} });
+  ui.opcoes({ conteudo: {} });
   assert(ui.htmlNoticia(N).includes('nt-levar'));
   const i = ui.ideiaDaNoticia(Object.assign({}, N, { titulo: 'a'.repeat(300) }));
   assert(i.titulo.length === 200 && i.status === 'ideia' && i.roteiro.includes('Fonte: ConJur (22/12/2026)\nhttps://conjur.com.br/a'));
+});
+
+// Conteudo de mentira: uma lista no "servidor" e os cartoes sem DOM.
+function comConteudo(lista, extra) {
+  const t = tela(), srv = { lista, perguntas: 0, resposta: true, completa: true, fora: false };
+  t.ui.opcoes({ conteudo: Object.assign({
+    listar: async () => { if (srv.fora) throw new Error('fora do ar'); return { conteudos: srv.lista.map((c) => Object.assign({}, c)), completa: srv.completa }; },
+    criar: async (i) => { srv.lista.push(Object.assign({ id: 7 }, i)); return { ok: true, id: 7 }; },
+    excluir: async (id) => { srv.lista = srv.lista.filter((c) => c.id !== id); return { ok: true }; },
+    confirmar: async () => { srv.perguntas++; return srv.resposta; },
+  }, extra) }, { querySelectorAll: () => [], querySelector: () => t.aviso });
+  t.aviso = {};
+  return Object.assign(t, { srv, levada: () => t.ui.htmlNoticia(N).includes('Já está em Conteúdo'), desfaz: () => t.ui.htmlNoticia(N).includes('nt-desfazer') });
+}
+
+test('levar e desfazer: a ideia some de Conteudo e o botao volta', async () => {
+  const t = comConteudo([]);
+  await t.ui.conferirConteudo();
+  await t.ui.levar(N);
+  assert(t.levada() && t.desfaz() && t.srv.lista.length === 1);
+  await t.ui.desfazer(N);
+  assert(!t.levada() && t.srv.lista.length === 0 && t.srv.perguntas === 0);
+  assert(t.ui.htmlNoticia(N).includes('Levar para Conteúdo'));
+});
+
+test('excluir em Conteudo devolve o botao, inclusive para marca antiga sem numero', async () => {
+  const t = comConteudo([]);
+  await t.ui.levar(N);
+  t.srv.lista = [];
+  await t.ui.conferirConteudo();
+  assert(!t.levada());
+  t.guardado.noticias_levadas = JSON.stringify([N.link]);
+  await t.ui.conferirConteudo();
+  assert(!t.levada() && t.guardado.noticias_levadas === '[]');
+});
+
+test('sem a lista, ou com ela cortada, vale o que o navegador lembra', async () => {
+  const t = comConteudo([]);
+  t.guardado.noticias_levadas = JSON.stringify([N.link]);
+  t.srv.fora = true;
+  await assert.rejects(t.ui.conferirConteudo());
+  assert(t.levada() && !t.desfaz());
+  t.srv.fora = false; t.srv.completa = false;
+  await t.ui.conferirConteudo();
+  assert(t.levada());
+});
+
+test('ideia alterada pede confirmacao; a que ja avancou nao se apaga por aqui', async () => {
+  const t = comConteudo([]);
+  await t.ui.levar(N);
+  t.srv.lista[0].observacao = 'gravar na sexta'; t.srv.resposta = false;
+  await t.ui.desfazer(N);
+  assert(t.srv.perguntas === 1 && t.srv.lista.length === 1 && t.levada());
+  t.srv.lista[0].status = 'para_gravar'; t.srv.lista[0].roteiro = 'falas novas, sem link';
+  await t.ui.desfazer(N);
+  assert(t.srv.lista.length === 1 && t.levada() && !t.desfaz() && /avançou/.test(t.aviso.textContent));
+});
+
+test('falha ao excluir mantem a ideia; link parecido nao conta como levada', async () => {
+  const t = comConteudo([], { excluir: async () => { throw new Error('caiu'); } });
+  await t.ui.levar(N);
+  await t.ui.desfazer(N);
+  assert(t.levada() && t.desfaz() && t.aviso.textContent === 'caiu');
+  const o = comConteudo([{ id: 1, titulo: 'outra', status: 'ideia', roteiro: N.link + 'bc' }]);
+  await o.ui.conferirConteudo();
+  assert(!o.levada());
 });
 
 test('salvar e tirar das salvas; dado estragado no navegador nao quebra', () => {
