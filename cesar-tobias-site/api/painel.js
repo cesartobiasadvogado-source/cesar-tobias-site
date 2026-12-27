@@ -372,7 +372,7 @@ module.exports = async (req, res) => {
   // Conversas da equipe. So passam a operacao e os campos conhecidos, sempre no corpo. O texto nao e registrado aqui.
   // 'marcador' (a consulta repetida) leva so o passe: a sessao nem segue para a Lambda.
   if (acao === 'chat') {
-    const OPERACOES_CHAT = ['marcador', 'entrar', 'conversas', 'mensagens', 'abrir_direta', 'abrir_processo', 'enviar', 'editar', 'apagar', 'lida', 'criar_tarefa', 'avisar', 'buscar', 'reagir', 'ajustar', 'preparar_arquivo', 'arquivo'];
+    const OPERACOES_CHAT = ['marcador', 'entrar', 'conversas', 'mensagens', 'abrir_direta', 'abrir_processo', 'enviar', 'editar', 'apagar', 'lida', 'criar_tarefa', 'avisar', 'buscar', 'reagir', 'ajustar', 'preparar_arquivo', 'arquivo', 'criar_grupo', 'mudar_grupo'];
     if (req.method !== 'POST' || OPERACOES_CHAT.indexOf(corpo.op) === -1) {
       res.status(400).json({ erro: 'Operacao invalida.' });
       return;
@@ -384,10 +384,10 @@ module.exports = async (req, res) => {
         if (Number.isSafeInteger(corpo[c]) && corpo[c] >= 0) envioChat[c] = corpo[c];
       });
       // um caractere alem do limite, para a Lambda recusar em vez de salvar cortado
-      Object.entries({ texto: 4001, termo: 101, emoji: 9, titulo: 301, pedido_id: 65, responsavel: 200, prioridade: 20, vencimento: 20 }).forEach(function (par) {
+      Object.entries({ texto: 4001, termo: 101, nome: 201, acao: 20, emoji: 9, titulo: 301, pedido_id: 65, responsavel: 200, prioridade: 20, vencimento: 20 }).forEach(function (par) {
         if (typeof corpo[par[0]] === 'string') envioChat[par[0]] = corpo[par[0]].slice(0, par[1]);
       });
-      ['fixada', 'silenciada'].forEach(function (c) { if (typeof corpo[c] === 'boolean') envioChat[c] = corpo[c]; });
+      ['fixada', 'silenciada', 'valor'].forEach(function (c) { if (typeof corpo[c] === 'boolean') envioChat[c] = corpo[c]; });
       // o arquivo em si nunca passa por aqui: vai do aparelho direto para o armazenamento, com um link assinado pela Lambda
       if (corpo.arquivo && typeof corpo.arquivo === 'object') {
         envioChat.arquivo = {};
@@ -395,6 +395,7 @@ module.exports = async (req, res) => {
         ['tamanho', 'tamanho_mini', 'duracao', 'largura', 'altura'].forEach(function (c) { if (Number.isSafeInteger(corpo.arquivo[c])) envioChat.arquivo[c] = corpo.arquivo[c]; });
       }
       if (Array.isArray(corpo.mencoes)) envioChat.mencoes = corpo.mencoes.filter(Number.isSafeInteger).slice(0, 20);
+      if (Array.isArray(corpo.pessoas)) envioChat.pessoas = corpo.pessoas.slice(0, 201);      // id estranho: a Lambda recusa o pedido inteiro
     }
     res.setHeader('Cache-Control', 'no-store');
     try {
