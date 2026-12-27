@@ -5820,7 +5820,21 @@
     if (PAGINA_ATUAL === 'noticias' && window.NoticiasUI) {
       window.NoticiasUI.montar(document.getElementById('noticias-raiz'), {
         admin: !!dados.usuario_admin,
-        levarParaConteudo: perms.indexOf('marketing') === -1 ? null : function (ideia) { return apiPostJson('/api/painel?acao=conteudo_criar', ideia); },
+        conteudo: perms.indexOf('marketing') === -1 ? null : {
+          criar: function (ideia) { return apiPostJson('/api/painel?acao=conteudo_criar', ideia); },
+          excluir: function (id) { return apiPostJson('/api/painel?acao=conteudo_excluir', { id: id }); },
+          confirmar: function (texto) { return confirmarModal(texto, { titulo: 'Desfazer?', textoOk: 'Excluir ideia' }); },
+          // 500 é o teto do servidor; se encher, a lista não prova que uma ideia foi excluída
+          listar: function () {
+            return Promise.all([
+              apiGetJson('/api/painel?acao=conteudo_listar&status=ideia,para_gravar,gravado,agendado&limite=500'),
+              apiGetJson('/api/painel?acao=conteudo_listar&status=postado&ordem=desc&limite=500'),
+            ]).then(function (r) {
+              var a = r[0].conteudos || [], b = r[1].conteudos || [];
+              return { conteudos: a.concat(b), completa: a.length < 500 && b.length < 500 };
+            });
+          },
+        },
       });
     }
     if (PAGINA_ATUAL === 'padrao_operacional') carregarPadraoOperacional();
