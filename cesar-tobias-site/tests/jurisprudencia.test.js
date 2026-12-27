@@ -1163,6 +1163,14 @@ t('sentencas do 1o grau: so com JURIS_LEITURA_URL_TJAPS; vara livre, data da pub
     c = falsoFetch({ sessao: 400 });
     await handler.pesquisa.lerJulgado('TJAPS:0001:ab');
     assert.strictEqual(banco(c.neon[0]), URL_S);
+
+    // Justica Federal no Amapa (TRF1S): mesmo banco das sentencas, sem variavel propria
+    interno.limparCache();
+    c = falsoFetch({ sessao: 400, linhas: [] });
+    r = res();
+    await handler(req({ base: 'acordaos', tribunal: 'TRF1S', q: 'aposentadoria' }), r);
+    assert.strictEqual(r.corpo.tribunal, 'TRF1S', JSON.stringify(r.corpo));
+    assert.strictEqual(banco(c.neon[0]), URL_S);
   } finally {
     delete process.env.JURIS_LEITURA_URL_TJAPS;
     interno.limparCache();
