@@ -83,8 +83,8 @@ t('SQL: so parametros (nada do termo no texto), cada forma uma vez, "pelo menos 
   assert.ok(!/DROP|acordao;/.test(sql));
   assert.ok(params.indexOf('DROP') !== -1);
   assert.strictEqual(new Set(params.map((p) => p.toLowerCase())).size, params.length, 'forma repetida reaproveita o parametro');
-  assert.ok(/^\(SELECT \(u1 && u2\) \|\| /.test(sql), sql.slice(0, 80));
-  assert.ok(sql.indexOf(" AS u1, ") !== -1);
+  assert.ok(!/SELECT/.test(sql), 'sem subconsulta');
+  assert.ok(/\) \|\| \(/.test(sql), sql.slice(0, 80));
 });
 
 t('precedentes: poucos com todas as palavras completa com uma a menos, todas primeiro e marcadas', async () => {
@@ -119,7 +119,7 @@ t('precedentes: com 5 ou mais com todas as palavras nao amplia; nenhum com todas
 t('acordaos: zero com todas as palavras tenta de novo com o nivel mais alto que tem algum, e avisa', async () => {
   let listas = 0;
   const ch = falsoBanco((q) => {
-    if (/EXISTS/.test(q)) return [{ nivel: '5', tem: 'f' }, { nivel: '4', tem: 't' }, { nivel: '3', tem: 't' }];
+    if (/ AS nivel, count/.test(q)) return [{ nivel: '5', n: '0' }, { nivel: '4', n: '2' }, { nivel: '3', n: '30' }];
     listas++;
     return listas === 1 ? [] : [ACORD('a'), ACORD('b')];
   });
@@ -130,7 +130,8 @@ t('acordaos: zero com todas as palavras tenta de novo com o nivel mais alto que 
   // a decisao ignora orgao, relator e resultado (igual a busca unica); a lista final usa o orgao
   assert.ok(ch[1].query.indexOf('a.orgao_julgador') === -1, ch[1].query.slice(0, 200));
   assert.ok(ch[2].query.indexOf('a.orgao_julgador = $') !== -1);
-  assert.ok(ch[2].query.indexOf('(u1 && u2 && u3 && u4) || ') !== -1);
+  assert.ok(ch[2].query.indexOf(') || (') !== -1);
+  assert.ok(!/\(SELECT /.test(ch[2].query.split('WHERE')[1].split('ORDER BY')[0]), 'pesquisa solta, sem subconsulta (o planejador estima)');
   // achou com todas: nao ha segunda ida
   const ch2 = falsoBanco(() => [ACORD('a')]);
   const r2 = await pesquisa.buscarAcordaos({ q: 'benefício de prestação continuada deficiência renda per capita', tribunal: 'STJ' });
@@ -142,8 +143,7 @@ t('busca unica: precedentes pela decisao, acordaos zerados com nivel proprio e c
   const ch = falsoBanco((q, p) => {
     if (/ AS m, count/.test(q)) return [{ tribunal: 'STF', m: '4', n: '1' }, { tribunal: 'STJ', m: '5', n: '1' }];
     if (/'acordao' AS base/.test(q)) return [{ base: 'acordao', tribunal: 'TNU', n: '17' }];
-    if (/EXISTS/.test(q)) return p[0] === 'STJ' ? [{ nivel: '5', tem: 'f' }, { nivel: '4', tem: 't' }, { nivel: '3', tem: 't' }] : [{ nivel: '5', tem: 'f' }, { nivel: '4', tem: 'f' }, { nivel: '3', tem: 'f' }];
-    if (/^SELECT count\(\*\) AS n FROM acordao/.test(q)) return [{ n: '7' }];
+    if (/ AS nivel, count/.test(q)) return p[0] === 'STJ' ? [{ nivel: '5', n: '0' }, { nivel: '4', n: '7' }, { nivel: '3', n: '40' }] : [{ nivel: '5', n: '0' }, { nivel: '4', n: '0' }, { nivel: '3', n: '0' }];
     return [];
   });
   const r = await pesquisa.contarTodas({ q: 'benefício de prestação continuada deficiência renda per capita', vigentes: '1' });

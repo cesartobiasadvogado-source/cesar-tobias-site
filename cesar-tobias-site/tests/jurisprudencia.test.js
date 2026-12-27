@@ -226,7 +226,7 @@ t('acordaos: SQL fixo na tabela acordao, termo como parametro, mais recentes pri
   const { query, params } = c.neon[0].corpo;
   assert(/FROM acordao a WHERE a\.tribunal = \$1/.test(query), query);
   // Cada palavra vira parametro (com a outra forma, singular ou plural): nada do termo entra no texto do SQL.
-  assert(query.includes("public.acordao_busca(a.ementa, a.tese_juridica, a.informacoes_complementares) @@ (SELECT "), query);
+  assert(query.includes("public.acordao_busca(a.ementa, a.tese_juridica, a.informacoes_complementares) @@ ((plainto_tsquery("), query);
   assert(query.includes("plainto_tsquery('portuguese', public.f_unaccent($2))"), query);
   assert(query.includes('a.data_julgamento AS d') && query.includes('ORDER BY d DESC'), query);
   assert(!query.includes('DROP'));

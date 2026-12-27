@@ -3433,16 +3433,34 @@
     return partes.join('<br>');
   }
 
+  // Recursos que ainda nao funcionam para outros escritorios (sessao "tenant_id:sessao"): somem do
+  // menu e das telas. O backend recusa as mesmas operacoes (painel.py, *_SO_ESCRITORIO_PRINCIPAL).
+  var AVISO_RECURSO_INDISPONIVEL = 'Este recurso ainda não está disponível para o seu escritório.';
+  var PAGINAS_SO_ESCRITORIO_PRINCIPAL = ['procuracao_contrato', 'padrao_operacional', 'audiencias'];
+  var LINKS_SO_ESCRITORIO_PRINCIPAL = [
+    'painel-procuracao-contrato.html', 'painel-audiencias.html', 'painel-padrao-operacional.html',
+    'painel-automacoes.html#sec-propostas', 'painel-financeiro-antigo.html#sec-notificacao-extrajudicial',
+  ];
+
+  function ehOutroEscritorio() {
+    return (sessionStorage.getItem('painel_token') || '').indexOf(':') !== -1;
+  }
+
+  function linkIndisponivel(href) {
+    return LINKS_SO_ESCRITORIO_PRINCIPAL.some(function (l) { return href === l || href.indexOf(l + '#') === 0; });
+  }
+
   function renderPainel(dados) {
     _definirFusoEscritorio(dados.fuso_horario);
     var avisoTenant = document.getElementById('aviso-tenant-incompleto');
     if (avisoTenant) avisoTenant.remove();
-    if (sessionStorage.getItem('painel_token') && sessionStorage.getItem('painel_token').indexOf(':') !== -1) {
+    var outroEscritorio = ehOutroEscritorio();
+    if (outroEscritorio) {
       var aviso = document.createElement('div');
       aviso.id = 'aviso-tenant-incompleto';
       aviso.className = 'aviso-tenant';
       aviso.style.margin = '0 0 18px';
-      aviso.textContent = 'A geração de contrato ainda não está adaptada pro seu escritório — essa parte está em construção pela equipe.';
+      aviso.textContent = 'Geração de documentos, assinatura, propostas, notificação extrajudicial, audiências e padrão operacional ainda não estão disponíveis para o seu escritório.';
       var conteudoEl = document.getElementById('conteudo');
       if (conteudoEl) conteudoEl.insertBefore(aviso, conteudoEl.firstChild);
     }
@@ -4324,7 +4342,7 @@
         '</div>' +
       '</section>';
 
-    var htmlNotificacaoExtrajudicial = perms.indexOf('financeiro') === -1 ? '' :
+    var htmlNotificacaoExtrajudicial = (outroEscritorio || perms.indexOf('financeiro') === -1) ? '' :
       '<section id="sec-notificacao-extrajudicial"><p class="section-label">Notificação Extrajudicial</p>' +
         '<div class="panel">' +
           '<div class="panel-header"><span class="panel-title">Cobrar cliente inadimplente formalmente</span></div>' +
@@ -4349,7 +4367,7 @@
         '</div>' +
       '</section>';
 
-    var htmlPropostas = perms.indexOf('automacoes') === -1 ? '' :
+    var htmlPropostas = (outroEscritorio || perms.indexOf('automacoes') === -1) ? '' :
       '<section id="sec-propostas"><p class="section-label">Propostas</p>' +
         '<div class="panel">' +
           '<div class="panel-header"><span class="panel-title">Gerar proposta de honorários</span></div>' +
@@ -4366,7 +4384,7 @@
         '</div>' +
       '</section>';
 
-    var htmlContrato = perms.indexOf('automacoes') === -1 ? '' :
+    var htmlContrato = (outroEscritorio || perms.indexOf('automacoes') === -1) ? '' :
       '<section id="sec-contrato"><p class="section-label">Procuração e Contrato</p>' +
         '<div class="panel">' +
           '<div class="panel-header"><span class="panel-title">Verificar/extrair dados do cliente</span></div>' +
@@ -4453,12 +4471,13 @@
           '<div class="automacao-resultado" data-resultado="verificar_pje" aria-live="polite"></div>' +
         '</div>' +
 
+        (outroEscritorio ? '' :
         '<div class="automacao-card">' +
           '<div class="automacao-titulo"><svg class="automacao-icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><path d="M21 3v6h-6"></path></svg>Resumo semanal PJe</div>' +
           '<div class="automacao-desc">Envia o resumo dos últimos 7 dias no WhatsApp.</div>' +
           '<button data-tipo="resumo_pje" class="btn-automacao">Executar</button>' +
           '<div class="automacao-resultado" data-resultado="resumo_pje" aria-live="polite"></div>' +
-        '</div>' +
+        '</div>') +
 
         '<div class="automacao-card">' +
           '<div class="automacao-titulo"><svg class="automacao-icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><path d="M21 3v6h-6"></path></svg>Verificar Autentique</div>' +
@@ -4467,22 +4486,25 @@
           '<div class="automacao-resultado" data-resultado="verificar_autentique" aria-live="polite"></div>' +
         '</div>' +
 
+        (outroEscritorio ? '' :
         '<div class="automacao-card">' +
           '<div class="automacao-titulo"><svg class="automacao-icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V6a2 2 0 0 1 2-2h6l5 5v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"></path><path d="M12 4v5h5"></path></svg>Declaração de residência</div>' +
           '<input type="text" placeholder="Nome do cliente" data-campo="nome" data-form="gerar_residencia">' +
           '<input type="text" placeholder="Endereço (opcional, se ainda não tiver salvo)" data-campo="endereco" data-form="gerar_residencia">' +
           '<button data-tipo="gerar_residencia" class="btn-automacao">Gerar</button>' +
           '<div class="automacao-resultado" data-resultado="gerar_residencia" aria-live="polite"></div>' +
-        '</div>' +
+        '</div>') +
 
+        (outroEscritorio ? '' :
         '<div class="automacao-card">' +
           '<div class="automacao-titulo"><svg class="automacao-icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V6a2 2 0 0 1 2-2h6l5 5v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"></path><path d="M12 4v5h5"></path></svg>Declaração de hipossuficiência</div>' +
           '<input type="text" placeholder="Nome do cliente" data-campo="nome" data-form="gerar_hipossuficiencia">' +
           '<input type="text" placeholder="Motivo da ação (opcional)" data-campo="descricao" data-form="gerar_hipossuficiencia">' +
           '<button data-tipo="gerar_hipossuficiencia" class="btn-automacao">Gerar</button>' +
           '<div class="automacao-resultado" data-resultado="gerar_hipossuficiencia" aria-live="polite"></div>' +
-        '</div>' +
+        '</div>') +
 
+        (outroEscritorio ? '' :
         '<div class="automacao-card">' +
           '<div class="automacao-titulo"><svg class="automacao-icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V6a2 2 0 0 1 2-2h6l5 5v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"></path><path d="M12 4v5h5"></path></svg>Gerar recibo</div>' +
           '<input type="text" placeholder="Nome do cliente" data-campo="nome" data-form="gerar_recibo">' +
@@ -4490,9 +4512,9 @@
           '<input type="text" placeholder="Descrição (opcional)" data-campo="descricao" data-form="gerar_recibo">' +
           '<button data-tipo="gerar_recibo" class="btn-automacao">Gerar</button>' +
           '<div class="automacao-resultado" data-resultado="gerar_recibo" aria-live="polite"></div>' +
-        '</div>' +
+        '</div>') +
 
-        (perms.indexOf('financeiro') === -1 ? '' :
+        ((outroEscritorio || perms.indexOf('financeiro') === -1) ? '' :
         '<div class="automacao-card">' +
           '<div class="automacao-titulo"><svg class="automacao-icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V10"></path><path d="M10 20V4"></path><path d="M16 20v-7"></path><path d="M4 20h16"></path></svg>Relatório de fechamento</div>' +
           '<div class="automacao-desc">Mostra o valor total, total pago e saldo de um cliente.</div>' +
@@ -4615,7 +4637,7 @@
         '<div class="panel" style="margin-top:14px;">' +
           '<div class="panel-header"><span class="panel-title">Modelos de contrato</span></div>' +
           '<div style="padding:16px 20px;">' +
-            '<p style="margin:0 0 12px; font-size:13px; color:var(--ink-soft);">Envie aqui os seus modelos em Word (.docx): contratos, procurações, propostas e recibos. A Vero usa estes modelos para gerar os documentos dos seus clientes. Modelos colocados direto no Google Drive não são lidos pela Vero.</p>' +
+            '<p style="margin:0 0 12px; font-size:13px; color:var(--ink-soft);">Envie aqui os seus modelos em Word (.docx): contratos, procurações, propostas e recibos. A geração de documentos a partir deles ainda não está disponível para o seu escritório; os modelos ficam guardados para quando for liberada. Modelos colocados direto no Google Drive não são lidos pela Vero.</p>' +
             '<div id="conexao-modelos-msg" style="margin-bottom:10px; font-size:13px;"></div>' +
             '<ul id="conexao-modelos-lista" style="margin:0 0 12px; padding-left:18px; font-size:13px;"></ul>' +
             '<input type="file" id="conexao-modelos-input" accept=".docx" multiple style="margin-bottom:10px; display:block;">' +
@@ -5691,12 +5713,13 @@
       jurisprudencia: 'processos',
     };
     var permissaoNecessaria = MAPA_PERMISSAO_POR_PAGINA[PAGINA_ATUAL];
-    var temAcessoPagina = (PAGINA_ATUAL === 'admin' || PAGINA_ATUAL === 'configuracoes')
+    var paginaIndisponivel = outroEscritorio && PAGINAS_SO_ESCRITORIO_PRINCIPAL.indexOf(PAGINA_ATUAL) !== -1;
+    var temAcessoPagina = paginaIndisponivel ? false : (PAGINA_ATUAL === 'admin' || PAGINA_ATUAL === 'configuracoes')
       ? !!dados.usuario_admin
       : (permissaoNecessaria ? permissaoNecessaria.split(' ').some(function (x) { return perms.indexOf(x) !== -1; }) : true);
     var htmlConteudoPagina = temAcessoPagina
       ? (MAPA_CONTEUDO_POR_PAGINA[PAGINA_ATUAL] || '')
-      : '<div class="empty-state"><div class="msg">Você não tem permissão para acessar esta área.</div></div>';
+      : '<div class="empty-state"><div class="msg">' + (paginaIndisponivel ? AVISO_RECURSO_INDISPONIVEL : 'Você não tem permissão para acessar esta área.') + '</div></div>';
 
     conteudo.innerHTML =
       '<header class="masthead">' +
@@ -6953,6 +6976,8 @@
       if (secao && secao !== 'inicio') {
         item.classList.toggle('hidden', !secao.split(' ').some(function (x) { return perms.indexOf(x) !== -1; }));
       }
+
+      if (ehOutroEscritorio() && linkIndisponivel(item.getAttribute('href'))) item.classList.add('hidden');
 
       var partesHref = item.getAttribute('href').split('#');
       var arquivoAlvo = partesHref[0];
@@ -12900,11 +12925,12 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
             '<div style="margin-bottom:12px;"><button type="button" class="procpage-btn procpage-btn-primary" id="procficha-btn-novo-doc">+ Enviar documento</button></div>' +
             '<div id="procficha-lista-docs"><div class="empty-state"><div class="msg" style="color:var(--ink-faint);">Carregando…</div></div></div>' +
 
+            (ehOutroEscritorio() ? '' :
             '<p class="procficha-painel-titulo" style="margin-top:22px;">Modelos de documentos</p>' +
             '<p class="procficha-painel-sub">Gere um PDF a partir dos modelos já cadastrados no escritório, preenchido com os dados do cliente vinculado.</p>' +
             '<input type="text" id="procficha-modelos-busca" placeholder="Buscar por nome do modelo..." style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px;background:var(--bg);color:var(--ink);margin-bottom:10px;">' +
             '<div id="procficha-lista-modelos"><div class="empty-state"><div class="msg" style="color:var(--ink-faint);">Carregando…</div></div></div>' +
-            '<div id="procficha-modelo-preview"></div>' +
+            '<div id="procficha-modelo-preview"></div>') +
           '</div>' +
 
           '<div class="procficha-painel hidden" data-procficha-painel="financeiro">' +
