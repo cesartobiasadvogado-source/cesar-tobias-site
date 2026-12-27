@@ -155,6 +155,18 @@
               '</select></label>' +
             '</div>' +
             '<p class="juris-info" id="juris-aviso-filtros"></p>' +
+            '<details class="juris-legenda" id="juris-legenda-resultado" hidden>' +
+              '<summary>O que significam as etiquetas Provido, Não provido...?</summary>' +
+              '<p>A etiqueta diz o que o tribunal decidiu sobre o <strong>recurso</strong>, e não quem ganhou a causa. Veja na ementa quem recorreu: se o recurso foi do INSS e saiu “Provido”, quem ganhou foi o INSS.</p>' +
+              '<ul>' +
+                '<li><span class="juris-situacao juris-resultado juris-resultado-provido">Provido</span> o recurso foi aceito, e a decisão anterior mudou a favor de quem recorreu.</li>' +
+                '<li><span class="juris-situacao juris-resultado juris-resultado-parcialmente_provido">Parcialmente provido</span> o recurso foi aceito só em parte.</li>' +
+                '<li><span class="juris-situacao juris-resultado juris-resultado-nao_provido">Não provido</span> o recurso foi rejeitado, e a decisão anterior ficou como estava.</li>' +
+                '<li><span class="juris-situacao juris-resultado juris-resultado-nao_conhecido">Não conhecido</span> o tribunal nem analisou o pedido do recurso, porque faltou um requisito (prazo, cabimento, preparo...).</li>' +
+                '<li><strong>Sem etiqueta</strong>: o programa não conseguiu ler o resultado (ementa cortada, sentença anulada, mais de um resultado). No filtro, aparece como “Não identificado”.</li>' +
+              '</ul>' +
+              '<p>A etiqueta é lida por programa no fim da ementa (na TNU, na decisão). É uma estimativa: confira no inteiro teor antes de citar.</p>' +
+            '</details>' +
           '</form>' +
           '<p class="juris-info" id="juris-info">Carregando a base…</p>' +
           '<div class="juris-salvas" id="juris-salvas"></div>' +
@@ -225,6 +237,13 @@
 
   // Resultado do julgamento (provido, nao provido...): os mesmos codigos em todas as bases; o numero e o da base escolhida.
   var NOMES_RESULTADO = { provido: 'Provido', parcialmente_provido: 'Parcialmente provido', nao_provido: 'Não provido', nao_conhecido: 'Não conhecido', nao_identificado: 'Não identificado' };
+  // Dica de cada etiqueta (passar o mouse): o resultado e do recurso, nao de quem ganhou a causa.
+  var DICA_RESULTADO = {
+    provido: 'Recurso aceito: a decisão anterior mudou a favor de quem recorreu (veja na ementa quem recorreu).',
+    parcialmente_provido: 'Recurso aceito só em parte (veja na ementa quem recorreu).',
+    nao_provido: 'Recurso rejeitado: a decisão anterior ficou como estava (veja na ementa quem recorreu).',
+    nao_conhecido: 'O tribunal nem analisou o pedido do recurso, por falta de um requisito.',
+  };
   function preencherResultados() {
     var selR = raiz.querySelector('#juris-resultado');
     var base = baseAcordaosAtual();
@@ -286,6 +305,8 @@
     } else {
       aviso = 'No STJ, o período conta pela data do julgamento.';
     }
+    var legenda = raiz.querySelector('#juris-legenda-resultado');
+    if (legenda) legenda.hidden = !ehAcordaos();
     if (ehAcordaos()) {
       aviso += ' O resultado (provido, não provido...) é lido por programa no fim da ementa' + (estado.base === 'tnu' ? ' e na decisão' : '') +
         ': é uma estimativa, confira no inteiro teor antes de citar.';
@@ -398,7 +419,7 @@
       '<article class="panel juris-item">' +
         '<header class="juris-item-topo"><h3 class="juris-item-titulo">' + titulo + '</h3>' +
           (a.resultado && a.resultado !== 'nao_identificado'
-            ? '<span class="juris-situacao juris-resultado juris-resultado-' + esc(a.resultado) + '" title="Lido por programa na ementa: confira no inteiro teor">' + esc(a.resultado_nome || NOMES_RESULTADO[a.resultado] || '') + '</span>'
+            ? '<span class="juris-situacao juris-resultado juris-resultado-' + esc(a.resultado) + '" title="' + esc((DICA_RESULTADO[a.resultado] || '') + ' Lido por programa na ementa: confira no inteiro teor.') + '">' + esc(a.resultado_nome || NOMES_RESULTADO[a.resultado] || '') + '</span>'
             : '') +
         '</header>' +
         corpo +
