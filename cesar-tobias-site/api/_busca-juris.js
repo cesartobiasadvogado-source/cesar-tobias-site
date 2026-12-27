@@ -212,7 +212,10 @@ function sqlNomeadas(unidades) {
 }
 
 // Expressao SQL (tsquery) da pesquisa, para usar com @@. exigidas = null: todas as unidades; senao, pelo menos
-// "exigidas" delas. E uma subconsulta escalar: o banco calcula a pesquisa uma vez so, e nao de novo a cada julgado.
+// "exigidas" delas (OU das combinacoes, com as unidades escritas de novo em cada uma).
+// Fica "solta" (sem subconsulta) de proposito: assim o planejador do Postgres calcula a pesquisa ao planejar e estima
+// quantos acordaos ela acha. Dentro de uma subconsulta ele nao estima, e numa base grande (TRT8, 97 mil) chegou a
+// ler a tabela inteira recalculando o texto de cada acordao, ate estourar o tempo (conferido em 27/12/2026).
 function sqlTsquery(termo, params, exigidas, plano) {
   const p = plano || planoDaBusca(termo);
   if (p.websearch) {
@@ -221,8 +224,8 @@ function sqlTsquery(termo, params, exigidas, plano) {
   }
   const unidades = sqlDasUnidades(p, params);
   const n = unidades.length;
-  if (n === 1 || !exigidas || exigidas >= n) return '(SELECT ' + e(unidades) + ')';
-  return '(SELECT ' + combinado(n, exigidas) + ' FROM ' + sqlNomeadas(unidades) + ' u)';
+  if (n === 1 || !exigidas || exigidas >= n) return e(unidades);
+  return '(' + subconjuntos(n, exigidas).map((c) => e(c.map((i) => unidades[i]))).join(' || ') + ')';
 }
 
 // Para os precedentes (vetor gravado na tabela, conferir cada unidade e barato): uma linha com as unidades (u1...un)
