@@ -32,7 +32,8 @@ const INSTRUCOES =
   'sustentem uma tese ao escrever peças. Pesquise pela TESE ou pelo tema jurídico, nunca pelo nome do cliente ou ' +
   'por dados do caso. Bases: precedentes qualificados (STF, STJ, TST, TNU, TRF1, TRT8, TJAP; súmulas, OJs e PNs do ' +
   'TST); acórdãos do STJ (últimos 12 meses), TJAP (desde mar/2025, inclui Turmas Recursais), TNU (desde 2017), ' +
-  'TRT8 (' + RECORTE_TRT8 + ') e TRF1 (' + RECORTE_TRF1 + '). Fluxo sugerido: contar_por_tribunal para ver onde há resultado; pesquisar_acordaos ou ' +
+  'TRT8 (' + RECORTE_TRT8 + '), TRF1 (' + RECORTE_TRF1 + ') e TRPAAP (Turmas Recursais dos JEFs do Pará e do Amapá, ' +
+  'carga única do CJF, até jul/2025, quase tudo de 2017 a 2024; o link abre o acórdão no site do CJF). Fluxo sugerido: contar_por_tribunal para ver onde há resultado; pesquisar_acordaos ou ' +
   'pesquisar_precedentes no tribunal que interessa; ler_julgado para a ementa inteira antes de citar. Só cite o que ' +
   'veio do banco, com o link da fonte. O campo "resultado" é estimativa por regra de texto: confira no inteiro teor. ' +
   'A pesquisa já procura sinônimos jurídicos (ex.: BPC = benefício assistencial = LOAS) e singular/plural. Quando ' +
@@ -68,7 +69,8 @@ const FERRAMENTAS = [
     title: 'Pesquisar acórdãos',
     description: 'Lista acórdãos de um tribunal (20 por página), com ementa resumida, órgão, relator, data, resultado ' +
       'estimado e link. STJ: últimos 12 meses. TJAP: desde mar/2025, data da publicação no DJEN; inclui Turmas ' +
-      'Recursais do JEC. TNU: desde 2017. TRT8: ' + RECORTE_TRT8 + ', data de assinatura. TRF1: ' + RECORTE_TRF1 + ', data da publicação no DJEN.',
+      'Recursais do JEC. TNU: desde 2017. TRT8: ' + RECORTE_TRT8 + ', data de assinatura. TRF1: ' + RECORTE_TRF1 + ', data da publicação no DJEN. ' +
+      'TRPAAP: Turmas Recursais dos JEFs do Pará e do Amapá, até jul/2025, data do julgamento, link para o acórdão no CJF.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -77,9 +79,9 @@ const FERRAMENTAS = [
         orgao: {
           type: 'string',
           enum: [].concat(pesquisa.ORGAOS_ACORDAO, pesquisa.ORGAOS_TJAP, pesquisa.ORGAOS_TRT8,
-            pesquisa.ORGAOS_TRF1.filter((o) => pesquisa.ORGAOS_TRT8.indexOf(o) === -1)),
+            pesquisa.ORGAOS_TRF1.filter((o) => pesquisa.ORGAOS_TRT8.indexOf(o) === -1), pesquisa.ORGAOS_TRPAAP),
           description: 'Órgão julgador (opcional). STJ: seções e turmas; TJAP: "Câmara Única", "Turma Recursal"...; ' +
-            'TRT8: turmas e seções. Não vale para a TNU.',
+            'TRT8: turmas e seções; TRPAAP: "1ª Turma Recursal PA/AP", "2ª Turma Recursal PA/AP". Não vale para a TNU.',
         },
         relator: { type: 'string', description: 'Nome do relator (opcional), como aparece nos julgados.' },
         resultado: {
@@ -168,7 +170,7 @@ function dataBr(d) {
 function linhasAcordao(a, completo) {
   const data = a.data_julgamento ? 'julgado em ' + dataBr(a.data_julgamento)
     : a.data_publicacao ? (a.data_assinatura ? 'assinado em ' : 'publicado em ') + dataBr(a.data_publicacao) + (a.fonte_data ? ' (' + a.fonte_data + ')' : '') : '';
-  const cab = [a.tribunal, [a.classe, a.numero].filter(Boolean).join(' '), a.orgao_julgador, a.relator ? 'Rel. ' + a.relator : '', data]
+  const cab = [a.sigla || a.tribunal, [a.classe, a.numero].filter(Boolean).join(' '), a.orgao_julgador, a.relator ? 'Rel. ' + a.relator : '', data]
     .filter(Boolean).join(', ');
   const l = ['[' + a.id + '] ' + cab];
   l.push('Resultado (estimado): ' + a.resultado_nome);

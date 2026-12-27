@@ -123,8 +123,13 @@ function enderecoSql(urlConexao) {
 // Banco de cada tribunal. Um tribunal pode morar num banco Neon proprio (o plano gratis da 1 GB por projeto): basta a
 // variavel JURIS_LEITURA_URL_<TRIBUNAL> (ex.: JURIS_LEITURA_URL_TRT8, criada em 12/2026 para o acervo do TRT8 desde 2014).
 // Sem a variavel, o tribunal fica no banco principal (JURIS_LEITURA_URL). Precedentes e sessoes ficam sempre no principal.
+// Bases que moram no banco proprio de outro tribunal: as Turmas Recursais PA/AP (carga unica do CJF, dez/2026) ficam
+// no banco do TRF1, entao usam JURIS_LEITURA_URL_TRF1 (sem variavel nova na Vercel).
+const BANCO_DE_OUTRO = { TRPAAP: 'TRF1' };
 function urlDoTribunal(tribunal) {
-  const extra = /^[A-Z0-9]{2,8}$/.test(String(tribunal || '')) ? process.env['JURIS_LEITURA_URL_' + tribunal] : null;
+  const t = String(tribunal || '');
+  const ok = /^[A-Z0-9]{2,8}$/.test(t);
+  const extra = ok ? process.env['JURIS_LEITURA_URL_' + t] || (BANCO_DE_OUTRO[t] ? process.env['JURIS_LEITURA_URL_' + BANCO_DE_OUTRO[t]] : null) : null;
   return extra || process.env.JURIS_LEITURA_URL;
 }
 // [tribunais] -> [{ url, tribunais }]: um grupo por banco, na ordem em que os tribunais aparecem.
@@ -407,7 +412,17 @@ async function buscar(query) {
 // o botao abre a consulta publica do processo no PJe do TRT8, onde o acordao fica.
 // TRF1: so acordaos PREVIDENCIARIOS do 2o grau, ultimos 6 meses (janela movel), pelo DJEN (Intimacao com o
 // inteiro teor); ementa + link; a data e a da disponibilizacao no DJEN (coletor acordaos_trf1.py, dez/2026).
-const TRIBUNAIS_ACORDAO = ['STJ', 'TJAP', 'TNU', 'TRT8', 'TRF1'];
+// TRPAAP: Turmas Recursais dos JEFs do Para e do Amapa, carga unica do arquivo aberto do CJF (jurisprudencia_jef1,
+// baixado em 26/12/2026; acordaos_tr_cjf.py), de 2002 a jul/2025. Ementa, a "decisao" da Turma (em
+// informacoes_complementares) e a data do julgamento; o botao abre o acordao na pesquisa do CJF pelo id do documento
+// (o link de inteiro teor do arquivo e so a pagina geral do PJe e nao e usado).
+const TRIBUNAIS_ACORDAO = ['STJ', 'TJAP', 'TNU', 'TRT8', 'TRF1', 'TRPAAP'];
+const SIGLA_ACORDAO = { TRPAAP: 'TR PA/AP', TJAPS: 'TJAP', TRT8S: 'TRT8' };
+// Pagina do acordao na pesquisa do CJF: o id do documento e o mesmo do arquivo aberto (64 letras e numeros), conferido
+// pela Claude do Chrome em 27/12/2026 em dois processos (Compartilhar > Copiar link abre direto o acordao).
+const CJF_DOCUMENTO = 'https://jurisprudencia.cjf.jus.br/?documento=';
+function linkAcordaoCjf(id) { return /^[0-9a-f]{64}$/.test(String(id || '')) ? CJF_DOCUMENTO + id : null; }
+const ORGAOS_TRPAAP = ['1ª Turma Recursal PA/AP', '2ª Turma Recursal PA/AP', '1ª Turma Recursal PA', '1ª Turma Recursal AP'];
 // Sentencas do 1o grau do Amapa (banco proprio, coletor sentencas_1grau.py, desde jan/2026): TJAPS = comarcas e juizados
 // do TJAP; TRT8S = varas do trabalho do TRT8 no Amapa. Mesma tabela acordao: orgao_julgador = vara, relator = juiz,
 // ementa = texto da sentenca, resultado gravado pelo coletor. So aparecem com JURIS_LEITURA_URL_TJAPS / _TRT8S.
@@ -490,24 +505,26 @@ function montarAcordao(a) {
   const trt8 = a.tribunal === 'TRT8';
   const trf1 = a.tribunal === 'TRF1';
   const sentenca = ehSentenca(a.tribunal);
+  const trpaap = a.tribunal === 'TRPAAP';
   const teor = tjap || tnu || trf1 || sentenca;
   const ementa = textoPuro(a.ementa);
   return {
     id: a.tribunal + ':' + a.id_fonte,
     tribunal: a.tribunal,
+    sigla: SIGLA_ACORDAO[a.tribunal] || a.tribunal,
     classe: tnu ? classeCurta(a.classe) : (a.classe || ''),
     numero: a.numero_processo || '',
     registro: a.numero_registro || '',
-    orgao_julgador: a.orgao_julgador ? (teor || trt8 ? a.orgao_julgador : nomeOrgao(a.orgao_julgador)) : null,
-    relator: a.relator || null,
+    orgao_julgador: a.orgao_julgador ? (teor || trt8 || trpaap ? a.orgao_julgador : nomeOrgao(a.orgao_julgador)) : null,
+    relator: a.relator ? (trpaap ? nomeLegivel(a.relator) : a.relator) : null,
     data_julgamento: a.data_julgamento || null,
     data_publicacao: a.data_publicacao || null,
     ementa: trt8 ? ementaTrt8(ementa) : ementa,
     tese: semConteudo(textoPuro(a.tese_juridica)),
     tema: a.tema || null,
     informacoes_complementares: textoPuro(a.informacoes_complementares),
-    link: teor ? linkSeguro(a.url_inteiro_teor) : trt8 ? linkProcessoTrt8(a.numero_processo) : linkAcordaoStj(a.numero_registro),
-    link_nome: sentenca ? 'Abrir a sentença' : teor ? 'Abrir inteiro teor' : trt8 ? 'Abrir o processo no PJe do TRT8' : 'Abrir no STJ',
+    link: trpaap ? linkAcordaoCjf(a.id_fonte) : teor ? linkSeguro(a.url_inteiro_teor) : trt8 ? linkProcessoTrt8(a.numero_processo) : linkAcordaoStj(a.numero_registro),
+    link_nome: trpaap ? 'Abrir inteiro teor no CJF' : sentenca ? 'Abrir a sentença' : teor ? 'Abrir inteiro teor' : trt8 ? 'Abrir o processo no PJe do TRT8' : 'Abrir no STJ',
     fonte_data: tjap || trf1 || sentenca ? 'DJEN' : null,
     sentenca,
     // Na pesquisa do TRT8 a data e a da assinatura do acordao (a tela deles chama assim).
@@ -532,7 +549,7 @@ function condicoesAcordaos(query, tribunal, params, semOrgaoRelator, nivel) {
   const termo = String(query.q || '').trim().slice(0, MAX_TERMO);
   // A TNU e um orgao so: nao tem filtro de orgao julgador.
   const listaOrgaos = tribunal === 'TJAP' ? ORGAOS_TJAP : tribunal === 'TRT8' ? ORGAOS_TRT8 : tribunal === 'TRF1' ? ORGAOS_TRF1 :
-    tribunal === 'TNU' ? [] : ORGAOS_ACORDAO;
+    tribunal === 'TRPAAP' ? ORGAOS_TRPAAP : tribunal === 'TNU' ? [] : ORGAOS_ACORDAO;
   // Nas sentencas a vara vem da lista que o proprio banco devolve (opcoes); aqui so se limita o tamanho.
   const orgaoLivre = ehSentenca(tribunal) && /^[^\u0000-\u001f]{3,120}$/.test(String(query.orgao || '')) ? String(query.orgao) : null;
   const orgao = semOrgaoRelator ? null : orgaoLivre || (listaOrgaos.indexOf(String(query.orgao || '')) !== -1 ? String(query.orgao) : null);
@@ -942,6 +959,30 @@ async function opcoesSentencas(tribunal) {
   return { total, de, ate, ultima_coleta: linhas.length ? linhas[0].ultima_coleta : null, orgaos, sentencas: true };
 }
 
+async function opcoesAcordaosTrpaap() {
+  const linhas = await consultar(
+    "SELECT coalesce(orgao_julgador, '') AS orgao_julgador, count(*) AS n, min(data_julgamento) AS de, max(data_julgamento) AS ate, " +
+    "(SELECT max(fim) FROM coleta_execucao WHERE erro IS NULL AND fonte = 'cjf_jef1_tr_pa_ap') AS ultima_coleta " +
+    "FROM acordao WHERE tribunal = 'TRPAAP' GROUP BY 1", [], urlDoTribunal('TRPAAP')
+  );
+  let total = 0;
+  let de = null;
+  let ate = null;
+  const porOrgao = {};
+  linhas.forEach((l) => {
+    const n = parseInt(l.n, 10) || 0;
+    total += n;
+    porOrgao[l.orgao_julgador] = n;
+    if (l.de && (!de || l.de < de)) de = l.de;
+    if (l.ate && (!ate || l.ate > ate)) ate = l.ate;
+  });
+  return {
+    total, de, ate,
+    ultima_coleta: linhas.length ? linhas[0].ultima_coleta : null,
+    orgaos: ORGAOS_TRPAAP.filter((o) => porOrgao[o]).map((o) => ({ codigo: o, nome: o, total: porOrgao[o] })),
+  };
+}
+
 let opcoesEmCache = null;
 async function opcoesAcordaosTnu() {
   const linhas = await consultar(
@@ -978,6 +1019,7 @@ async function opcoes() {
     acordaos_tnu: null,
     acordaos_trt8: null,
     acordaos_trf1: null,
+    acordaos_trpaap: null,
     sentencas_tjap: null,
     sentencas_trt8: null,
   };
@@ -986,11 +1028,12 @@ async function opcoes() {
   try { dados.acordaos_tnu = await opcoesAcordaosTnu(); } catch (e) { dados.acordaos_tnu = null; }
   try { dados.acordaos_trt8 = await opcoesAcordaosTrt8(); } catch (e) { dados.acordaos_trt8 = null; }
   try { dados.acordaos_trf1 = await opcoesAcordaosTrf1(); } catch (e) { dados.acordaos_trf1 = null; }
+  try { dados.acordaos_trpaap = await opcoesAcordaosTrpaap(); } catch (e) { dados.acordaos_trpaap = null; }
   try { dados.sentencas_tjap = await opcoesSentencas('TJAPS'); } catch (e) { dados.sentencas_tjap = null; }
   try { dados.sentencas_trt8 = await opcoesSentencas('TRT8S'); } catch (e) { dados.sentencas_trt8 = null; }
   try {
     const r = await opcoesRelatores();
-    [['STJ', dados.acordaos], ['TJAP', dados.acordaos_tjap], ['TNU', dados.acordaos_tnu], ['TRT8', dados.acordaos_trt8], ['TRF1', dados.acordaos_trf1],
+    [['STJ', dados.acordaos], ['TJAP', dados.acordaos_tjap], ['TNU', dados.acordaos_tnu], ['TRT8', dados.acordaos_trt8], ['TRF1', dados.acordaos_trf1], ['TRPAAP', dados.acordaos_trpaap],
       ['TJAPS', dados.sentencas_tjap], ['TRT8S', dados.sentencas_trt8]].forEach(([t, base]) => {
       if (!base) return;
       base.relatores = r.relatores[t] || [];
@@ -1000,7 +1043,7 @@ async function opcoes() {
   } catch (e) { /* sem a lista, a tela so esconde o filtro de relator */ }
   try {
     const r = await opcoesResultados();
-    [['STJ', dados.acordaos], ['TJAP', dados.acordaos_tjap], ['TNU', dados.acordaos_tnu], ['TRT8', dados.acordaos_trt8], ['TRF1', dados.acordaos_trf1],
+    [['STJ', dados.acordaos], ['TJAP', dados.acordaos_tjap], ['TNU', dados.acordaos_tnu], ['TRT8', dados.acordaos_trt8], ['TRF1', dados.acordaos_trf1], ['TRPAAP', dados.acordaos_trpaap],
       ['TJAPS', dados.sentencas_tjap], ['TRT8S', dados.sentencas_trt8]].forEach(([t, base]) => {
       if (base) base.resultados = r[t] || [];
     });
@@ -1022,7 +1065,7 @@ const MAX_TERMOS_PECA = 6;
 const AREAS_PECA = {
   civel: { precedentes: ['STF', 'STJ', 'TJAP'], acordaos: ['TJAP', 'STJ'] },
   trabalhista: { precedentes: ['TST', 'STF', 'TRT08'], acordaos: ['TRT8'] },
-  previdenciario: { precedentes: ['STF', 'STJ', 'TNU', 'TRF01'], acordaos: ['TNU', 'TRF1', 'STJ'] },
+  previdenciario: { precedentes: ['STF', 'STJ', 'TNU', 'TRF01'], acordaos: ['TNU', 'TRPAAP', 'TRF1', 'STJ'] },
 };
 // Limpa o que chega: tira numeros longos (CPF, processo, NB...), e-mail e simbolos da sintaxe de pesquisa que
 // mudariam o sentido (o advogado edita palavras, nao operadores). Fica: ate MAX_TERMOS_PECA palavras.
@@ -1171,7 +1214,7 @@ const handler = async (req, res) => {
 // Usado pelo conector da Claude (api/mcp.js) para ler a ementa completa depois de achar o julgado na lista.
 async function lerJulgado(id) {
   const s = String(id || '').trim();
-  const a = /^(STJ|TJAPS|TRT8S|TJAP|TNU|TRT8|TRF1):([A-Za-z0-9._\/:-]{1,80})$/.exec(s);
+  const a = /^(STJ|TJAPS|TRT8S|TJAP|TNU|TRT8|TRF1|TRPAAP):([A-Za-z0-9._\/:-]{1,80})$/.exec(s);
   if (a) {
     const linhas = await consultar('SELECT ' + COLUNAS_ACORDAO + ' FROM acordao a WHERE a.tribunal = $1 AND a.id_fonte = $2 LIMIT 1', [a[1], a[2]], urlDoTribunal(a[1]));
     return linhas.length ? { tipo: 'acordao', julgado: montarAcordao(linhas[0]) } : null;
@@ -1188,5 +1231,5 @@ async function lerJulgado(id) {
 
 module.exports = handler;
 // Pesquisa sem a conferencia da sessao do painel: so para quem ja conferiu o acesso de outro jeito (api/mcp.js, pela chave).
-module.exports.pesquisa = { buscar, buscarAcordaos, contarTodas, lerJulgado, TRIBUNAIS, ESPECIES, TRIBUNAIS_ACORDAO, RESULTADOS, ORGAOS_TJAP, ORGAOS_TRT8, ORGAOS_TRF1, ORGAOS_ACORDAO };
+module.exports.pesquisa = { buscar, buscarAcordaos, contarTodas, lerJulgado, TRIBUNAIS, ESPECIES, TRIBUNAIS_ACORDAO, RESULTADOS, ORGAOS_TJAP, ORGAOS_TRT8, ORGAOS_TRF1, ORGAOS_TRPAAP, ORGAOS_ACORDAO };
 module.exports._interno = { consultar, urlDoTribunal, gruposPorBanco, buscarPeca, termosDaPeca, variantesDaTese, consultaDaTese, frequenciaDasPalavras, AREAS_PECA, resultadoPedido, RESULTADOS, contarTodas, dataValida, periodo, chaveRelator, relatoresDoTexto, relatorPedido, agruparRelatores, nomeLegivel, formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, classeCurta, linkAcordaoStj, linkProcessoTrt8, ementaTrt8, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };

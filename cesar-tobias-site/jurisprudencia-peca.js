@@ -381,7 +381,7 @@
   var AREAS = {
     civel: { nome: 'Cível / consumidor (TJAP e STJ)' },
     trabalhista: { nome: 'Trabalhista (TRT8 e súmulas/OJs do TST)' },
-    previdenciario: { nome: 'Previdenciário, tributário federal e JEF (TNU, TRF1 e STJ)' },
+    previdenciario: { nome: 'Previdenciário, tributário federal e JEF (TNU, Turmas Recursais PA/AP, TRF1 e STJ)' },
   };
   function detectarArea(paragrafos) {
     var t = normalizar((paragrafos || []).map(function (p) { return p.texto; }).join('\n'));
@@ -433,7 +433,8 @@
       partes.push(j.verbete ? 'Verbete do ' + j.tribunal + ' sobre o tema' : 'Precedente qualificado do ' + j.tribunal + (j.tese ? ' com tese firmada' : ' (ainda sem tese firmada)'));
     } else {
       var local = { civel: 'TJAP', trabalhista: 'TRT8', previdenciario: 'TNU' }[area];
-      partes.push(j.tribunal === local ? 'Acórdão do ' + j.tribunal + ', o tribunal da sua causa' : 'Acórdão do ' + j.tribunal);
+      var nomeTrib = j.tribunal === 'TRPAAP' ? 'da Turma Recursal PA/AP' : 'do ' + j.tribunal;
+      partes.push(j.tribunal === local ? 'Acórdão ' + nomeTrib + ', o tribunal da sua causa' : 'Acórdão ' + nomeTrib);
       if (j.resultado && j.resultado !== 'nao_identificado') partes.push('resultado estimado: ' + String(j.resultado_nome || '').toLowerCase());
     }
     if (achadas.length) partes.push('trata de ' + listaComE(achadas));
@@ -548,7 +549,7 @@
     var hl = u.destacar ? u.destacar : esc;
     var titulo = item.tipo === 'precedente'
       ? esc(j.tribunal) + ' · ' + esc(j.especie_nome) + ' nº ' + esc(j.numero)
-      : esc(j.tribunal) + ' · ' + esc(((j.classe || '') + ' ' + (j.numero || '')).trim());
+      : esc(j.sigla || j.tribunal) + ' · ' + esc(((j.classe || '') + ' ' + (j.numero || '')).trim());
     var texto = item.tipo === 'precedente' ? (j.tese || j.questao || '') : (j.ementa || '');
     var rotulo = item.tipo === 'precedente' ? (j.verbete ? 'Texto' : (j.tese ? 'Tese' : 'Questão em discussão')) : 'Ementa';
     var curto = cortar(texto, 600);

@@ -130,6 +130,7 @@
               '<label class="juris-check"><input type="radio" name="juris-base" value="tnu"> Acórdãos da TNU (desde 2017)</label>' +
               '<label class="juris-check"><input type="radio" name="juris-base" value="trt8"> <span id="juris-rotulo-trt8">Acórdãos do TRT8 (desde jan/2025)</span></label>' +
               '<label class="juris-check"><input type="radio" name="juris-base" value="trf1"> <span id="juris-rotulo-trf1">Acórdãos previdenciários do TRF1 (últimos 6 meses)</span></label>' +
+              '<label class="juris-check"><input type="radio" name="juris-base" value="trpaap"> Acórdãos das Turmas Recursais do JEF PA/AP (até jul/2025)</label>' +
               '<label class="juris-check" id="juris-base-sent-tjap" hidden><input type="radio" name="juris-base" value="sent_tjap"> Sentenças do TJAP (1º grau, desde jan/2026)</label>' +
               '<label class="juris-check" id="juris-base-sent-trt8" hidden><input type="radio" name="juris-base" value="sent_trt8"> Sentenças das varas do trabalho do Amapá (desde jan/2026)</label>' +
             '</div>' +
@@ -156,6 +157,18 @@
               '</select></label>' +
             '</div>' +
             '<p class="juris-info" id="juris-aviso-filtros"></p>' +
+            '<details class="juris-legenda" id="juris-legenda-resultado" hidden>' +
+              '<summary>O que significam as etiquetas Provido, Não provido...?</summary>' +
+              '<p>A etiqueta diz o que o tribunal decidiu sobre o <strong>recurso</strong>, e não quem ganhou a causa. Veja na ementa quem recorreu: se o recurso foi do INSS e saiu “Provido”, quem ganhou foi o INSS.</p>' +
+              '<ul>' +
+                '<li><span class="juris-situacao juris-resultado juris-resultado-provido">Provido</span> o recurso foi aceito, e a decisão anterior mudou a favor de quem recorreu.</li>' +
+                '<li><span class="juris-situacao juris-resultado juris-resultado-parcialmente_provido">Parcialmente provido</span> o recurso foi aceito só em parte.</li>' +
+                '<li><span class="juris-situacao juris-resultado juris-resultado-nao_provido">Não provido</span> o recurso foi rejeitado, e a decisão anterior ficou como estava.</li>' +
+                '<li><span class="juris-situacao juris-resultado juris-resultado-nao_conhecido">Não conhecido</span> o tribunal nem analisou o pedido do recurso, porque faltou um requisito (prazo, cabimento, preparo...).</li>' +
+                '<li><strong>Sem etiqueta</strong>: o programa não conseguiu ler o resultado (ementa cortada, sentença anulada, mais de um resultado). No filtro, aparece como “Não identificado”.</li>' +
+              '</ul>' +
+              '<p>A etiqueta é lida por programa no fim da ementa (na TNU, na decisão). É uma estimativa: confira no inteiro teor antes de citar.</p>' +
+            '</details>' +
           '</form>' +
           '<p class="juris-info" id="juris-info">Carregando a base…</p>' +
           '<div class="juris-salvas" id="juris-salvas"></div>' +
@@ -206,6 +219,7 @@
     tnu: { tribunal: 'TNU', opcoes: 'acordaos_tnu', nome: 'acórdãos da TNU' },
     trt8: { tribunal: 'TRT8', opcoes: 'acordaos_trt8', nome: 'acórdãos do TRT8' },
     trf1: { tribunal: 'TRF1', opcoes: 'acordaos_trf1', nome: 'acórdãos previdenciários do TRF1' },
+    trpaap: { tribunal: 'TRPAAP', opcoes: 'acordaos_trpaap', nome: 'acórdãos das Turmas Recursais PA/AP' },
     // Sentencas do 1o grau do Amapa (banco proprio; so aparecem quando o servidor manda as opcoes delas)
     sent_tjap: { tribunal: 'TJAPS', opcoes: 'sentencas_tjap', nome: 'sentenças do TJAP (1º grau)' },
     sent_trt8: { tribunal: 'TRT8S', opcoes: 'sentencas_trt8', nome: 'sentenças das varas do trabalho do Amapá' },
@@ -235,6 +249,13 @@
 
   // Resultado do julgamento (provido, nao provido...): os mesmos codigos em todas as bases; o numero e o da base escolhida.
   var NOMES_RESULTADO = { provido: 'Provido', parcialmente_provido: 'Parcialmente provido', nao_provido: 'Não provido', nao_conhecido: 'Não conhecido', nao_identificado: 'Não identificado' };
+  // Dica de cada etiqueta (passar o mouse): o resultado e do recurso, nao de quem ganhou a causa.
+  var DICA_RESULTADO = {
+    provido: 'Recurso aceito: a decisão anterior mudou a favor de quem recorreu (veja na ementa quem recorreu).',
+    parcialmente_provido: 'Recurso aceito só em parte (veja na ementa quem recorreu).',
+    nao_provido: 'Recurso rejeitado: a decisão anterior ficou como estava (veja na ementa quem recorreu).',
+    nao_conhecido: 'O tribunal nem analisou o pedido do recurso, por falta de um requisito.',
+  };
   var NOMES_RESULTADO_SENTENCA = { procedente: 'Procedente', parcialmente_procedente: 'Parcialmente procedente', improcedente: 'Improcedente',
     extinto: 'Extinto sem mérito ou por outro motivo', homologado: 'Homologação (acordo, desistência)', nao_identificado: 'Não identificado' };
   function preencherResultados() {
@@ -280,7 +301,7 @@
     var aviso = '';
     if (ehTodas()) {
       aviso = 'A pesquisa procura em todas as bases ao mesmo tempo e mostra quantos julgados cada uma tem; clique numa delas para ver os julgados. ' +
-        'O período vale para os acórdãos (STJ e TNU pela data do julgamento; TJAP e TRF1 pela publicação no DJEN; TRT8 pela assinatura do acórdão). Órgão julgador, relator e tipo ficam dentro de cada base.';
+        'O período vale para os acórdãos (STJ, TNU e Turmas Recursais PA/AP pela data do julgamento; TJAP e TRF1 pela publicação no DJEN; TRT8 pela assinatura do acórdão). Órgão julgador, relator e tipo ficam dentro de cada base.';
     } else if (!ehAcordaos()) {
       aviso = 'Período e relator ficam nas bases de acórdãos: nos precedentes, a fonte quase nunca informa a data do julgamento e o relator. "Mais recentes" usa a data do julgamento quando existe e, se não, a da última atualização.';
     } else if (estado.base === 'tjap') {
@@ -289,6 +310,8 @@
     } else if (estado.base === 'trf1') {
       aviso = 'No TRF1, o período conta pela data de publicação no DJEN (a fonte não traz a data da sessão). ' +
         (trf1Completo() ? 'Só o 2º grau: o diário passou a trazer a ementa entre abril e junho de 2026, conforme o gabinete.' : 'Só entram acórdãos previdenciários do 2º grau dos últimos 6 meses.');
+    } else if (estado.base === 'trpaap') {
+      aviso = 'Nas Turmas Recursais PA/AP, o período conta pela data do julgamento. A base é o arquivo aberto do CJF, que vai só até jul/2025.';
     } else if (ehSentencas()) {
       aviso = 'Nas sentenças, o período conta pela data de publicação no DJEN. O juiz é lido da assinatura e nem sempre é reconhecido. ' +
         'Sentença não é precedente: use esta base para ver como cada vara e cada juiz costuma decidir.';
@@ -299,6 +322,8 @@
     } else {
       aviso = 'No STJ, o período conta pela data do julgamento.';
     }
+    var legenda = raiz.querySelector('#juris-legenda-resultado');
+    if (legenda) legenda.hidden = !ehAcordaos() || ehSentencas();
     if (ehSentencas()) {
       aviso += ' O resultado (procedente, improcedente...) é lido por programa no dispositivo: é uma estimativa, confira na sentença.';
     } else if (ehAcordaos()) {
@@ -314,9 +339,20 @@
     if (!dados) return;
     var info;
     if (ehTodas()) {
-      var nAc = ['acordaos', 'acordaos_tjap', 'acordaos_tnu', 'acordaos_trt8', 'acordaos_trf1'].reduce(function (s, k) { return s + ((dados[k] && dados[k].total) || 0); }, 0);
+      var nAc = ['acordaos', 'acordaos_tjap', 'acordaos_tnu', 'acordaos_trt8', 'acordaos_trf1', 'acordaos_trpaap'].reduce(function (s, k) { return s + ((dados[k] && dados[k].total) || 0); }, 0);
       info = 'Pesquisa ao mesmo tempo em ' + fmtNumero(dados.total || 0) + ' precedentes, súmulas e OJs e em ' + fmtNumero(nAc) +
-        ' acórdãos do STJ, do TJAP (2º grau e Turmas Recursais), da TNU, do TRT8 e do TRF1' + (trf1Completo() ? '' : ' (previdenciário)') + '.';
+        ' acórdãos do STJ, do TJAP (2º grau e Turmas Recursais), da TNU, do TRT8, do TRF1' + (trf1Completo() ? '' : ' (previdenciário)') +
+        ' e das Turmas Recursais do JEF PA/AP.';
+      alvo.textContent = info;
+      return;
+    }
+    if (estado.base === 'trpaap') {
+      var tr = dados.acordaos_trpaap;
+      if (!tr || !tr.total) { alvo.textContent = 'Os acórdãos das Turmas Recursais PA/AP ainda estão sendo carregados.'; return; }
+      info = fmtNumero(tr.total) + ' acórdãos das Turmas Recursais dos Juizados Especiais Federais do Pará e do Amapá';
+      if (tr.de && tr.ate) info += ' julgados de ' + fmtData(tr.de) + ' a ' + fmtData(tr.ate);
+      info += '. Fonte: arquivo de dados abertos do CJF (carga única de dez/2026; o CJF parou de atualizar em jul/2025, e quase tudo é de 2017 a 2024). ' +
+        'Guardamos a ementa e a decisão da Turma; o acórdão abre no site do CJF em "Abrir inteiro teor no CJF".';
       alvo.textContent = info;
       return;
     }
@@ -411,7 +447,7 @@
   }
 
   function cartaoAcordao(a) {
-    var titulo = esc(nomeTribunal(a.tribunal)) + ' · ' + esc((a.classe + ' ' + a.numero).trim());
+    var titulo = esc(a.sigla || nomeTribunal(a.tribunal)) + ' · ' + esc((a.classe + ' ' + a.numero).trim());
     var meta = [];
     if (a.orgao_julgador) meta.push(esc(a.orgao_julgador));
     if (a.relator) meta.push((a.sentenca ? 'Juiz(a) ' : a.tribunal === 'STJ' ? 'Rel. Min. ' : 'Rel. ') + esc(a.relator));
@@ -420,13 +456,13 @@
     var corpo = '';
     if (a.tese) corpo += '<div class="juris-bloco"><span class="juris-bloco-rotulo">Tese' + (a.tema ? ' (Tema ' + esc(a.tema) + ')' : '') + '</span><p>' + destacar(a.tese) + '</p></div>';
     if (a.ementa) corpo += a.sentenca ? corpoSentenca(a.ementa) : '<div class="juris-bloco"><span class="juris-bloco-rotulo">Ementa</span><p>' + destacar(a.ementa) + '</p></div>';
-    if (a.informacoes_complementares) corpo += '<details class="juris-bloco"><summary>Informações complementares</summary><p>' + destacar(a.informacoes_complementares) + '</p></details>';
+    if (a.informacoes_complementares) corpo += '<details class="juris-bloco"><summary>' + (a.tribunal === 'TRPAAP' ? 'Decisão da Turma' : 'Informações complementares') + '</summary><p>' + destacar(a.informacoes_complementares) + '</p></details>';
     if (!corpo) corpo = '<p class="juris-vazio-texto">Sem ementa nesta fonte. Abra a fonte para ler.</p>';
     return '' +
       '<article class="panel juris-item">' +
         '<header class="juris-item-topo"><h3 class="juris-item-titulo">' + titulo + '</h3>' +
           (a.resultado && a.resultado !== 'nao_identificado'
-            ? '<span class="juris-situacao juris-resultado juris-resultado-' + esc(a.resultado) + '" title="' + (a.sentenca ? 'Lido por programa no dispositivo: confira na sentença' : 'Lido por programa na ementa: confira no inteiro teor') + '">' + esc(a.resultado_nome || NOMES_RESULTADO[a.resultado] || NOMES_RESULTADO_SENTENCA[a.resultado] || '') + '</span>'
+            ? '<span class="juris-situacao juris-resultado juris-resultado-' + esc(a.resultado) + '" title="' + esc(a.sentenca ? 'Lido por programa no dispositivo: confira na sentença.' : (DICA_RESULTADO[a.resultado] || '') + ' Lido por programa na ementa: confira no inteiro teor.') + '">' + esc(a.resultado_nome || NOMES_RESULTADO[a.resultado] || NOMES_RESULTADO_SENTENCA[a.resultado] || '') + '</span>'
             : '') +
         '</header>' +
         corpo +
@@ -441,7 +477,7 @@
   // STJ, AgInt no AREsp 123, Rel. Min. X, Terceira Turma, julgado em 01/09/2026, publicado em 05/09/2026.
   // Ementa: "...". Disponível em: <link>. Acesso em: 06/12/2026.
   function citacaoAcordao(a, hoje) {
-    var cab = nomeTribunal(a.tribunal) + (a.sentenca ? ', sentença, ' : ', ') + (a.classe + ' ' + a.numero).trim();
+    var cab = (a.sigla || nomeTribunal(a.tribunal)) + (a.sentenca ? ', sentença, ' : ', ') + (a.classe + ' ' + a.numero).trim();
     if (a.relator) cab += (a.sentenca ? ', Juiz(a) ' : a.tribunal === 'STJ' ? ', Rel. Min. ' : ', Rel. ') + a.relator;
     if (a.orgao_julgador) cab += ', ' + a.orgao_julgador;
     if (a.data_julgamento) cab += ', julgado em ' + fmtData(a.data_julgamento);
@@ -933,8 +969,8 @@
       (ampliada ? ' title="Busca ampliada: sem julgados com todas as palavras, conta os que têm quase todas"' : '') + '>' +
       esc(rotulo) + ' <strong>' + fmtNumero(total) + (ampliada ? '*' : '') + '</strong></button>';
   }
-  var BASE_DO_TRIBUNAL = { STJ: 'acordaos', TJAP: 'tjap', TNU: 'tnu', TRT8: 'trt8', TRF1: 'trf1' };
-  var NOME_ACORDAOS = { STJ: 'STJ', TJAP: 'TJAP', TNU: 'TNU', TRT8: 'TRT8', TRF1: 'TRF1 (previdenciário)' };
+  var BASE_DO_TRIBUNAL = { STJ: 'acordaos', TJAP: 'tjap', TNU: 'tnu', TRT8: 'trt8', TRF1: 'trf1', TRPAAP: 'trpaap' };
+  var NOME_ACORDAOS = { STJ: 'STJ', TJAP: 'TJAP', TNU: 'TNU', TRT8: 'TRT8', TRF1: 'TRF1 (previdenciário)', TRPAAP: 'Turmas Recursais PA/AP' };
   function mostrarContagem(dados) {
     var alvo = raiz.querySelector('#juris-todas');
     var periodo = (dados.de || dados.ate) ? ' (acórdãos ' + (dados.de && dados.ate ? 'de ' + fmtData(dados.de) + ' a ' + fmtData(dados.ate) : dados.de ? 'desde ' + fmtData(dados.de) : 'até ' + fmtData(dados.ate)) + ')' : '';
