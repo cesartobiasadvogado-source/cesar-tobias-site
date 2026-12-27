@@ -10,6 +10,7 @@
 .juris-filtros[hidden] { display: none; }
 .juris-filtros select { font: inherit; margin-left: 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); max-width: 260px; }
 .juris-check { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.juris-check[hidden] { display: none; }
 .juris-info { margin: 12px 0 0; font-size: 13px; color: var(--ink-faint); }
 .juris-contagem { margin: 4px 2px; font-size: 14px; color: var(--ink-soft); }
 .juris-item { padding: 16px 20px; }
@@ -64,9 +65,9 @@
 .juris-base-atual { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
 @media (max-width: 640px) { .juris-todas { padding: 14px; } .juris-todas-nome { min-width: 0; width: 100%; } }
 /* Resultado do julgamento no cartao do acordao (estimativa lida da ementa). */
-.juris-resultado-provido { background: rgba(46, 160, 67, .16); color: var(--ink); }
-.juris-resultado-parcialmente_provido { background: rgba(210, 153, 34, .2); color: var(--ink); }
-.juris-resultado-nao_provido, .juris-resultado-nao_conhecido { background: rgba(207, 34, 46, .13); color: var(--ink); }
+.juris-resultado-provido, .juris-resultado-procedente { background: rgba(46, 160, 67, .16); color: var(--ink); }
+.juris-resultado-parcialmente_provido, .juris-resultado-parcialmente_procedente { background: rgba(210, 153, 34, .2); color: var(--ink); }
+.juris-resultado-nao_provido, .juris-resultado-nao_conhecido, .juris-resultado-improcedente { background: rgba(207, 34, 46, .13); color: var(--ink); }
 /* Legenda das etiquetas de resultado (abre e fecha), abaixo dos filtros das bases de acordaos. */
 .juris-legenda { margin-top: 8px; font-size: 13px; color: var(--ink-soft); }
 .juris-legenda summary { cursor: pointer; color: var(--accent); font-weight: 600; }
