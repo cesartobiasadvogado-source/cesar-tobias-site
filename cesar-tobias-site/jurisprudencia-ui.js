@@ -64,6 +64,17 @@
     return termos;
   }
   var termosAtuais = {};
+  // O servidor devolve tambem as palavras dos sinonimos e as outras formas (singular/plural) que a pesquisa usou:
+  // destacar essas tambem mostra por que o julgado apareceu.
+  function somarDestaques(lista) {
+    (lista || []).slice(0, 60).forEach(function (w) {
+      String(w || '').replace(PALAVRA, function (p) {
+        var n = normalizar(p);
+        if (n.length >= 3 && /[a-z]/.test(n) && PALAVRAS_VAZIAS.indexOf(n) === -1) termosAtuais[radical(n)] = true;
+        return p;
+      });
+    });
+  }
   function destacar(t) {
     var s = String(t == null ? '' : t);
     var algum = false;
@@ -412,6 +423,30 @@
     '</div>';
   }
 
+  // Na busca ampliada, o precedente que nao tem todas as palavras da pesquisa leva um aviso no topo do cartao.
+  function seloParcial(p) {
+    return p && p.todas_as_palavras === false
+      ? '<span class="juris-situacao juris-parcial" title="Não tem todas as palavras da pesquisa: confira se trata da sua tese">Parte das palavras</span>' : '';
+  }
+  // Aviso acima da lista: sinonimos usados e, se a pesquisa foi ampliada, quantas palavras foram exigidas.
+  function avisoDaBusca(dados, acordaos) {
+    var partes = [];
+    var a = dados.ampliada;
+    if (a) {
+      var tipo = acordaos ? 'acórdão' : 'precedente';
+      partes.push(a.com_todas
+        ? 'Só ' + fmtNumero(a.com_todas) + (a.com_todas === 1 ? ' ' + tipo + ' tem' : ' ' + tipo + 's têm') + ' todas as palavras da pesquisa e ' +
+          (a.com_todas === 1 ? 'aparece' : 'aparecem') + ' primeiro. Os demais têm ' + a.exigidas + ' das ' + a.de + ' partes da pesquisa: confira se tratam da sua tese.'
+        : 'Nenhum ' + tipo + ' tinha todas as palavras da pesquisa. Mostrando os que têm pelo menos ' + a.exigidas + ' das ' + a.de +
+          ' partes dela: confira se tratam da sua tese.');
+    }
+    var sin = dados.sinonimos || [];
+    if (sin.length) {
+      partes.push('Também procurei por: ' + sin.map(function (x) { return '“' + x.digitado + '” = ' + x.tambem.map(function (t) { return '“' + t + '”'; }).join(', '); }).join('; ') + '.');
+    }
+    return partes.length ? '<div class="juris-aviso-busca' + (a ? ' juris-aviso-ampliada' : '') + '">' + partes.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + '</div>' : '';
+  }
+
   function cartao(p) {
     var titulo = esc(p.tribunal) + ' · ' + esc(p.especie_nome) + ' nº ' + esc(p.numero);
     if (p.verbete) return cartaoVerbete(p, titulo);
@@ -436,6 +471,7 @@
         '<header class="juris-item-topo">' +
           '<h3 class="juris-item-titulo">' + titulo + '</h3>' +
           (p.situacao ? '<span class="juris-situacao">' + esc(p.situacao) + '</span>' : '') +
+          seloParcial(p) +
         '</header>' +
         corpo +
         (meta.length ? '<p class="juris-meta">' + meta.join(' · ') + '</p>' : '') +
@@ -464,6 +500,7 @@
         '<header class="juris-item-topo">' +
           '<h3 class="juris-item-titulo">' + titulo + '</h3>' +
           (p.situacao ? '<span class="juris-situacao">' + esc(p.situacao) + '</span>' : '') +
+          seloParcial(p) +
         '</header>' +
         corpo +
         (meta.length ? '<p class="juris-meta">' + meta.join(' · ') + '</p>' : '') +
@@ -587,6 +624,7 @@
 
   function mostrarResultados(dados) {
     termosAtuais = termosParaDestacar(estado.q);
+    somarDestaques(dados.destacar);
     var alvo = raiz.querySelector('#juris-resultados');
     estado.ultimo = dados;
     var acordaos = dados.base === 'acordaos';
@@ -604,7 +642,7 @@
       '<span>Página ' + dados.pagina + ' de ' + Math.min(paginas, 50) + '</span>' +
       '<button type="button" class="juris-pag" data-pag="' + (dados.pagina + 1) + '"' + (dados.pagina >= Math.min(paginas, 50) ? ' disabled' : '') + '>Próxima</button>' +
     '</div>';
-    alvo.innerHTML =
+    alvo.innerHTML = avisoDaBusca(dados, acordaos) +
       '<p class="juris-contagem">' + fmtNumero(dados.total) +
         (acordaos ? (dados.total === 1 ? ' acórdão encontrado' : ' acórdãos encontrados')
                   : (dados.total === 1 ? ' precedente encontrado' : ' precedentes encontrados')) +
@@ -843,11 +881,13 @@
       });
   }
 
-  function botaoBase(base, tribunal, rotulo, total) {
+  // ampliada: a base nao tinha nada (ou quase nada) com todas as palavras; o numero leva um * e a explicacao vai no rodape.
+  function botaoBase(base, tribunal, rotulo, total, ampliada) {
     var atual = !ehTodas() && estado.base === base && (base !== '' || (estado.tribunal || '') === (tribunal || ''));
-    return '<button type="button" class="juris-base-chip' + (atual ? ' juris-base-atual' : '') + '" data-base="' + esc(base) + '"' +
-      (tribunal ? ' data-tribunal="' + esc(tribunal) + '"' : '') + (total ? '' : ' disabled') + (atual ? ' aria-current="true"' : '') + '>' +
-      esc(rotulo) + ' <strong>' + fmtNumero(total) + '</strong></button>';
+    return '<button type="button" class="juris-base-chip' + (atual ? ' juris-base-atual' : '') + (ampliada ? ' juris-base-ampliada' : '') + '" data-base="' + esc(base) + '"' +
+      (tribunal ? ' data-tribunal="' + esc(tribunal) + '"' : '') + (total ? '' : ' disabled') + (atual ? ' aria-current="true"' : '') +
+      (ampliada ? ' title="Busca ampliada: sem julgados com todas as palavras, conta os que têm quase todas"' : '') + '>' +
+      esc(rotulo) + ' <strong>' + fmtNumero(total) + (ampliada ? '*' : '') + '</strong></button>';
   }
   var BASE_DO_TRIBUNAL = { STJ: 'acordaos', TJAP: 'tjap', TNU: 'tnu', TRT8: 'trt8', TRF1: 'trf1' };
   var NOME_ACORDAOS = { STJ: 'STJ', TJAP: 'TJAP', TNU: 'TNU', TRT8: 'TRT8', TRF1: 'TRF1 (previdenciário)' };
@@ -855,8 +895,13 @@
     var alvo = raiz.querySelector('#juris-todas');
     var periodo = (dados.de || dados.ate) ? ' (acórdãos ' + (dados.de && dados.ate ? 'de ' + fmtData(dados.de) + ' a ' + fmtData(dados.ate) : dados.de ? 'desde ' + fmtData(dados.de) : 'até ' + fmtData(dados.ate)) + ')' : '';
     var prec = dados.precedentes || { total: 0, tribunais: [] };
-    var linhaPrec = botaoBase('', '', 'Todos', prec.total) + (prec.tribunais || []).map(function (t) { return botaoBase('', t.codigo, t.nome, t.total); }).join('');
-    var linhaAc = (dados.acordaos || []).map(function (a) { return BASE_DO_TRIBUNAL[a.tribunal] ? botaoBase(BASE_DO_TRIBUNAL[a.tribunal], '', NOME_ACORDAOS[a.tribunal], a.total) : ''; }).join('');
+    var precAmpliada = !!prec.ampliada;
+    var linhaPrec = botaoBase('', '', 'Todos', prec.total, precAmpliada) + (prec.tribunais || []).map(function (t) { return botaoBase('', t.codigo, t.nome, t.total, precAmpliada); }).join('');
+    var linhaAc = (dados.acordaos || []).map(function (a) { return BASE_DO_TRIBUNAL[a.tribunal] ? botaoBase(BASE_DO_TRIBUNAL[a.tribunal], '', NOME_ACORDAOS[a.tribunal], a.total, !!a.ampliada) : ''; }).join('');
+    var algumaAmpliada = precAmpliada || (dados.acordaos || []).some(function (a) { return a.ampliada && a.total; });
+    var sin = dados.sinonimos || [];
+    var notas = (algumaAmpliada ? '* Busca ampliada: nessas bases nenhum julgado (ou quase nenhum, nos precedentes) tinha todas as palavras; o número conta também os que têm quase todas. ' : '') +
+      (sin.length ? 'Também procurei por: ' + sin.map(function (x) { return '“' + x.digitado + '” = ' + x.tambem.map(function (t) { return '“' + t + '”'; }).join(', '); }).join('; ') + '.' : '');
     var rodape = !dados.total
       ? 'Nada encontrado em nenhuma base. Tente outras palavras, tire o período ou use os sites oficiais abaixo.'
       : ehTodas() ? 'Clique numa base para ver os julgados.'
@@ -866,6 +911,7 @@
       '<div class="juris-todas-linha"><span class="juris-todas-nome">Precedentes obrigatórios e súmulas</span>' + linhaPrec + '</div>' +
       '<div class="juris-todas-linha"><span class="juris-todas-nome">Acórdãos</span>' + linhaAc + '</div>' +
       '<p class="juris-info">' + esc(rodape) + '</p>' +
+      (notas ? '<p class="juris-info">' + esc(notas) + '</p>' : '') +
     '</div>';
   }
 
@@ -1080,5 +1126,5 @@
     raiz.querySelector('#juris-q').focus();
   }
 
-  window.JurisprudenciaUI = { montar: montar, _interno: { termosParaDestacar: termosParaDestacar, radical: radical, destacar: destacar, definirDestaque: function (q) { termosAtuais = termosParaDestacar(q); }, fmtData: fmtData, textoParaCopiar: textoParaCopiar, cartao: cartao, cartaoAcordao: cartaoAcordao, citacaoAcordao: citacaoAcordao, textoMarcados: textoMarcados, marcar: marcar, desmarcar: desmarcar, lerMarcados: lerMarcados, caixaMarcar: caixaMarcar, MAX_MARCADOS: MAX_MARCADOS, mostrarContagem: mostrarContagem, paramsDaPesquisa: paramsDaPesquisa, aplicarParametros: aplicarParametros, salvarPesquisa: salvarPesquisa, lerSalvas: lerSalvas, apagarSalva: apagarSalva, resumoPesquisa: resumoPesquisa, mostrarSalvas: mostrarSalvas, MAX_SALVAS: MAX_SALVAS, estado: estado, _raiz: function (r) { raiz = r; }, SITES_OFICIAIS: SITES_OFICIAIS } };
+  window.JurisprudenciaUI = { montar: montar, _interno: { termosParaDestacar: termosParaDestacar, radical: radical, destacar: destacar, definirDestaque: function (q, extras) { termosAtuais = termosParaDestacar(q); somarDestaques(extras); }, avisoDaBusca: avisoDaBusca, fmtData: fmtData, textoParaCopiar: textoParaCopiar, cartao: cartao, cartaoAcordao: cartaoAcordao, citacaoAcordao: citacaoAcordao, textoMarcados: textoMarcados, marcar: marcar, desmarcar: desmarcar, lerMarcados: lerMarcados, caixaMarcar: caixaMarcar, MAX_MARCADOS: MAX_MARCADOS, mostrarContagem: mostrarContagem, paramsDaPesquisa: paramsDaPesquisa, aplicarParametros: aplicarParametros, salvarPesquisa: salvarPesquisa, lerSalvas: lerSalvas, apagarSalva: apagarSalva, resumoPesquisa: resumoPesquisa, mostrarSalvas: mostrarSalvas, MAX_SALVAS: MAX_SALVAS, estado: estado, _raiz: function (r) { raiz = r; }, SITES_OFICIAIS: SITES_OFICIAIS } };
 })();

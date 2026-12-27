@@ -16,6 +16,11 @@
 .juris-item-topo { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
 .juris-item-titulo { margin: 0; font-size: 16px; color: var(--ink); }
 .juris-situacao { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--ink-soft); }
+.juris-parcial { background: var(--warn-soft); color: var(--warn); }
+.juris-aviso-busca { margin: 4px 2px 10px; padding: 10px 14px; border-radius: 10px; background: var(--accent-soft); font-size: 13px; color: var(--ink-soft); }
+.juris-aviso-busca p { margin: 0; }
+.juris-aviso-busca p + p { margin-top: 6px; }
+.juris-aviso-ampliada { background: var(--warn-soft); color: var(--warn); }
 .juris-bloco { margin: 0 0 10px; }
 .juris-bloco p { margin: 4px 0 0; line-height: 1.55; color: var(--ink); white-space: normal; }
 .juris-bloco-rotulo, .juris-bloco summary { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: var(--ink-faint); }
