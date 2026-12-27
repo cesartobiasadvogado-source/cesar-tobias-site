@@ -30,6 +30,7 @@
 .nt-meta { margin: 8px 0 0; font-size: 13px; color: var(--ink-faint); }
 .nt-corpo > .nt-meta { margin: 0; }
 .nt-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 12px; }
+.nt-conteudo { display: contents; }
 .nt-mais { align-self: center; padding: 10px 20px; }
 .nt-situacao { padding: 12px 16px; margin: 0; font-size: 14px; color: var(--ink); }
 .nt-situacao summary { cursor: pointer; font-weight: 600; color: var(--warn); }
