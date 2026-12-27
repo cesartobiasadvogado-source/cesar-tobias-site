@@ -104,6 +104,7 @@
     enviar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 12 20 4l-5 16-3.5-6.5z"></path><path d="M11.5 13.5 20 4"></path></svg>',
     mais: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg>',
     geral: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="8" r="3.2"></circle><path d="M3 20c0-3.6 2.6-5.8 6-5.8s6 2.2 6 5.8"></path><path d="M16 5.2a3.2 3.2 0 0 1 0 5.6M17.5 14.6c2.2.7 3.5 2.6 3.5 5.4"></path></svg>',
+    grupo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3"></circle><path d="M6.8 19c0-3.2 2.2-5 5.2-5s5.2 1.8 5.2 5"></path><path d="M5.8 6.6a2.4 2.4 0 0 0 0 4.4M2.5 17c0-2 .9-3.3 2.6-3.9M18.2 6.6a2.4 2.4 0 0 1 0 4.4M21.5 17c0-2-.9-3.3-2.6-3.9"></path></svg>',
     processo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 19V6a2 2 0 0 1 2-2h6l5 5v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"></path><path d="M12 4v5h5"></path></svg>',
     cadeado: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>'
   };
@@ -122,6 +123,11 @@
       return r;
     });
   }
+
+  function mensagemDeErro(e, padrao) { return e.status >= 400 && e.status < 500 && / /.test(e.message) ? e.message : e.message === 'conversa_encerrada' ? 'Esta conversa ficou só para leitura.' : padrao; }
+  function fechada(tipo) { return tipo === 'direta' ? 'Esta conversa é só entre vocês dois' : tipo === 'grupo' ? 'Esta conversa é só de quem está no grupo' : ''; }
+  // Linha do sistema no grupo ("adicionou Beto"): o servidor guarda sem o autor, que entra aqui.
+  function textoEvento(m, texto) { return (m.minha ? 'Você' : m.autor) + ' ' + texto; }
 
   // ---------------------------------------------------------------- contador e disponibilidade
 
@@ -458,7 +464,7 @@
   // o: { id, mensagem (abrir nela), aoVoltar (so na pagina), aoMudar (atualiza a lista) }
   function criarConversa(raiz, o) {
     var minhaVez = est, id = o.id, info = null, msgs = [], versao = 0, temAnteriores = false, editando = null, menuAberto = null;
-    var buscando = null, buscarDeNovo = false, marcadaAte = 0, morta = false, opcoesMencao = [], escolhida = 0, fila = Promise.resolve(), filaArquivos = Promise.resolve(), gravacao = null, vigia = null;
+    var buscando = null, buscarDeNovo = false, marcadaAte = 0, morta = false, opcoesMencao = [], escolhida = 0, fila = Promise.resolve(), filaArquivos = Promise.resolve(), gravacao = null, vigia = null, janelaGrupo = null;
     var respondendo = null, leituras = [], janela = false, destaque = null, ajustes = { fixada: false, silenciada: false };      // janela = trecho antigo, ha mensagens depois dele
     var pendentes = est.pendentes[id] = est.pendentes[id] || [];
     raiz.innerHTML =
@@ -499,7 +505,7 @@
     function irAoFim() { rolagem.scrollTop = rolagem.scrollHeight; botaoNovas(false); }
     function botaoNovas(ver) { var b = el('conv-novas'); b.textContent = janela ? 'Ir para as mais recentes ↓' : 'Novas mensagens ↓'; b.classList.toggle('hidden', !ver && !janela); }
     function erro(texto) { var p = el('conv-erro'); p.textContent = texto || ''; p.classList.toggle('hidden', !texto); }
-    function podemLer() { return pessoas().filter(function (p) { return p.id !== est.dados.eu && (!info || info.tipo === 'geral' || (info.tipo === 'processo' ? p.processos : p.id === info.membro_id)); }); }
+    function podemLer() { return info && info.tipo === 'grupo' ? info.participantes.filter(function (p) { return p.id !== euId(); }) : pessoas().filter(function (p) { return p.id !== est.dados.eu && (!info || info.tipo === 'geral' || (info.tipo === 'processo' ? p.processos : p.id === info.membro_id)); }); }
 
     function pintarTopo() {
       el('conv-titulo').textContent = info.titulo;
@@ -507,9 +513,10 @@
       if (info.tipo === 'processo') {
         sub.innerHTML = (info.cliente && info.cliente !== info.titulo ? esc(info.cliente) + ' · ' : '') + 'Quem tem acesso a Processos lê esta conversa' +
           (o.aoVoltar ? ' · <a href="painel-processos.html?processo=' + encodeURIComponent(info.processo_id) + '#sec-processos">Abrir ficha</a>' : '');
-      } else sub.textContent = info.tipo === 'geral' ? 'Todo o escritório lê esta conversa' : 'Conversa direta';
-      el('conv-sigilo').classList.toggle('hidden', info.tipo !== 'direta');
-      el('conv-sigilo').querySelector('span').textContent = 'No Vero, só você e ' + info.titulo + ' leem esta conversa. O administrador não tem acesso a ela pelo sistema.';
+      } else if (info.tipo === 'grupo') sub.innerHTML = '<button type="button" class="conv-dados">' + info.participantes.length + (info.participantes.length === 1 ? ' pessoa' : ' pessoas') + ' · Dados do grupo</button>';
+      else sub.textContent = info.tipo === 'geral' ? 'Todo o escritório lê esta conversa' : 'Conversa direta';
+      el('conv-sigilo').classList.toggle('hidden', info.tipo !== 'direta' && info.tipo !== 'grupo');
+      el('conv-sigilo').querySelector('span').textContent = info.tipo === 'grupo' ? 'No Vero, só quem está no grupo lê esta conversa. O administrador do escritório não tem acesso se não participar.' : 'No Vero, só você e ' + info.titulo + ' leem esta conversa. O administrador não tem acesso a ela pelo sistema.';
       el('conv-encerrada').textContent = info.encerrada ? info.titulo + ' não faz mais parte do escritório. A conversa ficou só para leitura.' : '';
       el('conv-encerrada').classList.toggle('hidden', !info.encerrada);
       form.classList.toggle('hidden', !!info.encerrada);
@@ -531,7 +538,8 @@
       el('conv-opcoes-botao').setAttribute('aria-expanded', String(!!abrir));
       menu.innerHTML = !abrir ? '' : '<button type="button" data-ajuste="fixada">' + (c.fixada ? 'Desafixar conversa' : 'Fixar no topo') + '</button>' +
         '<button type="button" data-ajuste="silenciada">' + (c.silenciada ? 'Voltar a notificar' : 'Silenciar') + '</button>' +
-        (c.silenciada ? '' : '<p>Silenciada, só avisa quando mencionarem você.</p>');
+        (c.silenciada ? '' : '<p>Silenciada, só avisa quando mencionarem você.</p>') +
+        (info && info.tipo === 'grupo' ? '<button type="button" data-grupo="dados">Dados do grupo</button><button type="button" data-grupo="sair">Sair do grupo</button>' : '');
     }
     function ajustar(qual) {
       var c = naLista(), corpo = { op: 'ajustar', conversa_id: id };
@@ -543,6 +551,87 @@
         definirContadores(r, true);
         if (est.pagina) return est.pagina.carregarLista().catch(function () {});
       }).catch(function () { if (vivo()) erro('Não foi possível mudar agora. Tente de novo.'); });
+    }
+
+    // ---- grupo: quem pode o que quem decide e o servidor; aqui so se esconde o que ele recusaria
+    function administro() { return info.participantes.some(function (p) { return p.id === euId() && p.admin; }); }
+    function receberGrupo(r) {
+      if (!r.participantes || r.titulo === info.titulo && JSON.stringify(r.participantes) === JSON.stringify(info.participantes)) return;
+      info.titulo = r.titulo; info.participantes = r.participantes;
+      pintarTopo();
+      if (janelaGrupo) janelaGrupo.pintar();
+    }
+    function mudarGrupo(corpo) {
+      return pedir(Object.assign({ op: 'mudar_grupo', conversa_id: id }, corpo)).then(function (r) {
+        if (est !== minhaVez) return;
+        mudeiAlgo(r);
+        if (est.pagina) est.pagina.carregarLista().catch(function () {});
+        if (corpo.acao === 'sair') { definirContadores(r, true); delete est.rascunhos[id]; return; }
+        if (!vivo() || !info) return;
+        receberGrupo(r);
+        buscarNovas().catch(function () {});      // a linha "adicionou Fulano"
+      });
+    }
+    function sairDoGrupo() {
+      if (janelaGrupo) janelaGrupo.fechar();
+      var so = info.participantes.length === 1;
+      est.op.confirmar(so ? 'Só você está neste grupo. Ao sair, o grupo, as mensagens e os arquivos dele são apagados.' : 'Você deixa de ver este grupo e as mensagens dele. Para voltar, alguém que administra o grupo precisa adicionar você, e você só vê o que vier depois disso.',
+        { titulo: 'Sair do grupo', textoOk: so ? 'Sair e apagar' : 'Sair do grupo' }).then(function (sim) {
+        if (!sim) return;
+        return mudarGrupo({ acao: 'sair' }).then(function () { if (vivo() && o.aoVoltar) o.aoVoltar(); });
+      }).catch(function (e) { if (vivo()) erro(mensagemDeErro(e, 'Não foi possível sair agora. Tente de novo.')); });
+    }
+    function dadosDoGrupo() {
+      if (!info || info.tipo !== 'grupo' || janelaGrupo) return;
+      var j = abrirJanela('Dados do grupo', '<p class="conv-erro hidden" role="alert"></p>' +
+        '<form class="conv-nome-grupo"><label for="conv-nome-grupo">Nome do grupo</label><div><input id="conv-nome-grupo" maxlength="60" autocomplete="off" required><button type="submit" class="btn-conexao-secundario">Salvar</button></div></form>' +
+        '<h3></h3><ul class="conv-pessoas"></ul><div class="conv-tarefa-acoes"><button type="button" class="btn-conexao-secundario" data-g="sair">Sair do grupo</button><button type="button" class="btn-conexao" data-g="adicionar">Adicionar pessoas</button></div>', function () { janelaGrupo = null; });
+      var nome = j.el.querySelector('input'), aviso = j.el.querySelector('.conv-erro'), pedidos = Promise.resolve();
+      function pintarJanela() {
+        var mando = administro();
+        if (document.activeElement !== nome) nome.value = info.titulo;
+        j.el.querySelector('form').classList.toggle('hidden', !mando);
+        j.el.querySelector('.modal-drill-titulo').textContent = mando ? 'Dados do grupo' : info.titulo;
+        j.el.querySelector('[data-g="adicionar"]').classList.toggle('hidden', !mando || !foraDoGrupo().length);
+        j.el.querySelector('h3').textContent = info.participantes.length + (info.participantes.length === 1 ? ' pessoa' : ' pessoas');
+        j.el.querySelector('ul').innerHTML = info.participantes.map(function (p) {
+          var eu = p.id === euId();
+          return '<li><span class="conversas-avatar" aria-hidden="true">' + esc(iniciais(p.nome)) + '</span><span class="conv-pessoa">' + esc(p.nome) + (eu ? ' (você)' : '') + (p.admin ? '<small>Administra o grupo</small>' : '') + '</span>' +
+            (mando && !eu ? '<span class="conv-pessoa-acoes"><button type="button" data-g="administrador" data-membro="' + p.id + '" aria-label="' + (p.admin ? 'Tirar ' + esc(p.nome) + ' da administração' : 'Tornar ' + esc(p.nome) + ' administrador') + '">' + (p.admin ? 'Tirar da administração' : 'Tornar administrador') + '</button>' +
+              '<button type="button" data-g="remover" data-membro="' + p.id + '" aria-label="Remover ' + esc(p.nome) + '">Remover</button></span>' : '') + '</li>';
+        }).join('');
+      }
+      function fazer(corpo) {
+        // um de cada vez: um toque durante outro pedido espera a vez, em vez de se perder
+        pedidos = pedidos.then(function () { aviso.classList.add('hidden'); return mudarGrupo(corpo); }).catch(function (e) { aviso.textContent = mensagemDeErro(e, 'Não foi possível mudar o grupo agora. Tente de novo.'); aviso.classList.remove('hidden'); });
+      }
+      j.el.querySelector('form').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var novo = nome.value.trim();
+        if (novo && novo !== info.titulo) { nome.blur(); fazer({ acao: 'renomear', nome: novo }); }
+      });
+      j.el.addEventListener('click', function (ev) {
+        var b = ev.target.closest('[data-g]');
+        if (!b) return;
+        var acao = b.getAttribute('data-g'), quem = info.participantes.filter(function (p) { return p.id === +b.getAttribute('data-membro'); })[0];
+        if (acao === 'sair') return sairDoGrupo();
+        if (acao === 'adicionar') return adicionarPessoas();
+        if (!quem) return;
+        if (acao === 'administrador') return fazer({ acao: acao, membro_id: quem.id, valor: !quem.admin });
+        j.fechar();                                 // a confirmacao abre no lugar da janela, e ela volta em seguida
+        est.op.confirmar(quem.nome + ' deixa de ver o grupo e as mensagens dele.', { titulo: 'Remover do grupo', textoOk: 'Remover' }).then(function (sim) {
+          return sim && mudarGrupo({ acao: 'remover', membro_id: quem.id });
+        }).then(function () { if (vivo()) dadosDoGrupo(); }).catch(function (e) { if (vivo()) erro(mensagemDeErro(e, 'Não foi possível remover agora. Tente de novo.')); });
+      });
+      janelaGrupo = { pintar: pintarJanela, fechar: j.fechar };
+      pintarJanela();
+    }
+    function foraDoGrupo() { return pessoas().filter(function (p) { return !info.participantes.some(function (x) { return x.id === p.id; }); }); }
+    function adicionarPessoas() {
+      var fora = foraDoGrupo();
+      janelaGrupo.fechar();
+      escolherPessoas({ titulo: 'Adicionar pessoas', aviso: 'Quem entrar agora só vê as mensagens a partir da entrada.', pessoas: fora, botao: 'Adicionar',
+        enviar: function (ids) { return mudarGrupo({ acao: 'adicionar', pessoas: ids }); } });
     }
 
     function acoesDe(m) {
@@ -639,6 +728,7 @@
       msgs.forEach(function (m) {
         var d = dia(m.criada_em);
         if (d !== diaAtual) { html += '<div class="conv-dia"><span>' + esc(rotuloDia(m.criada_em)) + '</span></div>'; diaAtual = d; autor = null; }
+        if (m.evento) { html += '<div class="conv-dia conv-evento">' + esc(textoEvento(m, m.texto)) + '</div>'; autor = null; return; }
         html += htmlMensagem(m, !m.minha && info.tipo !== 'direta' && m.autor_id !== autor);
         autor = m.autor_id;
       });
@@ -679,6 +769,7 @@
     }
     function semAcesso(e) {
       if (e.status !== 404 && e.status !== 403) return false;
+      if (janelaGrupo) janelaGrupo.fechar();
       msgs = []; info = null; pendentes.length = 0; delete est.rascunhos[id];
       lista.innerHTML = '<p class="conv-vazio">Esta conversa não existe ou você não tem mais acesso a ela.</p>';
       el('conv-titulo').textContent = 'Conversa';
@@ -730,6 +821,7 @@
           versao = r.versao;
           var antes = JSON.stringify(leituras);
           leituras = r.leituras || [];
+          receberGrupo(r);
           if (r.encerrada !== info.encerrada) { info.encerrada = r.encerrada; pintarTopo(); }
           if (alheias) est.ultimaNovidade = Date.now();
           if ((r.mensagens.length || JSON.stringify(leituras) !== antes) && !repintar() && alheias) botaoNovas(true);
@@ -799,7 +891,6 @@
         juntar([r.mensagem]); repintar(); mudeiAlgo(r);
       }).catch(function (e) { if (vivo()) erro(mensagemDeErro(e, 'Não foi possível reagir agora. Tente de novo.')); });
     }
-    function mensagemDeErro(e, padrao) { return e.status >= 400 && e.status < 500 && / /.test(e.message) ? e.message : e.message === 'conversa_encerrada' ? 'Esta conversa ficou só para leitura.' : padrao; }
     // a pessoa saiu e voltou a esta conversa enquanto a mensagem ainda ia
     function reaberta() { return est === minhaVez && est.conversa && est.conversa !== api && est.conversa.id === id; }
     function falhou(p, texto) {
@@ -1043,6 +1134,7 @@
     el('conv-opcoes').addEventListener('click', function (ev) {
       var b = ev.target.closest('button');
       if (!b) return;
+      if (b.hasAttribute('data-grupo')) { abrirOpcoes(false); return b.getAttribute('data-grupo') === 'sair' ? sairDoGrupo() : dadosDoGrupo(); }
       if (b.hasAttribute('data-ajuste')) return ajustar(b.getAttribute('data-ajuste'));
       var abrir = b.getAttribute('aria-expanded') !== 'true';
       api.fecharMenu();
@@ -1060,6 +1152,7 @@
       aoDigitar();
     });
     form.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !el('conv-emojis').classList.contains('hidden')) { ev.stopPropagation(); abrirEmojis(false); campo.focus(); } }, true);
+    el('conv-sub').addEventListener('click', function (ev) { if (ev.target.closest('.conv-dados')) dadosDoGrupo(); });
     if (o.aoVoltar) el('conv-voltar').addEventListener('click', o.aoVoltar);
 
     lista.addEventListener('click', function (ev) {
@@ -1144,7 +1237,7 @@
       fecharMenu: function () { abrirOpcoes(false); abrirAnexos(false); if (menuAberto !== null) { menuAberto = null; repintar(); } },
       repintar: function () { if (info) repintar(); },
       focarTitulo: function () { el('conv-titulo').focus({ preventScroll: true }); },
-      destruir: function () { morta = true; pararGravacao(false); pararSom(); if (vigia) vigia.disconnect(); raiz.innerHTML = ''; }
+      destruir: function () { morta = true; if (janelaGrupo) janelaGrupo.fechar(); pararGravacao(false); pararSom(); if (vigia) vigia.disconnect(); raiz.innerHTML = ''; }
     };
     ajustarCampo();
     carregar(o.mensagem);
@@ -1162,12 +1255,12 @@
 
   // ---------------------------------------------------------------- encaminhar e quem leu
 
-  function abrirJanela(titulo, conteudo) {
+  function abrirJanela(titulo, conteudo, aoFechar) {
     var overlay = document.createElement('div'), focoAntes = document.activeElement;
     overlay.className = 'modal-overlay';
     overlay.innerHTML = '<div class="modal-drill-caixa conv-janela" role="dialog" aria-modal="true" aria-labelledby="conv-janela-titulo"><div class="modal-drill-cabecalho"><span class="modal-drill-titulo" id="conv-janela-titulo">' +
       esc(titulo) + '</span><button type="button" class="modal-drill-fechar" aria-label="Fechar">✕</button></div><div class="conv-janela-corpo">' + conteudo + '</div></div>';
-    function fechar() { document.removeEventListener('keydown', noEsc); overlay.remove(); if (focoAntes && focoAntes.isConnected) focoAntes.focus(); }
+    function fechar() { document.removeEventListener('keydown', noEsc); overlay.remove(); if (aoFechar) aoFechar(); if (focoAntes && focoAntes.isConnected) focoAntes.focus(); }
     function noEsc(ev) { if (ev.key === 'Escape') fechar(); }
     document.addEventListener('keydown', noEsc);
     overlay.querySelector('.modal-drill-fechar').addEventListener('click', fechar);
@@ -1180,6 +1273,32 @@
     function lista(titulo, quem) { return quem.length ? '<h3>' + titulo + '</h3><ul>' + quem.map(function (p) { return '<li>' + esc(p.nome) + '</li>'; }).join('') + '</ul>' : ''; }
     abrirJanela('Quem leu', lista('Leram', l.leram) + lista('Ainda não leram', l.faltam) || '<p>Ninguém leu ainda.</p>');
   }
+  // Marcar pessoas em uma lista: criar grupo (com nome) e adicionar a um grupo. o.enviar(ids, nome) devolve a promessa.
+  function escolherPessoas(o) {
+    var j = abrirJanela(o.titulo, '<p class="aviso-tenant">' + esc(o.aviso) + '</p><p class="conv-erro hidden" role="alert"></p><form class="conv-nome-grupo">' +
+      (o.nome ? '<label for="conv-nome-novo">Nome do grupo</label><input id="conv-nome-novo" maxlength="60" autocomplete="off">' : '') + '<h3>Pessoas</h3><div class="conv-destinos">' +
+      o.pessoas.map(function (p) { return '<label><input type="checkbox" value="' + p.id + '"><span>' + esc(p.nome) + '</span></label>'; }).join('') +
+      '</div><div class="conv-tarefa-acoes"><button type="submit" class="btn-conexao" disabled>' + o.botao + '</button></div></form>');
+    var form = j.el.querySelector('form'), nome = form.querySelector('#conv-nome-novo'), botao = form.querySelector('.btn-conexao'), aviso = j.el.querySelector('.conv-erro'), indo = false;
+    function ids() { return Array.prototype.map.call(form.querySelectorAll('input:checked'), function (c) { return +c.value; }); }
+    function conferir() { botao.disabled = indo || !ids().length || !!nome && !nome.value.trim(); }
+    form.addEventListener('input', conferir);
+    form.addEventListener('change', conferir);
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      if (indo || botao.disabled) return;
+      indo = true;
+      conferir();
+      aviso.classList.add('hidden');
+      o.enviar(ids(), nome && nome.value.trim()).then(j.fechar).catch(function (e) {
+        indo = false;
+        conferir();
+        aviso.textContent = mensagemDeErro(e, 'Não deu certo agora. Tente de novo.');
+        aviso.classList.remove('hidden');
+      });
+    });
+    if (nome) nome.focus();
+  }
   var MAX_DESTINOS = 5;
   function abrirEncaminhar(m, info) {
     var minhaVez = est;
@@ -1187,9 +1306,9 @@
       if (est !== minhaVez) return;
       var d = est.dados, comConversa = {}, pedidos = {};
       d.conversas.forEach(function (c) { if (c.membro_id) comConversa[c.membro_id] = true; });
-      var destinos = d.conversas.filter(function (c) { return !c.encerrada; }).map(function (c) { return { conversa: c.id, nome: c.tipo === 'processo' && c.cliente ? c.cliente : c.titulo, extra: c.tipo === 'processo' ? 'Processo' + (c.cliente && c.titulo !== c.cliente ? ' ' + c.titulo : '') : '' }; })
+      var destinos = d.conversas.filter(function (c) { return !c.encerrada; }).map(function (c) { return { conversa: c.id, nome: c.tipo === 'processo' && c.cliente ? c.cliente : c.titulo, extra: c.tipo === 'grupo' ? 'Grupo' : c.tipo === 'processo' ? 'Processo' + (c.cliente && c.titulo !== c.cliente ? ' ' + c.titulo : '') : '' }; })
         .concat(d.pessoas.filter(function (p) { return p.id !== d.eu && !comConversa[p.id]; }).map(function (p) { return { pessoa: p.id, nome: p.nome, extra: '' }; }));
-      var j = abrirJanela('Encaminhar', '<p class="aviso-tenant">' + (info.tipo === 'direta' ? 'Esta conversa é só entre vocês dois. Quem receber vai ler esta mensagem, com a marca “Encaminhada”.' : 'A mensagem vai com a marca “Encaminhada”, sem dizer de qual conversa veio.') + '</p>' +
+      var j = abrirJanela('Encaminhar', '<p class="aviso-tenant">' + (fechada(info.tipo) ? fechada(info.tipo) + '. Quem receber vai ler esta mensagem, com a marca “Encaminhada”.' : 'A mensagem vai com a marca “Encaminhada”, sem dizer de qual conversa veio.') + '</p>' +
         '<p class="conv-erro hidden" role="alert"></p><form><div class="conv-destinos">' + destinos.map(function (x, i) {
           return '<label><input type="checkbox" value="' + i + '"><span>' + esc(x.nome) + (x.extra ? '<small>' + esc(x.extra) + '</small>' : '') + '</span></label>';
         }).join('') + '</div><div class="conv-tarefa-acoes"><button type="submit" class="btn-conexao" disabled>Encaminhar</button></div></form>');
@@ -1247,7 +1366,7 @@
       '<div class="modal-drill-caixa conv-tarefa-caixa" role="dialog" aria-modal="true" aria-labelledby="conv-tarefa-titulo-janela">' +
         '<div class="modal-drill-cabecalho"><span class="modal-drill-titulo" id="conv-tarefa-titulo-janela">Criar tarefa</span><button type="button" class="modal-drill-fechar" aria-label="Fechar">✕</button></div>' +
         '<form class="conv-tarefa-form">' +
-          '<p class="aviso-tenant">' + (info.tipo === 'direta' ? 'Esta conversa é só entre vocês dois, mas a tarefa não: ela aparece ' : 'A tarefa aparece ') +
+          '<p class="aviso-tenant">' + (fechada(info.tipo) ? fechada(info.tipo) + ', mas a tarefa não: ela aparece ' : 'A tarefa aparece ') +
             'para quem tem acesso à Agenda e, com data, vai para o Google Agenda. Confira o título antes de criar.</p>' +
           '<p class="conv-erro hidden" role="alert"></p>' +
           '<label for="conv-tarefa-titulo">Título</label><textarea id="conv-tarefa-titulo" rows="3" maxlength="300" required></textarea>' +
@@ -1289,7 +1408,7 @@
     fecharConversa();
     raiz.innerHTML =
       '<div class="conversas-pagina">' +
-        '<div class="conversas-lista" aria-label="Lista de conversas"><h1 class="conversas-titulo">Conversas</h1><div class="conversas-busca"><input type="search" maxlength="100" placeholder="Buscar nas conversas" aria-label="Buscar conversa ou mensagem"></div><div class="conversas-itens"><p class="conv-vazio">Carregando…</p></div></div>' +
+        '<div class="conversas-lista" aria-label="Lista de conversas"><div class="conversas-cabeca"><h1 class="conversas-titulo">Conversas</h1><button type="button" class="conversas-novo-grupo">Novo grupo</button></div><div class="conversas-busca"><input type="search" maxlength="100" placeholder="Buscar nas conversas" aria-label="Buscar conversa ou mensagem"></div><div class="conversas-itens"><p class="conv-vazio">Carregando…</p></div></div>' +
         '<div class="conversas-lado"><p class="conv-vazio conversas-escolha">Escolha uma conversa ao lado.</p></div>' +
       '</div>';
     var caixa = raiz.firstChild, itens = raiz.querySelector('.conversas-itens'), lado = raiz.querySelector('.conversas-lado'), veioDaLista = false, eu = est;
@@ -1300,7 +1419,7 @@
     function item(c) {
       var n = est.contadores[c.id] || 0, u = c.ultima;
       var nome = c.tipo === 'processo' && c.cliente ? c.cliente : c.titulo;
-      var trecho = !u ? 'Nenhuma mensagem ainda' : u.apagada ? 'Mensagem apagada' : (u.minha ? 'Você: ' : c.tipo === 'direta' ? '' : u.autor + ': ') + u.trecho;
+      var trecho = !u ? 'Nenhuma mensagem ainda' : u.apagada ? 'Mensagem apagada' : u.evento ? textoEvento(u, u.trecho) : (u.minha ? 'Você: ' : c.tipo === 'direta' ? '' : u.autor + ': ') + u.trecho;
       return '<li><a class="conversas-item' + (est.conversa && est.conversa.id === c.id ? ' ativo' : '') + (n ? ' tem-nova' : '') + '" href="#conversa-' + c.id + '"' + (est.conversa && est.conversa.id === c.id ? ' aria-current="true"' : '') + '>' +
         '<span class="conversas-avatar">' + (c.tipo === 'direta' ? esc(iniciais(nome)) : SVG[c.tipo]) + '</span>' +
         '<span class="conversas-corpo"><span class="conversas-nome">' + esc(nome) + '</span>' + (c.tipo === 'processo' && c.titulo !== nome ? '<span class="conversas-numero">' + esc(c.titulo) + '</span>' : '') +
@@ -1390,6 +1509,21 @@
       pagina.pintarLista();
     }
     caixa.addEventListener('focusout', realinharTela);
+    raiz.querySelector('.conversas-novo-grupo').addEventListener('click', function () {
+      var d = est.dados, pedido = novoPedido();      // o mesmo pedido em "tentar de novo" nao cria dois grupos
+      if (!d) return;
+      escolherPessoas({ titulo: 'Novo grupo', nome: true, botao: 'Criar grupo', pessoas: d.pessoas.filter(function (p) { return p.id !== d.eu; }),
+        aviso: 'Só quem estiver no grupo lê as mensagens. O administrador do escritório não tem acesso se não participar. Você administra o grupo.',
+        enviar: function (ids, nome) {
+          return pedir({ op: 'criar_grupo', nome: nome, pessoas: ids, pedido_id: pedido }).then(function (r) {
+            if (eu !== est) return;
+            mudeiAlgo(r);
+            pagina.carregarLista().catch(function () {});
+            veioDaLista = !idDoEndereco();
+            location.hash = '#conversa-' + r.conversa_id;
+          });
+        } });
+    });
     itens.addEventListener('click', function (ev) {
       var a = ev.target.closest('a');
       if (a) {

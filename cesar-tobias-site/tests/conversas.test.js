@@ -178,7 +178,20 @@ function criar(guardado) {
       await chamar({ op: 'preparar_arquivo', conversa_id: 3, arquivo: { nome: 'n'.repeat(900), tamanho: 5, tamanho_mini: '9', envio: 7, chave: 'arquivos/outro/x', conteudo: 'aaaa' } });
       assert.deepStrictEqual(chamadas[5].corpo.arquivo, { nome: 'n'.repeat(300), tamanho: 5 });
       assert(!chamadas[5].url.includes('nnn'), 'o nome do arquivo nao pode ir no endereco');
+      await chamar({ op: 'criar_grupo', nome: 'g'.repeat(500), pessoas: [2, 3], pedido_id: 'p', admin: true, tenant_id: 'outro' });
+      assert.deepStrictEqual(chamadas[6].corpo, { op: 'criar_grupo', nome: 'g'.repeat(201), pessoas: [2, 3], pedido_id: 'p' });
+      assert(!chamadas[6].url.includes('ggg'), 'o nome do grupo nao pode ir no endereco');
+      await chamar({ op: 'mudar_grupo', conversa_id: 3, acao: 'administrador', membro_id: 2, valor: false });
+      assert.deepStrictEqual(chamadas[7].corpo, { op: 'mudar_grupo', conversa_id: 3, acao: 'administrador', membro_id: 2, valor: false });
     } finally { globalThis.fetch = fetchReal; }
+  });
+
+  await t('grupo: linha do sistema com o autor, escapada e sem menu; nome e pessoas escapados', () => {
+    assert(/if \(m\.evento\) \{ html \+= '<div class="conv-dia conv-evento">' \+ esc\(textoEvento\(m, m\.texto\)\)/.test(fonte));
+    const textoEvento = new Function(fonte.match(/function textoEvento[^\n]+/)[0] + 'return textoEvento;')();
+    assert.deepStrictEqual([textoEvento({ minha: true, autor: 'Ana' }, 'saiu do grupo'), textoEvento({ minha: false, autor: 'Ana' }, 'saiu do grupo')], ['Você saiu do grupo', 'Ana saiu do grupo']);
+    const janelas = fonte.slice(fonte.indexOf('function dadosDoGrupo'), fonte.indexOf('function foraDoGrupo')) + fonte.slice(fonte.indexOf('function escolherPessoas'), fonte.indexOf('var MAX_DESTINOS'));
+    assert(!/' \+ (p\.nome|info\.titulo|quem\.nome) \+ '/.test(janelas), 'nome sem esc()');
   });
 
   await t('arquivos: tipo pela extensao, tamanho, tempo e medida da foto', () => {
