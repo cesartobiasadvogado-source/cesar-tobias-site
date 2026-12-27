@@ -133,6 +133,7 @@
               '<label class="juris-check"><input type="radio" name="juris-base" value="trpaap"> Acórdãos das Turmas Recursais do JEF PA/AP (até jul/2025)</label>' +
               '<label class="juris-check" id="juris-base-sent-tjap" hidden><input type="radio" name="juris-base" value="sent_tjap"> Sentenças do TJAP (1º grau, desde jan/2026)</label>' +
               '<label class="juris-check" id="juris-base-sent-trt8" hidden><input type="radio" name="juris-base" value="sent_trt8"> Sentenças das varas do trabalho do Amapá (desde jan/2026)</label>' +
+              '<label class="juris-check" id="juris-base-sent-trf1" hidden><input type="radio" name="juris-base" value="sent_trf1"> Sentenças da Justiça Federal no Amapá (varas e JEFs, desde jan/2026)</label>' +
             '</div>' +
             '<div class="juris-filtros" id="juris-filtros-precedentes">' +
               '<label>Tribunal <select id="juris-tribunal"><option value="">Todos</option></select></label>' +
@@ -202,6 +203,7 @@
     // Sentencas: o radio so aparece quando o banco delas esta ligado.
     raiz.querySelector('#juris-base-sent-tjap').hidden = !dados.sentencas_tjap;
     raiz.querySelector('#juris-base-sent-trt8').hidden = !dados.sentencas_trt8;
+    raiz.querySelector('#juris-base-sent-trf1').hidden = !dados.sentencas_trf1 || !dados.sentencas_trf1.total;
     // TRT8: no banco próprio, o acervo inteiro da pesquisa do TRT8 (desde 2014).
     if (trt8Completo()) {
       var rotuloTrt8 = raiz.querySelector('#juris-rotulo-trt8');
@@ -223,10 +225,11 @@
     // Sentencas do 1o grau do Amapa (banco proprio; so aparecem quando o servidor manda as opcoes delas)
     sent_tjap: { tribunal: 'TJAPS', opcoes: 'sentencas_tjap', nome: 'sentenças do TJAP (1º grau)' },
     sent_trt8: { tribunal: 'TRT8S', opcoes: 'sentencas_trt8', nome: 'sentenças das varas do trabalho do Amapá' },
+    sent_trf1: { tribunal: 'TRF1S', opcoes: 'sentencas_trf1', nome: 'sentenças da Justiça Federal no Amapá' },
   };
-  function ehSentencas() { return estado.base === 'sent_tjap' || estado.base === 'sent_trt8'; }
+  function ehSentencas() { return estado.base === 'sent_tjap' || estado.base === 'sent_trt8' || estado.base === 'sent_trf1'; }
   // Na tela, as sentencas levam o nome do tribunal (TJAPS e TRT8S sao so os codigos do banco).
-  var TRIBUNAL_NA_TELA = { TJAPS: 'TJAP', TRT8S: 'TRT8' };
+  var TRIBUNAL_NA_TELA = { TJAPS: 'TJAP', TRT8S: 'TRT8', TRF1S: 'TRF1' };
   function nomeTribunal(t) { return TRIBUNAL_NA_TELA[t] || t; }
   function trt8Completo() { return !!(estado.opcoes && estado.opcoes.acordaos_trt8 && estado.opcoes.acordaos_trt8.completo); }
   function trf1Completo() { return !!(estado.opcoes && estado.opcoes.acordaos_trf1 && estado.opcoes.acordaos_trf1.completo); }
@@ -358,7 +361,7 @@
     }
     if (ehSentencas()) {
       var sb = baseAcordaosAtual();
-      var nomeS = estado.base === 'sent_tjap' ? 'sentenças do TJAP (1º grau)' : 'sentenças das varas do trabalho do Amapá';
+      var nomeS = BASES_ACORDAOS[estado.base].nome;
       if (!sb || !sb.total) { alvo.textContent = 'As ' + nomeS + ' ainda estão sendo carregadas.'; return; }
       info = fmtNumero(sb.total) + ' ' + nomeS;
       if (sb.de && sb.ate) info += ' publicadas de ' + fmtData(sb.de) + ' a ' + fmtData(sb.ate);
