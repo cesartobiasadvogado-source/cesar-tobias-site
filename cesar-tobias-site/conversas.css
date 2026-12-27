@@ -1,10 +1,14 @@
 /* Conversas da equipe (conversas.js): pagina Conversas e aba "Conversa" da ficha do processo. */
 #conteudo:has(#sec-conversas) > :is(.masthead, footer) { display: none; }
 .page:has(#sec-conversas) { padding-top: 20px; padding-bottom: 20px; }
+#sec-conversas { margin-bottom: 0; }
 .conversas-pagina { display: grid; grid-template-columns: 320px minmax(0, 1fr); height: calc(100vh - 104px); height: calc(100dvh - 104px); min-height: 360px;
   background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .conversas-lista { border-right: 1px solid var(--line); overflow-y: auto; overscroll-behavior: contain; padding: 0 8px 12px; }
 .conversas-titulo { font-size: 17px; font-weight: 600; color: var(--ink); margin: 0; padding: 16px 10px 10px; }
+.conversas-cabeca { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-right: 10px; }
+.conversas-novo-grupo { flex: none; min-height: 32px; margin-top: 6px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink-soft); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.conversas-novo-grupo:hover { background: var(--surface-sunken); color: var(--ink); }
 .conversas-busca { padding: 0 10px 8px; }
 .conversas-busca input { width: 100%; box-sizing: border-box; height: 38px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font-family: inherit; font-size: 14px; }
 .conversas-grupo { font-size: 12px; font-weight: 600; color: var(--ink-faint); margin: 14px 10px 4px; }
@@ -40,6 +44,7 @@
 .conv-titulo { margin: 0; font-size: 15.5px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; outline: none; }
 .conv-sub { margin: 2px 0 0; font-size: 12.5px; color: var(--ink-faint); }
 .conv-sub a { color: var(--accent); }
+.conv-dados { margin: 0; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-align: left; text-decoration: underline; cursor: pointer; }
 .conv-voltar { display: none; flex: none; width: 44px; height: 44px; align-items: center; justify-content: center; border: 0; background: none; color: var(--ink); cursor: pointer; }
 .conv-voltar svg { width: 22px; height: 22px; }
 .conv-sigilo { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 9px 18px; background: var(--surface-sunken); font-size: 12.5px; line-height: 1.45; color: var(--ink-soft); }
@@ -49,6 +54,7 @@
 .conv-lista { display: flex; flex-direction: column; gap: 3px; min-height: 100%; justify-content: flex-end; }
 .conv-anteriores { align-self: center; margin: 4px 0 8px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink-soft); font: inherit; font-size: 13px; cursor: pointer; }
 .conv-dia { text-align: center; margin: 12px 0 6px; font-size: 12px; color: var(--ink-faint); }
+.conv-evento { margin: 5px auto; max-width: 90%; overflow-wrap: anywhere; }
 .conv-msg { display: flex; align-items: center; gap: 4px; max-width: min(82%, 640px); }
 .conv-msg.minha { align-self: flex-end; flex-direction: row-reverse; }
 .conv-balao { min-width: 0; padding: 7px 12px 6px; border-radius: 12px; background: var(--surface-sunken); color: var(--ink); }
@@ -88,7 +94,7 @@ button.conv-citacao { cursor: pointer; }
 .conv-menu .conv-reagir { display: grid; grid-template-columns: repeat(4, 1fr); flex: none; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
 .conv-menu .conv-reagir button { padding: 6px; font-size: 19px; line-height: 1.2; text-align: center; }
 .conv-menu button:hover { background: var(--surface-sunken); }
-.conv-menu [data-acao="apagar"] { color: var(--crit); }
+.conv-menu :is([data-acao="apagar"], [data-grupo="sair"]) { color: var(--crit); }
 .conv-novas { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); min-height: 36px; padding: 6px 16px; border: 0; border-radius: 999px; background: var(--accent-fill); color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.2); }
 .conv-rodape { position: relative; padding: 10px 14px; border-top: 1px solid var(--line); }
 .conv-linha { display: flex; align-items: flex-end; gap: 8px; }
@@ -165,6 +171,18 @@ button.conv-citacao { cursor: pointer; }
 .conv-destinos span { min-width: 0; overflow-wrap: anywhere; }
 .conv-destinos small { display: block; font-size: 12px; color: var(--ink-faint); }
 
+/* grupo: nome e pessoas */
+.conv-nome-grupo > label { display: block; margin-bottom: 5px; font-size: 13px; font-weight: 600; color: var(--ink-soft); }
+.conv-nome-grupo > div:not(.conv-destinos, .conv-tarefa-acoes) { display: flex; gap: 8px; }
+.conv-nome-grupo > input, .conv-nome-grupo > div > input { flex: 1; width: 100%; min-width: 0; box-sizing: border-box; height: 40px; padding: 0 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font-family: inherit; font-size: 14px; }
+.conv-janela-corpo .conv-pessoas li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 11px; padding: 8px 0; }
+.conv-pessoas li + li { border-top: 1px solid var(--line); }
+.conv-pessoa { flex: 1 1 150px; min-width: 0; overflow-wrap: anywhere; }
+.conv-pessoa small { display: block; font-size: 12px; color: var(--ink-faint); }
+.conv-pessoa-acoes { display: flex; gap: 6px; }
+.conv-pessoa-acoes button { min-height: 32px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--ink-soft); font: inherit; font-size: 12.5px; cursor: pointer; }
+.conv-pessoa-acoes [data-g="remover"] { color: var(--crit); }
+
 /* aba da ficha do processo */
 #procficha-conversa { display: flex; flex-direction: column; height: min(560px, 70vh); height: min(560px, 70dvh); min-height: 340px; }
 .procficha-painel:has(> #procficha-conversa) { padding: 0; overflow: hidden; }
@@ -201,6 +219,9 @@ button.conv-citacao { cursor: pointer; }
   .conv-audio input { height: 44px; }
   .conv-velocidade { min-width: 44px; height: 36px; }
   .conv-janela-corpo form > textarea { font-size: 16px; }
+  .conversas-novo-grupo, .conv-pessoa-acoes button { min-height: 44px; }
+  .conv-dados { min-height: 32px; margin: -6px 0; }
+  .conv-nome-grupo > input, .conv-nome-grupo > div > input { height: 44px; font-size: 16px; }
 }
 @media (min-width: 641px) and (max-width: 1024px) {
   .conversas-pagina { grid-template-columns: 260px minmax(0, 1fr); height: calc(100vh - 106px); height: calc(100dvh - 106px); }

@@ -1108,6 +1108,75 @@ t('banco proprio do TRT8: lista, contagem, opcoes e leitura do TRT8 vao para JUR
   }
 });
 
+
+t('sentencas do 1o grau: so com JURIS_LEITURA_URL_TJAPS; vara livre, data da publicacao, fora da busca unica', async () => {
+  const banco = (n) => n.opc.headers['Neon-Connection-String'];
+  // sem a variavel, o tribunal TJAPS nao e aceito (cai no STJ) e as opcoes nao mostram a base
+  interno.limparCache();
+  let c = falsoFetch({ sessao: 400 });
+  let r = res();
+  await handler(req({ base: 'acordaos', tribunal: 'TJAPS', q: 'consignado' }), r);
+  assert.strictEqual(r.corpo.tribunal, 'STJ');
+  interno.limparCache();
+  c = falsoFetch({ sessao: 400 });
+  r = res();
+  await handler(req({ acao: 'opcoes' }), r);
+  assert.strictEqual(r.corpo.sentencas_tjap, null);
+
+  const URL_S = 'postgresql://leitor_sentencas:senha@ep-sent-1-pooler.c-3.us-east-2.aws.neon.tech/neondb?sslmode=require';
+  process.env.JURIS_LEITURA_URL_TJAPS = URL_S;
+  try {
+    interno.limparCache();
+    c = falsoFetch({ sessao: 400, linhas: [{ tribunal: 'TJAPS', id_fonte: '0001:ab', orgao_julgador: '3ª Vara Cível de Macapá',
+      relator: 'Maria da Silva', data_publicacao: '2026-12-09', ementa: 'SENTENÇA ... JULGO PROCEDENTE',
+      url_inteiro_teor: 'https://pje.tjap.jus.br/x', resultado: 'procedente', total: '1' }] });
+    r = res();
+    await handler(req({ base: 'acordaos', tribunal: 'TJAPS', q: 'consignado', orgao: '3ª Vara Cível de Macapá', resultado: 'procedente' }), r);
+    assert.strictEqual(r.codigo, 200, JSON.stringify(r.corpo));
+    assert.strictEqual(r.corpo.tribunal, 'TJAPS');
+    assert.strictEqual(banco(c.neon[0]), URL_S);
+    assert(c.neon[0].corpo.params.indexOf('3ª Vara Cível de Macapá') !== -1, 'vara vai como parametro');
+    assert(c.neon[0].corpo.params.indexOf('procedente') !== -1);
+    assert(c.neon[0].corpo.query.includes('a.data_publicacao'));
+    const s0 = r.corpo.resultados[0];
+    assert.strictEqual(s0.sentenca, true);
+    assert.strictEqual(s0.link_nome, 'Abrir a sentença');
+    assert.strictEqual(s0.resultado_nome, 'Procedente');
+
+    // busca unica nao conta sentencas
+    interno.limparCache();
+    c = falsoFetch({ sessao: 400 });
+    r = res();
+    await handler(req({ acao: 'contagem', q: 'dano moral' }), r);
+    assert(!c.neon.some((n) => banco(n) === URL_S), 'busca unica nao vai ao banco das sentencas');
+
+    // opcoes: varas do proprio banco
+    interno.limparCache();
+    c = falsoFetch({ sessao: 400, linhas: [{ orgao_julgador: '3ª Vara Cível de Macapá', n: '9', de: '2026-01-02', ate: '2026-12-09', ultima_coleta: null }] });
+    r = res();
+    await handler(req({ acao: 'opcoes' }), r);
+    assert.strictEqual(r.corpo.sentencas_tjap.sentencas, true, JSON.stringify(r.corpo.sentencas_tjap));
+    assert.strictEqual(r.corpo.sentencas_tjap.orgaos[0].codigo, '3ª Vara Cível de Macapá');
+    assert(c.neon.some((n) => banco(n) === URL_S && n.corpo.query.includes('sentencas_1grau_djen')));
+
+    // leitura de uma sentenca pelo conector
+    c = falsoFetch({ sessao: 400 });
+    await handler.pesquisa.lerJulgado('TJAPS:0001:ab');
+    assert.strictEqual(banco(c.neon[0]), URL_S);
+
+    // Justica Federal no Amapa (TRF1S): mesmo banco das sentencas, sem variavel propria
+    interno.limparCache();
+    c = falsoFetch({ sessao: 400, linhas: [] });
+    r = res();
+    await handler(req({ base: 'acordaos', tribunal: 'TRF1S', q: 'aposentadoria' }), r);
+    assert.strictEqual(r.corpo.tribunal, 'TRF1S', JSON.stringify(r.corpo));
+    assert.strictEqual(banco(c.neon[0]), URL_S);
+  } finally {
+    delete process.env.JURIS_LEITURA_URL_TJAPS;
+    interno.limparCache();
+  }
+});
+
 (async () => {
   let falhas = 0;
   for (const { nome, fn } of fila) {
