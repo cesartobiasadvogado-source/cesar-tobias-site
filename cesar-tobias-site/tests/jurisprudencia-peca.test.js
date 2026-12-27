@@ -232,9 +232,9 @@ t('acao=peca: com acordaos suficientes e nenhum precedente, segue procurando so 
     body: { area: 'previdenciario', termos: 'prova oficial contemporaneidade sintomas' } }, r);
   assert.strictEqual(r.codigo, 200);
   assert.deepStrictEqual(r.corpo.itens.map((i) => [i.id, i.ampliada]),
-    [['PREC:627', true], ['TNU:xTNU', false], ['TRF1:xTRF1', false], ['STJ:xSTJ', false], ['TNU:yTNU', false]]);
-  // acordaos so na primeira rodada (TNU, TRF1 e STJ: ja eram 6); nas outras, so precedentes
-  assert.strictEqual(ch.neon.filter((c) => /FROM acordao/.test(c.query)).length, 3);
+    [['PREC:627', true], ['TNU:xTNU', false], ['TRPAAP:xTRPAAP', false], ['TRF1:xTRF1', false], ['STJ:xSTJ', false]]);
+  // acordaos so na primeira rodada (TNU, Turmas Recursais PA/AP, TRF1 e STJ: ja eram 8); nas outras, so precedentes
+  assert.strictEqual(ch.neon.filter((c) => /FROM acordao/.test(c.query)).length, 4);
 });
 
 t('acao=peca: sem palavras validas nao consulta o banco', async () => {
