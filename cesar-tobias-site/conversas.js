@@ -1294,6 +1294,7 @@
       '</div>';
     var caixa = raiz.firstChild, itens = raiz.querySelector('.conversas-itens'), lado = raiz.querySelector('.conversas-lado'), veioDaLista = false, eu = est;
     var campoBusca = raiz.querySelector('input'), busca = { termo: '', achadas: null, timer: null, falhou: false }, abrirEm = null;
+    var rolagemLista = 0;
     function idDoEndereco() { var m = /^#conversa-(\d+)$/.exec(location.hash); return m ? +m[1] : null; }
 
     function item(c) {
@@ -1365,9 +1366,12 @@
       seguirEndereco: function () {
         var id = idDoEndereco();
         if (!caixa.isConnected) return;
+        var estava = caixa.classList.contains('tem-conversa');
+        if (id && !estava) rolagemLista = window.scrollY;
         if (!id && lado.contains(document.activeElement)) document.activeElement.blur();      // fecha o teclado antes de a conversa sumir
         caixa.classList.toggle('tem-conversa', !!id);
         document.documentElement.classList.toggle('conversa-tela-cheia', !!id);
+        if (!id && estava) window.scrollTo({ top: rolagemLista, behavior: 'instant' });      // no celular a lista tinha saido da tela
         if (!id) { fecharConversa(); lado.innerHTML = '<p class="conv-vazio conversas-escolha">Escolha uma conversa ao lado.</p>'; realinharTela(); }
         else if (!est.conversa || est.conversa.id !== id) {
           abrirConversa(lado, { id: id, mensagem: abrirEm, aoVoltar: function () { if (veioDaLista) history.back(); else location.hash = ''; veioDaLista = false; }, aoMudar: aoMudar }).focarTitulo();
