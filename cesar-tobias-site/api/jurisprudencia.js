@@ -570,10 +570,12 @@ function condicoesAcordaos(query, tribunal, params, semOrgaoRelator, nivel) {
   return { condicoes, indiceTermo, tsquery, plano, colunaData, de, ate, relator, resultado };
 }
 
-// Segunda tentativa nos acordaos: so quando a pesquisa nao acha nada com todas as palavras. Procura o nivel mais
-// alto (uma palavra a menos, depois duas...) em que existe algum acordao, com as mesmas condicoes da busca unica
-// (sem orgao, relator e resultado), para o numero da contagem bater com a lista. Uma ida ao banco, com EXISTS
-// (para em um acordao achado). Devolve o nivel ou null.
+// Segunda tentativa nos acordaos: so quando a pesquisa nao acha nada com todas as palavras. Conta, em cada nivel
+// (todas, uma palavra a menos, duas...), quantos acordaos ha, com as mesmas condicoes da busca unica (sem orgao,
+// relator e resultado), para o numero da contagem bater com a lista. Uma ida ao banco. count(*) e nao EXISTS de
+// proposito: com EXISTS o Postgres preferiu ler a tabela em ordem esperando achar logo um, e numa base sem nenhum
+// (TRT8) estourou o tempo; a contagem usa o indice de busca (milissegundos, conferido em 27/12/2026).
+// Devolve { nivel, total } (o nivel mais alto com algum acordao) ou null.
 async function decidirAcordaos(query, tribunal, plano) {
   const lista = buscaJuris.niveis(plano);
   if (!lista.length) return null;
@@ -581,12 +583,14 @@ async function decidirAcordaos(query, tribunal, plano) {
   const n = plano.unidades.length;
   const partes = [n].concat(lista).map((k) => {
     const c = condicoesAcordaos(query, tribunal, params, true, k === n ? null : k);
-    return 'SELECT ' + k + ' AS nivel, EXISTS (SELECT 1 FROM acordao a WHERE ' + c.condicoes.join(' AND ') + ') AS tem';
+    return 'SELECT ' + k + ' AS nivel, count(*) AS n FROM acordao a WHERE ' + c.condicoes.join(' AND ');
   });
   const linhas = await consultar(partes.join(' UNION ALL '), params, urlDoTribunal(tribunal));
-  const com = linhas.filter((l) => l.tem === true || l.tem === 't' || l.tem === 'true').map((l) => parseInt(l.nivel, 10));
-  if (com.indexOf(n) !== -1 || !com.length) return null;
-  return Math.max.apply(null, com);
+  const com = linhas.map((l) => ({ nivel: parseInt(l.nivel, 10), n: parseInt(l.n, 10) || 0 })).filter((l) => l.n > 0)
+    .sort((x, y) => y.nivel - x.nivel);
+  // Com todas as palavras ha acordaos (so nao com os filtros de orgao, relator ou resultado): nao amplia.
+  if (!com.length || com[0].nivel === n) return null;
+  return { nivel: com[0].nivel, total: com[0].n };
 }
 
 const COLUNAS_ACORDAO =
@@ -597,10 +601,12 @@ async function buscarAcordaos(query) {
   const tribunal = TRIBUNAIS_ACORDAO.indexOf(String(query.tribunal || '')) !== -1 ? String(query.tribunal) : 'STJ';
   const r = await listarAcordaos(query, tribunal, null);
   if (r.total || !podeAmpliar(query, r.plano)) return r.resposta;
-  const nivel = await decidirAcordaos(query, tribunal, r.plano);
-  if (!nivel) return r.resposta;
-  const r2 = await listarAcordaos(query, tribunal, nivel);
-  return Object.assign(r2.resposta, { ampliada: { exigidas: nivel, de: r.plano.unidades.length, com_todas: 0 } });
+  // A busca unica nao usa orgao, relator e resultado; a lista usa. Se com eles nao achou nada, nao amplia: o numero
+  // da busca unica ja disse que ha acordaos com todas as palavras (so nao com esses filtros).
+  const decisao = await decidirAcordaos(query, tribunal, r.plano);
+  if (!decisao) return r.resposta;
+  const r2 = await listarAcordaos(query, tribunal, decisao.nivel);
+  return Object.assign(r2.resposta, { ampliada: { exigidas: decisao.nivel, de: r.plano.unidades.length, com_todas: 0 } });
 }
 
 async function listarAcordaos(query, tribunal, nivel) {
@@ -713,13 +719,8 @@ async function contarTodas(query) {
   if (!planoAc.websearch && query.exata !== '1' && buscaJuris.niveis(planoAc).length) {
     const zerados = TRIBUNAIS_ACORDAO.filter((t) => !acordaos[t] && condicoesAcordaos(query, t, [], true).indiceTermo > 0);
     await Promise.all(zerados.map(async (t) => {
-      const nivel = await decidirAcordaos(query, t, planoAc);
-      if (!nivel) return;
-      const params = [];
-      const c = condicoesAcordaos(query, t, params, true, nivel);
-      const r = await consultar('SELECT count(*) AS n FROM acordao a WHERE ' + c.condicoes.join(' AND '), params, urlDoTribunal(t));
-      const n = r.length ? parseInt(r[0].n, 10) || 0 : 0;
-      if (n) { acordaos[t] = n; ampliadas[t] = { exigidas: nivel, de: planoAc.unidades.length, com_todas: 0 }; }
+      const d = await decidirAcordaos(query, t, planoAc);
+      if (d) { acordaos[t] = d.total; ampliadas[t] = { exigidas: d.nivel, de: planoAc.unidades.length, com_todas: 0 }; }
     }));
   }
   // Tribunais na ordem do painel (STF, STJ, TST...), so os que acharam algo.
