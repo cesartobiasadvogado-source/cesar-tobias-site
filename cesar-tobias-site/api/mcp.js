@@ -34,7 +34,10 @@ const INSTRUCOES =
   'TST); acórdãos do STJ (últimos 12 meses), TJAP (desde mar/2025, inclui Turmas Recursais), TNU (desde 2017), ' +
   'TRT8 (' + RECORTE_TRT8 + ') e TRF1 (' + RECORTE_TRF1 + '). Fluxo sugerido: contar_por_tribunal para ver onde há resultado; pesquisar_acordaos ou ' +
   'pesquisar_precedentes no tribunal que interessa; ler_julgado para a ementa inteira antes de citar. Só cite o que ' +
-  'veio do banco, com o link da fonte. O campo "resultado" é estimativa por regra de texto: confira no inteiro teor.';
+  'veio do banco, com o link da fonte. O campo "resultado" é estimativa por regra de texto: confira no inteiro teor. ' +
+  'A pesquisa já procura sinônimos jurídicos (ex.: BPC = benefício assistencial = LOAS) e singular/plural. Quando ' +
+  'nada tem todas as palavras, ela aceita os que têm quase todas e avisa ("busca ampliada"): confira se cada ' +
+  'julgado trata mesmo da tese antes de citar.';
 
 // Codigos que a pessoa (ou a Claude) escreve -> codigos do banco dos precedentes (BNP usa TRF01/TRT08).
 const CODIGO_PRECEDENTE = { STF: 'STF', STJ: 'STJ', TST: 'TST', TNU: 'TNU', TRF1: 'TRF01', TRF01: 'TRF01', TRT8: 'TRT08', TRT08: 'TRT08', TJAP: 'TJAP' };
@@ -179,7 +182,7 @@ function linhasAcordao(a, completo) {
 function linhasPrecedente(p, completo) {
   const cab = [p.tribunal, p.especie_nome + (p.numero ? ' ' + p.numero : ''), p.situacao, p.orgao_julgador,
     p.data_julgamento ? 'julgado em ' + dataBr(p.data_julgamento) : ''].filter(Boolean).join(', ');
-  const l = ['[PREC:' + p.id + '] ' + cab];
+  const l = ['[PREC:' + p.id + '] ' + cab + (p.todas_as_palavras === false ? ' (não tem todas as palavras da pesquisa)' : '')];
   if (p.titulo) l.push('Título: ' + p.titulo);
   if (p.questao) l.push('Questão: ' + (completo ? p.questao : cortar(p.questao, 500)));
   l.push('Tese: ' + (p.tese ? (completo ? p.tese : cortar(p.tese, MAX_EMENTA_LISTA)) : '(ainda sem tese firmada)'));
@@ -192,6 +195,18 @@ function linhasPrecedente(p, completo) {
 }
 
 function texto(t) { return { content: [{ type: 'text', text: t }] }; }
+
+// Avisos da pesquisa: os sinonimos usados e, se foi ampliada, quantas palavras foram exigidas.
+function linhaSinonimos(r) {
+  const s = (r && r.sinonimos) || [];
+  return s.length ? '\nSinônimos incluídos: ' + s.map((x) => '"' + x.digitado + '" também como ' + x.tambem.map((t) => '"' + t + '"').join(', ')).join('; ') + '.' : '';
+}
+function textoAmpliada(a) {
+  if (!a) return '';
+  return a.com_todas
+    ? ' (só ' + a.com_todas + ' com todas as palavras; os demais têm ' + a.exigidas + ' das ' + a.de + ' partes da pesquisa, e vêm depois)'
+    : ' (busca ampliada: nenhum tinha todas as palavras; estes têm pelo menos ' + a.exigidas + ' das ' + a.de + ' partes da pesquisa)';
+}
 function erroFerramenta(t) { return { content: [{ type: 'text', text: t }], isError: true }; }
 
 function termoDe(args) { return String((args && args.termo) || '').trim(); }
@@ -208,10 +223,13 @@ async function chamarFerramenta(nome, args) {
     if (!termo) return erroFerramenta('Informe o termo da pesquisa.');
     const r = await pesquisa.contarTodas(datas(args, { q: termo }));
     const prec = r.precedentes.tribunais.map((x) => x.nome + ' ' + x.total).join(', ') || 'nenhum';
-    const ac = r.acordaos.map((x) => x.tribunal + ' ' + x.total).join(', ');
+    const ac = r.acordaos.map((x) => x.tribunal + ' ' + x.total + (x.ampliada ? '*' : '')).join(', ');
+    const amp = r.acordaos.filter((x) => x.ampliada);
     return texto('Pesquisa: "' + r.q + '"' + (r.de || r.ate ? ' (período ' + (r.de || '…') + ' a ' + (r.ate || '…') + ')' : '') + '\n' +
-      'Precedentes qualificados (' + r.precedentes.total + '): ' + prec + '\n' +
-      'Acórdãos: ' + ac);
+      'Precedentes qualificados (' + r.precedentes.total + '): ' + prec + textoAmpliada(r.precedentes.ampliada) + '\n' +
+      'Acórdãos: ' + ac +
+      (amp.length ? '\n* busca ampliada nesse tribunal: nenhum acórdão tinha todas as palavras; o número conta os que têm quase todas.' : '') +
+      linhaSinonimos(r));
   }
   if (nome === 'pesquisar_acordaos') {
     const termo = termoDe(args);
@@ -227,7 +245,8 @@ async function chamarFerramenta(nome, args) {
     const paginas = Math.max(1, Math.ceil(r.total / r.por_pagina));
     const topo = r.tribunal + ': ' + r.total + ' acórdão(s) para "' + termo + '"' +
       ' (página ' + r.pagina + ' de ' + paginas + ', ordem: ' + r.ordem + ')' +
-      (r.relevancia_parcial ? '. Relevância calculada entre os ' + r.limite_relevancia + ' mais recentes.' : '');
+      (r.relevancia_parcial ? '. Relevância calculada entre os ' + r.limite_relevancia + ' mais recentes.' : '') +
+      textoAmpliada(r.ampliada) + linhaSinonimos(r);
     if (!r.resultados.length) return texto(topo + '\nNenhum acórdão nesta página.');
     return texto(topo + '\n\n' + r.resultados.map((a) => linhasAcordao(a, false)).join('\n\n'));
   }
@@ -245,7 +264,8 @@ async function chamarFerramenta(nome, args) {
     if (args.so_com_tese === true) q.com_tese = '1';
     const r = await pesquisa.buscar(q);
     const paginas = Math.max(1, Math.ceil(r.total / r.por_pagina));
-    const topo = 'Precedentes qualificados: ' + r.total + ' para "' + termo + '" (página ' + r.pagina + ' de ' + paginas + ')';
+    const topo = 'Precedentes qualificados: ' + r.total + ' para "' + termo + '" (página ' + r.pagina + ' de ' + paginas + ')' +
+      textoAmpliada(r.ampliada) + linhaSinonimos(r);
     if (!r.resultados.length) return texto(topo + '\nNenhum precedente nesta página.');
     return texto(topo + '\n\n' + r.resultados.map((p) => linhasPrecedente(p, false)).join('\n\n'));
   }
