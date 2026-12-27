@@ -408,13 +408,21 @@ async function buscar(query) {
 // TRF1: so acordaos PREVIDENCIARIOS do 2o grau, ultimos 6 meses (janela movel), pelo DJEN (Intimacao com o
 // inteiro teor); ementa + link; a data e a da disponibilizacao no DJEN (coletor acordaos_trf1.py, dez/2026).
 const TRIBUNAIS_ACORDAO = ['STJ', 'TJAP', 'TNU', 'TRT8', 'TRF1'];
+// Sentencas do 1o grau do Amapa (banco proprio, coletor sentencas_1grau.py, desde jan/2026): TJAPS = comarcas e juizados
+// do TJAP; TRT8S = varas do trabalho do TRT8 no Amapa. Mesma tabela acordao: orgao_julgador = vara, relator = juiz,
+// ementa = texto da sentenca, resultado gravado pelo coletor. So aparecem com JURIS_LEITURA_URL_TJAPS / _TRT8S.
+// Ficam fora da busca unica (todas as bases): sentenca nao e precedente; a base serve para ver como cada vara decide.
+const SENTENCAS = ['TJAPS', 'TRT8S'];
+function ehSentenca(tribunal) { return SENTENCAS.indexOf(tribunal) !== -1; }
+function sentencasLigadas(tribunal) { return Boolean(process.env['JURIS_LEITURA_URL_' + tribunal]); }
+function tribunaisComSentencas() { return TRIBUNAIS_ACORDAO.concat(SENTENCAS.filter(sentencasLigadas)); }
 const ORGAOS_TJAP = ['Câmara Única', 'Turma Recursal', 'Secção Única', 'Tribunal Pleno'];
 const ORGAOS_TRF1 = ['1ª Turma', '2ª Turma', '3ª Turma', '4ª Turma', '5ª Turma', '6ª Turma', '7ª Turma', '8ª Turma',
   '9ª Turma', '10ª Turma', '11ª Turma', '12ª Turma', '13ª Turma', '1ª Seção', '2ª Seção', '3ª Seção', '4ª Seção', 'Corte Especial'];
 const ORGAOS_TRT8 = ['1ª Turma', '2ª Turma', '3ª Turma', '4ª Turma', 'Seção Especializada I', 'Seção Especializada II', 'Pleno'];
 // Bases em que a data guardada e a da publicacao/assinatura (a fonte nao traz a da sessao).
 const DATA_PUBLICACAO = ['TJAP', 'TRT8', 'TRF1'];
-function colunaDataDe(tribunal) { return DATA_PUBLICACAO.indexOf(tribunal) !== -1 ? 'a.data_publicacao' : 'a.data_julgamento'; }
+function colunaDataDe(tribunal) { return DATA_PUBLICACAO.indexOf(tribunal) !== -1 || ehSentenca(tribunal) ? 'a.data_publicacao' : 'a.data_julgamento'; }
 const CONSULTA_PROCESSO_TRT8 = 'https://pje.trt8.jus.br/consultaprocessual/detalhe-processo/';
 const ORGAOS_ACORDAO = [
   'CORTE ESPECIAL', 'PRIMEIRA SEÇÃO', 'SEGUNDA SEÇÃO', 'TERCEIRA SEÇÃO',
@@ -433,7 +441,11 @@ const BUSCA_ACORDAO = 'public.acordao_busca(a.ementa, a.tese_juridica, a.informa
 // inteiro teor. NULL no banco = nao identificado (ementa cortada, sobrestamento, anulacao, dois resultados).
 const RESULTADOS = {
   provido: 'Provido', parcialmente_provido: 'Parcialmente provido', nao_provido: 'Não provido',
-  nao_conhecido: 'Não conhecido', nao_identificado: 'Não identificado',
+  nao_conhecido: 'Não conhecido',
+  // Sentencas do 1o grau (lidas pelo coletor no dispositivo; tambem estimativa)
+  procedente: 'Procedente', parcialmente_procedente: 'Parcialmente procedente', improcedente: 'Improcedente',
+  extinto: 'Extinto sem mérito ou por outro motivo', homologado: 'Homologação (acordo, desistência)',
+  nao_identificado: 'Não identificado',
 };
 function resultadoPedido(v) { return Object.prototype.hasOwnProperty.call(RESULTADOS, String(v || '')) ? String(v) : null; }
 
@@ -477,7 +489,8 @@ function montarAcordao(a) {
   const tnu = a.tribunal === 'TNU';
   const trt8 = a.tribunal === 'TRT8';
   const trf1 = a.tribunal === 'TRF1';
-  const teor = tjap || tnu || trf1;
+  const sentenca = ehSentenca(a.tribunal);
+  const teor = tjap || tnu || trf1 || sentenca;
   const ementa = textoPuro(a.ementa);
   return {
     id: a.tribunal + ':' + a.id_fonte,
@@ -494,8 +507,9 @@ function montarAcordao(a) {
     tema: a.tema || null,
     informacoes_complementares: textoPuro(a.informacoes_complementares),
     link: teor ? linkSeguro(a.url_inteiro_teor) : trt8 ? linkProcessoTrt8(a.numero_processo) : linkAcordaoStj(a.numero_registro),
-    link_nome: teor ? 'Abrir inteiro teor' : trt8 ? 'Abrir o processo no PJe do TRT8' : 'Abrir no STJ',
-    fonte_data: tjap || trf1 ? 'DJEN' : null,
+    link_nome: sentenca ? 'Abrir a sentença' : teor ? 'Abrir inteiro teor' : trt8 ? 'Abrir o processo no PJe do TRT8' : 'Abrir no STJ',
+    fonte_data: tjap || trf1 || sentenca ? 'DJEN' : null,
+    sentenca,
     // Na pesquisa do TRT8 a data e a da assinatura do acordao (a tela deles chama assim).
     data_assinatura: trt8,
     resultado: resultadoPedido(a.resultado) || 'nao_identificado',
@@ -519,9 +533,11 @@ function condicoesAcordaos(query, tribunal, params, semOrgaoRelator, nivel) {
   // A TNU e um orgao so: nao tem filtro de orgao julgador.
   const listaOrgaos = tribunal === 'TJAP' ? ORGAOS_TJAP : tribunal === 'TRT8' ? ORGAOS_TRT8 : tribunal === 'TRF1' ? ORGAOS_TRF1 :
     tribunal === 'TNU' ? [] : ORGAOS_ACORDAO;
-  const orgao = !semOrgaoRelator && listaOrgaos.indexOf(String(query.orgao || '')) !== -1 ? String(query.orgao) : null;
+  // Nas sentencas a vara vem da lista que o proprio banco devolve (opcoes); aqui so se limita o tamanho.
+  const orgaoLivre = ehSentenca(tribunal) && /^[^\u0000-\u001f]{3,120}$/.test(String(query.orgao || '')) ? String(query.orgao) : null;
+  const orgao = semOrgaoRelator ? null : orgaoLivre || (listaOrgaos.indexOf(String(query.orgao || '')) !== -1 ? String(query.orgao) : null);
   const tema = tribunal === 'STJ' ? /^\s*tema\s*(?:n[ºo°.]*)?\s*(\d{1,6})\s*$/i.exec(termo) : null;
-  const cnj = tribunal === 'TJAP' || tribunal === 'TNU' || tribunal === 'TRT8' || tribunal === 'TRF1' ? processoCnj(termo) : null;
+  const cnj = tribunal !== 'STJ' ? processoCnj(termo) : null;
   const numero = termo && !tema && tribunal === 'STJ' ? processoPesquisado(termo) : null;
 
   params.push(tribunal);
@@ -598,7 +614,7 @@ const COLUNAS_ACORDAO =
   'a.data_julgamento, a.data_publicacao, a.ementa, a.tese_juridica, a.tema, a.informacoes_complementares, a.url_inteiro_teor, a.resultado';
 
 async function buscarAcordaos(query) {
-  const tribunal = TRIBUNAIS_ACORDAO.indexOf(String(query.tribunal || '')) !== -1 ? String(query.tribunal) : 'STJ';
+  const tribunal = tribunaisComSentencas().indexOf(String(query.tribunal || '')) !== -1 ? String(query.tribunal) : 'STJ';
   const r = await listarAcordaos(query, tribunal, null);
   if (r.total || !podeAmpliar(query, r.plano)) return r.resposta;
   // A busca unica nao usa orgao, relator e resultado; a lista usa. Se com eles nao achou nada, nao amplia: o numero
@@ -824,7 +840,7 @@ function agruparRelatores(linhas) {
   return { relatores, sem_relator: semRelator, relator_desde: desde };
 }
 async function opcoesRelatores() {
-  const linhas = await consultarPorBanco(TRIBUNAIS_ACORDAO, (lista) => consultar(
+  const linhas = await consultarPorBanco(tribunaisComSentencas(), (lista) => consultar(
     'SELECT tribunal, relator, count(*) AS n, min(coalesce(data_julgamento, data_publicacao)) AS desde ' +
     'FROM acordao WHERE tribunal = ANY($1::text[]) GROUP BY tribunal, relator',
     ['{' + lista.tribunais.join(',') + '}'], lista.url
@@ -834,7 +850,7 @@ async function opcoesRelatores() {
 
 // Quantos acordaos de cada resultado em cada base, para o filtro (le so o indice de tribunal + resultado).
 async function opcoesResultados() {
-  const linhas = await consultarPorBanco(TRIBUNAIS_ACORDAO, (lista) => consultar(
+  const linhas = await consultarPorBanco(tribunaisComSentencas(), (lista) => consultar(
     "SELECT tribunal, coalesce(resultado, 'nao_identificado') AS resultado, count(*) AS n " +
     'FROM acordao WHERE tribunal = ANY($1::text[]) GROUP BY 1, 2',
     ['{' + lista.tribunais.join(',') + '}'], lista.url
@@ -903,6 +919,29 @@ async function opcoesAcordaosTrf1() {
   };
 }
 
+// Sentencas: total, periodo, ultima coleta e as varas com quantas sentencas cada uma tem (lista do proprio banco).
+async function opcoesSentencas(tribunal) {
+  if (!sentencasLigadas(tribunal)) return null;
+  const linhas = await consultar(
+    "SELECT coalesce(orgao_julgador, '') AS orgao_julgador, count(*) AS n, min(data_publicacao) AS de, max(data_publicacao) AS ate, " +
+    "(SELECT max(fim) FROM coleta_execucao WHERE erro IS NULL AND fonte = 'sentencas_1grau_djen') AS ultima_coleta " +
+    'FROM acordao WHERE tribunal = $1 GROUP BY 1', [tribunal], urlDoTribunal(tribunal)
+  );
+  let total = 0;
+  let de = null;
+  let ate = null;
+  const orgaos = [];
+  linhas.forEach((l) => {
+    const n = parseInt(l.n, 10) || 0;
+    total += n;
+    if (l.orgao_julgador) orgaos.push({ codigo: l.orgao_julgador, nome: l.orgao_julgador, total: n });
+    if (l.de && (!de || l.de < de)) de = l.de;
+    if (l.ate && (!ate || l.ate > ate)) ate = l.ate;
+  });
+  orgaos.sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR', { numeric: true }));
+  return { total, de, ate, ultima_coleta: linhas.length ? linhas[0].ultima_coleta : null, orgaos, sentencas: true };
+}
+
 let opcoesEmCache = null;
 async function opcoesAcordaosTnu() {
   const linhas = await consultar(
@@ -939,15 +978,20 @@ async function opcoes() {
     acordaos_tnu: null,
     acordaos_trt8: null,
     acordaos_trf1: null,
+    sentencas_tjap: null,
+    sentencas_trt8: null,
   };
   try { dados.acordaos = await opcoesAcordaos(); } catch (e) { dados.acordaos = null; }
   try { dados.acordaos_tjap = await opcoesAcordaosTjap(); } catch (e) { dados.acordaos_tjap = null; }
   try { dados.acordaos_tnu = await opcoesAcordaosTnu(); } catch (e) { dados.acordaos_tnu = null; }
   try { dados.acordaos_trt8 = await opcoesAcordaosTrt8(); } catch (e) { dados.acordaos_trt8 = null; }
   try { dados.acordaos_trf1 = await opcoesAcordaosTrf1(); } catch (e) { dados.acordaos_trf1 = null; }
+  try { dados.sentencas_tjap = await opcoesSentencas('TJAPS'); } catch (e) { dados.sentencas_tjap = null; }
+  try { dados.sentencas_trt8 = await opcoesSentencas('TRT8S'); } catch (e) { dados.sentencas_trt8 = null; }
   try {
     const r = await opcoesRelatores();
-    [['STJ', dados.acordaos], ['TJAP', dados.acordaos_tjap], ['TNU', dados.acordaos_tnu], ['TRT8', dados.acordaos_trt8], ['TRF1', dados.acordaos_trf1]].forEach(([t, base]) => {
+    [['STJ', dados.acordaos], ['TJAP', dados.acordaos_tjap], ['TNU', dados.acordaos_tnu], ['TRT8', dados.acordaos_trt8], ['TRF1', dados.acordaos_trf1],
+      ['TJAPS', dados.sentencas_tjap], ['TRT8S', dados.sentencas_trt8]].forEach(([t, base]) => {
       if (!base) return;
       base.relatores = r.relatores[t] || [];
       base.sem_relator = r.sem_relator[t] || 0;
@@ -956,7 +1000,8 @@ async function opcoes() {
   } catch (e) { /* sem a lista, a tela so esconde o filtro de relator */ }
   try {
     const r = await opcoesResultados();
-    [['STJ', dados.acordaos], ['TJAP', dados.acordaos_tjap], ['TNU', dados.acordaos_tnu], ['TRT8', dados.acordaos_trt8], ['TRF1', dados.acordaos_trf1]].forEach(([t, base]) => {
+    [['STJ', dados.acordaos], ['TJAP', dados.acordaos_tjap], ['TNU', dados.acordaos_tnu], ['TRT8', dados.acordaos_trt8], ['TRF1', dados.acordaos_trf1],
+      ['TJAPS', dados.sentencas_tjap], ['TRT8S', dados.sentencas_trt8]].forEach(([t, base]) => {
       if (base) base.resultados = r[t] || [];
     });
   } catch (e) { /* sem a contagem, a tela mostra o filtro sem os numeros */ }
@@ -1126,7 +1171,7 @@ const handler = async (req, res) => {
 // Usado pelo conector da Claude (api/mcp.js) para ler a ementa completa depois de achar o julgado na lista.
 async function lerJulgado(id) {
   const s = String(id || '').trim();
-  const a = /^(STJ|TJAP|TNU|TRT8|TRF1):([A-Za-z0-9._\/:-]{1,80})$/.exec(s);
+  const a = /^(STJ|TJAPS|TRT8S|TJAP|TNU|TRT8|TRF1):([A-Za-z0-9._\/:-]{1,80})$/.exec(s);
   if (a) {
     const linhas = await consultar('SELECT ' + COLUNAS_ACORDAO + ' FROM acordao a WHERE a.tribunal = $1 AND a.id_fonte = $2 LIMIT 1', [a[1], a[2]], urlDoTribunal(a[1]));
     return linhas.length ? { tipo: 'acordao', julgado: montarAcordao(linhas[0]) } : null;

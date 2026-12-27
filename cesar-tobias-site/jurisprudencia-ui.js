@@ -130,6 +130,8 @@
               '<label class="juris-check"><input type="radio" name="juris-base" value="tnu"> Acórdãos da TNU (desde 2017)</label>' +
               '<label class="juris-check"><input type="radio" name="juris-base" value="trt8"> <span id="juris-rotulo-trt8">Acórdãos do TRT8 (desde jan/2025)</span></label>' +
               '<label class="juris-check"><input type="radio" name="juris-base" value="trf1"> <span id="juris-rotulo-trf1">Acórdãos previdenciários do TRF1 (últimos 6 meses)</span></label>' +
+              '<label class="juris-check" id="juris-base-sent-tjap" hidden><input type="radio" name="juris-base" value="sent_tjap"> Sentenças do TJAP (1º grau, desde jan/2026)</label>' +
+              '<label class="juris-check" id="juris-base-sent-trt8" hidden><input type="radio" name="juris-base" value="sent_trt8"> Sentenças das varas do trabalho do Amapá (desde jan/2026)</label>' +
             '</div>' +
             '<div class="juris-filtros" id="juris-filtros-precedentes">' +
               '<label>Tribunal <select id="juris-tribunal"><option value="">Todos</option></select></label>' +
@@ -138,8 +140,8 @@
               '<label class="juris-check"><input type="checkbox" id="juris-vigentes"> Esconder cancelados</label>' +
             '</div>' +
             '<div class="juris-filtros" id="juris-filtros-acordaos" hidden>' +
-              '<label id="juris-orgao-rotulo">Órgão julgador <select id="juris-orgao"><option value="">Todos</option></select></label>' +
-              '<label id="juris-relator-rotulo" hidden>Relator <select id="juris-relator"><option value="">Todos</option></select></label>' +
+              '<label id="juris-orgao-rotulo"><span id="juris-orgao-nome">Órgão julgador</span> <select id="juris-orgao"><option value="">Todos</option></select></label>' +
+              '<label id="juris-relator-rotulo" hidden><span id="juris-relator-nome">Relator</span> <select id="juris-relator"><option value="">Todos</option></select></label>' +
               '<label id="juris-resultado-rotulo" title="Lido por programa no fim da ementa (na TNU, na decisão): confira no inteiro teor">Resultado <select id="juris-resultado"><option value="">Todos</option></select></label>' +
             '</div>' +
             '<div class="juris-filtros" id="juris-filtros-periodo" hidden>' +
@@ -184,6 +186,9 @@
       var rotuloTrf1 = raiz.querySelector('#juris-rotulo-trf1');
       if (rotuloTrf1) rotuloTrf1.textContent = 'Acórdãos do TRF1 (2º grau, desde 2026)';
     }
+    // Sentencas: o radio so aparece quando o banco delas esta ligado.
+    raiz.querySelector('#juris-base-sent-tjap').hidden = !dados.sentencas_tjap;
+    raiz.querySelector('#juris-base-sent-trt8').hidden = !dados.sentencas_trt8;
     // TRT8: no banco próprio, o acervo inteiro da pesquisa do TRT8 (desde 2014).
     if (trt8Completo()) {
       var rotuloTrt8 = raiz.querySelector('#juris-rotulo-trt8');
@@ -201,7 +206,14 @@
     tnu: { tribunal: 'TNU', opcoes: 'acordaos_tnu', nome: 'acórdãos da TNU' },
     trt8: { tribunal: 'TRT8', opcoes: 'acordaos_trt8', nome: 'acórdãos do TRT8' },
     trf1: { tribunal: 'TRF1', opcoes: 'acordaos_trf1', nome: 'acórdãos previdenciários do TRF1' },
+    // Sentencas do 1o grau do Amapa (banco proprio; so aparecem quando o servidor manda as opcoes delas)
+    sent_tjap: { tribunal: 'TJAPS', opcoes: 'sentencas_tjap', nome: 'sentenças do TJAP (1º grau)' },
+    sent_trt8: { tribunal: 'TRT8S', opcoes: 'sentencas_trt8', nome: 'sentenças das varas do trabalho do Amapá' },
   };
+  function ehSentencas() { return estado.base === 'sent_tjap' || estado.base === 'sent_trt8'; }
+  // Na tela, as sentencas levam o nome do tribunal (TJAPS e TRT8S sao so os codigos do banco).
+  var TRIBUNAL_NA_TELA = { TJAPS: 'TJAP', TRT8S: 'TRT8' };
+  function nomeTribunal(t) { return TRIBUNAL_NA_TELA[t] || t; }
   function trt8Completo() { return !!(estado.opcoes && estado.opcoes.acordaos_trt8 && estado.opcoes.acordaos_trt8.completo); }
   function trf1Completo() { return !!(estado.opcoes && estado.opcoes.acordaos_trf1 && estado.opcoes.acordaos_trf1.completo); }
   function ehAcordaos() { return Object.prototype.hasOwnProperty.call(BASES_ACORDAOS, estado.base); }
@@ -223,11 +235,13 @@
 
   // Resultado do julgamento (provido, nao provido...): os mesmos codigos em todas as bases; o numero e o da base escolhida.
   var NOMES_RESULTADO = { provido: 'Provido', parcialmente_provido: 'Parcialmente provido', nao_provido: 'Não provido', nao_conhecido: 'Não conhecido', nao_identificado: 'Não identificado' };
+  var NOMES_RESULTADO_SENTENCA = { procedente: 'Procedente', parcialmente_procedente: 'Parcialmente procedente', improcedente: 'Improcedente',
+    extinto: 'Extinto sem mérito ou por outro motivo', homologado: 'Homologação (acordo, desistência)', nao_identificado: 'Não identificado' };
   function preencherResultados() {
     var selR = raiz.querySelector('#juris-resultado');
     var base = baseAcordaosAtual();
     var lista = (base && base.resultados && base.resultados.length) ? base.resultados
-      : Object.keys(NOMES_RESULTADO).map(function (c) { return { codigo: c, nome: NOMES_RESULTADO[c] }; });
+      : (function (nomes) { return Object.keys(nomes).map(function (c) { return { codigo: c, nome: nomes[c] }; }); })(ehSentencas() ? NOMES_RESULTADO_SENTENCA : NOMES_RESULTADO);
     selR.innerHTML = '<option value="">Todos</option>';
     lista.forEach(function (r) {
       selR.insertAdjacentHTML('beforeend', '<option value="' + esc(r.codigo) + '">' + esc(r.nome) + (r.total != null ? ' (' + fmtNumero(r.total) + ')' : '') + '</option>');
@@ -275,6 +289,9 @@
     } else if (estado.base === 'trf1') {
       aviso = 'No TRF1, o período conta pela data de publicação no DJEN (a fonte não traz a data da sessão). ' +
         (trf1Completo() ? 'Só o 2º grau: o diário passou a trazer a ementa entre abril e junho de 2026, conforme o gabinete.' : 'Só entram acórdãos previdenciários do 2º grau dos últimos 6 meses.');
+    } else if (ehSentencas()) {
+      aviso = 'Nas sentenças, o período conta pela data de publicação no DJEN. O juiz é lido da assinatura e nem sempre é reconhecido. ' +
+        'Sentença não é precedente: use esta base para ver como cada vara e cada juiz costuma decidir.';
     } else if (estado.base === 'trt8') {
       aviso = 'No TRT8, o período conta pela data de assinatura do acórdão (a fonte não traz a data da sessão).';
     } else if (estado.base === 'tnu') {
@@ -282,7 +299,9 @@
     } else {
       aviso = 'No STJ, o período conta pela data do julgamento.';
     }
-    if (ehAcordaos()) {
+    if (ehSentencas()) {
+      aviso += ' O resultado (procedente, improcedente...) é lido por programa no dispositivo: é uma estimativa, confira na sentença.';
+    } else if (ehAcordaos()) {
       aviso += ' O resultado (provido, não provido...) é lido por programa no fim da ementa' + (estado.base === 'tnu' ? ' e na decisão' : '') +
         ': é uma estimativa, confira no inteiro teor antes de citar.';
     }
@@ -298,6 +317,17 @@
       var nAc = ['acordaos', 'acordaos_tjap', 'acordaos_tnu', 'acordaos_trt8', 'acordaos_trf1'].reduce(function (s, k) { return s + ((dados[k] && dados[k].total) || 0); }, 0);
       info = 'Pesquisa ao mesmo tempo em ' + fmtNumero(dados.total || 0) + ' precedentes, súmulas e OJs e em ' + fmtNumero(nAc) +
         ' acórdãos do STJ, do TJAP (2º grau e Turmas Recursais), da TNU, do TRT8 e do TRF1' + (trf1Completo() ? '' : ' (previdenciário)') + '.';
+      alvo.textContent = info;
+      return;
+    }
+    if (ehSentencas()) {
+      var sb = baseAcordaosAtual();
+      var nomeS = estado.base === 'sent_tjap' ? 'sentenças do TJAP (1º grau)' : 'sentenças das varas do trabalho do Amapá';
+      if (!sb || !sb.total) { alvo.textContent = 'As ' + nomeS + ' ainda estão sendo carregadas.'; return; }
+      info = fmtNumero(sb.total) + ' ' + nomeS;
+      if (sb.de && sb.ate) info += ' publicadas de ' + fmtData(sb.de) + ' a ' + fmtData(sb.ate);
+      if (sb.ultima_coleta) info += ' · base atualizada em ' + fmtData(sb.ultima_coleta);
+      info += '. Fonte: Diário de Justiça Eletrônico Nacional (CNJ). Só entram as sentenças que o diário publica com o texto; as que saem só como aviso ficam de fora.';
       alvo.textContent = info;
       return;
     }
@@ -355,7 +385,9 @@
     raiz.querySelector('#juris-filtros-ordem').hidden = ehTodas();
     // A TNU e um orgao so: sem filtro de orgao julgador.
     raiz.querySelector('#juris-orgao-rotulo').hidden = estado.base === 'tnu';
-    raiz.querySelector('#juris-periodo-nome').textContent = estado.base === 'tjap' || estado.base === 'trf1' ? 'Publicados no DJEN' : estado.base === 'trt8' ? 'Assinados' : ehTodas() ? 'Acórdãos do período' : 'Julgados';
+    raiz.querySelector('#juris-orgao-nome').textContent = ehSentencas() ? 'Vara' : 'Órgão julgador';
+    raiz.querySelector('#juris-relator-nome').textContent = ehSentencas() ? 'Juiz' : 'Relator';
+    raiz.querySelector('#juris-periodo-nome').textContent = ehSentencas() ? 'Publicadas no DJEN' : estado.base === 'tjap' || estado.base === 'trf1' ? 'Publicados no DJEN' : estado.base === 'trt8' ? 'Assinados' : ehTodas() ? 'Acórdãos do período' : 'Julgados';
     raiz.querySelector('#juris-ordem').value = ordemEscolhida();
     raiz.querySelector('#juris-resultado').value = estado.resultado;
     raiz.querySelector('#juris-de').value = estado.de;
@@ -367,30 +399,41 @@
     atualizarInfo();
   }
 
+  // Sentenca: o comeco do texto aparece; o resto abre em "Ler a sentença inteira" (sentenca tem paginas).
+  var INICIO_SENTENCA = 700;
+  function corpoSentenca(texto) {
+    var t = String(texto || '');
+    if (t.length <= INICIO_SENTENCA + 200) return '<div class="juris-bloco"><span class="juris-bloco-rotulo">Sentença</span><p>' + destacar(t) + '</p></div>';
+    var corte = t.lastIndexOf(' ', INICIO_SENTENCA);
+    if (corte < 200) corte = INICIO_SENTENCA;
+    return '<div class="juris-bloco"><span class="juris-bloco-rotulo">Sentença</span><p>' + destacar(t.slice(0, corte)) + '…</p>' +
+      '<details><summary>Ler a sentença inteira</summary><p>' + destacar(t) + '</p></details></div>';
+  }
+
   function cartaoAcordao(a) {
-    var titulo = esc(a.tribunal) + ' · ' + esc((a.classe + ' ' + a.numero).trim());
+    var titulo = esc(nomeTribunal(a.tribunal)) + ' · ' + esc((a.classe + ' ' + a.numero).trim());
     var meta = [];
     if (a.orgao_julgador) meta.push(esc(a.orgao_julgador));
-    if (a.relator) meta.push((a.tribunal === 'STJ' ? 'Rel. Min. ' : 'Rel. ') + esc(a.relator));
+    if (a.relator) meta.push((a.sentenca ? 'Juiz(a) ' : a.tribunal === 'STJ' ? 'Rel. Min. ' : 'Rel. ') + esc(a.relator));
     if (a.data_julgamento) meta.push('Julgado em ' + esc(fmtData(a.data_julgamento)));
     if (a.data_publicacao) meta.push((a.data_assinatura ? 'Assinado ' : 'Publicado ' + (a.fonte_data ? 'no ' + esc(a.fonte_data) + ' ' : '')) + 'em ' + esc(fmtData(a.data_publicacao)));
     var corpo = '';
     if (a.tese) corpo += '<div class="juris-bloco"><span class="juris-bloco-rotulo">Tese' + (a.tema ? ' (Tema ' + esc(a.tema) + ')' : '') + '</span><p>' + destacar(a.tese) + '</p></div>';
-    if (a.ementa) corpo += '<div class="juris-bloco"><span class="juris-bloco-rotulo">Ementa</span><p>' + destacar(a.ementa) + '</p></div>';
+    if (a.ementa) corpo += a.sentenca ? corpoSentenca(a.ementa) : '<div class="juris-bloco"><span class="juris-bloco-rotulo">Ementa</span><p>' + destacar(a.ementa) + '</p></div>';
     if (a.informacoes_complementares) corpo += '<details class="juris-bloco"><summary>Informações complementares</summary><p>' + destacar(a.informacoes_complementares) + '</p></details>';
     if (!corpo) corpo = '<p class="juris-vazio-texto">Sem ementa nesta fonte. Abra a fonte para ler.</p>';
     return '' +
       '<article class="panel juris-item">' +
         '<header class="juris-item-topo"><h3 class="juris-item-titulo">' + titulo + '</h3>' +
           (a.resultado && a.resultado !== 'nao_identificado'
-            ? '<span class="juris-situacao juris-resultado juris-resultado-' + esc(a.resultado) + '" title="Lido por programa na ementa: confira no inteiro teor">' + esc(a.resultado_nome || NOMES_RESULTADO[a.resultado] || '') + '</span>'
+            ? '<span class="juris-situacao juris-resultado juris-resultado-' + esc(a.resultado) + '" title="' + (a.sentenca ? 'Lido por programa no dispositivo: confira na sentença' : 'Lido por programa na ementa: confira no inteiro teor') + '">' + esc(a.resultado_nome || NOMES_RESULTADO[a.resultado] || NOMES_RESULTADO_SENTENCA[a.resultado] || '') + '</span>'
             : '') +
         '</header>' +
         corpo +
         (meta.length ? '<p class="juris-meta">' + meta.join(' · ') + '</p>' : '') +
         '<div class="juris-acoes">' +
           (a.link ? '<a class="juris-link" href="' + esc(a.link) + '" target="_blank" rel="noopener noreferrer">' + esc(a.link_nome || 'Abrir no STJ') + '</a>' : '') +
-          (a.ementa ? '<button type="button" class="juris-copiar" data-id="' + esc(a.id) + '" title="Copia tribunal, processo, relator, órgão, datas, ementa e link">Copiar citação</button>' + caixaMarcar('a', a.id) : '') +
+          (a.ementa ? '<button type="button" class="juris-copiar" data-id="' + esc(a.id) + '" title="' + (a.sentenca ? 'Copia tribunal, processo, vara, juiz, data, texto e link' : 'Copia tribunal, processo, relator, órgão, datas, ementa e link') + '">Copiar citação</button>' + caixaMarcar('a', a.id) : '') +
         '</div>' +
       '</article>';
   }
@@ -398,12 +441,12 @@
   // STJ, AgInt no AREsp 123, Rel. Min. X, Terceira Turma, julgado em 01/09/2026, publicado em 05/09/2026.
   // Ementa: "...". Disponível em: <link>. Acesso em: 06/12/2026.
   function citacaoAcordao(a, hoje) {
-    var cab = a.tribunal + ', ' + (a.classe + ' ' + a.numero).trim();
-    if (a.relator) cab += (a.tribunal === 'STJ' ? ', Rel. Min. ' : ', Rel. ') + a.relator;
+    var cab = nomeTribunal(a.tribunal) + (a.sentenca ? ', sentença, ' : ', ') + (a.classe + ' ' + a.numero).trim();
+    if (a.relator) cab += (a.sentenca ? ', Juiz(a) ' : a.tribunal === 'STJ' ? ', Rel. Min. ' : ', Rel. ') + a.relator;
     if (a.orgao_julgador) cab += ', ' + a.orgao_julgador;
     if (a.data_julgamento) cab += ', julgado em ' + fmtData(a.data_julgamento);
     if (a.data_publicacao) cab += (a.data_assinatura ? ', assinado ' : ', publicado ' + (a.fonte_data ? 'no ' + a.fonte_data + ' ' : '')) + 'em ' + fmtData(a.data_publicacao);
-    var partes = [cab + '.', 'Ementa: "' + String(a.ementa || '').replace(/\s*\n+\s*/g, ' ') + '".'];
+    var partes = [cab + '.', (a.sentenca ? 'Sentença: "' : 'Ementa: "') + String(a.ementa || '').replace(/\s*\n+\s*/g, ' ') + '".'];
     if (a.link) partes.push('Disponível em: ' + a.link + '. Acesso em: ' + (hoje || hojeBelem()) + '.');
     return partes.join(' ');
   }
@@ -630,7 +673,7 @@
     var acordaos = dados.base === 'acordaos';
     mostrarOficiais();
     if (!dados.total) {
-      alvo.innerHTML = '<div class="empty-state"><div class="msg">' + (acordaos ? 'Nenhum acórdão encontrado.' : 'Nenhum precedente encontrado.') +
+      alvo.innerHTML = '<div class="empty-state"><div class="msg">' + (ehSentencas() ? 'Nenhuma sentença encontrada.' : acordaos ? 'Nenhum acórdão encontrado.' : 'Nenhum precedente encontrado.') +
         ' Tente outras palavras, tire os filtros ou use os sites oficiais abaixo.</div></div>';
       return;
     }
@@ -644,7 +687,8 @@
     '</div>';
     alvo.innerHTML = avisoDaBusca(dados, acordaos) +
       '<p class="juris-contagem">' + fmtNumero(dados.total) +
-        (acordaos ? (dados.total === 1 ? ' acórdão encontrado' : ' acórdãos encontrados')
+        (ehSentencas() ? (dados.total === 1 ? ' sentença encontrada' : ' sentenças encontradas')
+          : acordaos ? (dados.total === 1 ? ' acórdão encontrado' : ' acórdãos encontrados')
                   : (dados.total === 1 ? ' precedente encontrado' : ' precedentes encontrados')) +
         (dados.total > 1 ? textoOrdem(dados) : '') +
         (dados.total > dados.por_pagina ? ' · mostrando ' + ini + ' a ' + fim : '') +
