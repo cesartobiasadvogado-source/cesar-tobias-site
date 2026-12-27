@@ -112,6 +112,46 @@ button.conv-citacao { cursor: pointer; }
 .conv-sugestoes li { padding: 9px 12px; border-radius: 4px; font-size: 14px; color: var(--ink); cursor: pointer; }
 .conv-sugestoes li[aria-selected="true"] { background: var(--accent-soft); }
 
+/* arquivos: foto, documento e audio */
+.conv-foto { display: block; max-width: 100%; margin: 2px 0 4px; padding: 0; overflow: hidden; border: 0; border-radius: 8px; background: var(--surface); color: var(--ink-faint); font: inherit; font-size: 13px; cursor: pointer; }
+.conv-foto img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.conv-foto:disabled { cursor: default; }
+.conv-doc { display: flex; align-items: center; gap: 10px; min-width: 190px; min-height: 48px; box-sizing: border-box; margin: 2px 0 4px; padding: 7px 10px; border-radius: 8px; background: var(--surface); color: var(--ink); text-decoration: none; }
+.conv-doc-tipo { flex: none; min-width: 38px; height: 34px; box-sizing: border-box; padding: 0 5px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 700; }
+.conv-doc-corpo { min-width: 0; }
+.conv-doc-corpo b { display: block; font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+.conv-doc-corpo small { font-size: 12px; color: var(--ink-soft); }
+.conv-doc-corpo small.conv-falhou { color: var(--crit); }
+.conv-audio-nome { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.conv-audio { display: flex; align-items: center; gap: 8px; width: 270px; max-width: 100%; margin: 2px 0; }
+.conv-audio input { flex: 1; min-width: 40px; margin: 0; accent-color: var(--accent); }
+.conv-audio-tempo { flex: none; min-width: 30px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+.conv-tocar { flex: none; width: 38px; height: 38px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: var(--accent-fill); color: var(--on-accent-fill); cursor: pointer; }
+.conv-tocar svg { width: 20px; height: 20px; }
+.conv-velocidade { flex: none; min-width: 38px; height: 28px; padding: 0 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink-soft); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.conv-anexos .conv-menu { top: auto; bottom: calc(100% + 6px); left: 0; width: 200px; }
+.conv-gravando { display: flex; align-items: center; gap: 10px; }
+.conv-gravando .conv-enviar { margin-left: auto; }
+.conv-gravando-ponto { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--crit); animation: conv-pulsa 1.2s ease-in-out infinite; }
+.conv-gravando-tempo { font-size: 15px; font-variant-numeric: tabular-nums; color: var(--ink); }
+.conv-descartar { flex: none; width: 44px; height: 42px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 4px; background: none; color: var(--crit); cursor: pointer; }
+.conv-descartar svg { width: 22px; height: 22px; }
+@keyframes conv-pulsa { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .conv-gravando-ponto { animation: none; } }
+.conv-janela-corpo .conv-previa { max-height: min(42vh, 340px); overflow-y: auto; }
+.conv-janela-corpo .conv-previa li { display: flex; align-items: center; gap: 12px; }
+.conv-previa img { flex: none; width: 64px; height: 64px; object-fit: cover; border-radius: 8px; background: var(--surface-sunken); }
+.conv-previa li:only-child img { width: 130px; height: 130px; }
+.conv-janela-corpo form > textarea { width: 100%; box-sizing: border-box; margin-top: 12px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--ink); font-family: inherit; font-size: 14px; resize: vertical; }
+.conv-visor { position: fixed; z-index: 1200; inset: 0; display: flex; flex-direction: column; background: rgba(12, 14, 18, .95); color: #fff; }
+.conv-visor-topo { flex: none; display: flex; justify-content: flex-end; gap: 8px; padding: calc(8px + env(safe-area-inset-top, 0px)) 10px 8px; }
+.conv-visor-topo button { min-width: 44px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 4px; background: rgba(255, 255, 255, .14); color: #fff; font: inherit; font-size: 14px; cursor: pointer; }
+.conv-visor-topo button:disabled { opacity: .5; }
+.conv-visor-area { flex: 1; min-height: 0; display: flex; overflow: auto; overscroll-behavior: contain; }
+.conv-visor-area img { margin: auto; max-width: 100%; max-height: 100%; cursor: zoom-in; }
+.conv-visor.grande .conv-visor-area img { max-width: none; max-height: none; cursor: zoom-out; }
+.conv-visor-area p { position: absolute; left: 0; right: 0; bottom: 40px; margin: 0; text-align: center; }
+
 .conv-janela-corpo { padding: 14px 20px 20px; overflow-y: auto; }
 .conv-janela-corpo > .aviso-tenant { margin: 0 0 10px; }
 .conv-janela-corpo h3 { margin: 10px 0 4px; font-size: 13px; font-weight: 600; color: var(--ink-soft); }
@@ -138,6 +178,7 @@ button.conv-citacao { cursor: pointer; }
 .conv-tarefa-acoes { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 .conv-tarefa-acoes button { margin: 0; }
 
+@media (pointer: fine) { .conv-menu .conv-so-toque { display: none; } }
 /* computador: as opcoes da mensagem aparecem ao passar o mouse ou com o teclado */
 @media (hover: hover) and (pointer: fine) {
   .conv-msg .conv-mais { opacity: 0; }
@@ -152,8 +193,14 @@ button.conv-citacao { cursor: pointer; }
   .conv-linha textarea, .conv-enviar { min-height: 44px; }
   .conversas-busca input { height: 44px; font-size: 16px; }
   .conv-reacoes button { min-height: 32px; padding: 3px 10px; font-size: 14px; }
-  .conv-emoji-botao, .conv-emojis { display: none; }      /* o teclado do aparelho ja tem emojis */
+  .conv-rostos, .conv-emojis { display: none; }      /* o teclado do aparelho ja tem emojis */
   .conv-texto { font-size: 15px; }
+  .conv-anexar, .conv-descartar { width: 44px; height: 44px; }
+  .conv-anexar { margin-left: -6px; }
+  .conv-tocar { width: 44px; height: 44px; }
+  .conv-audio input { height: 44px; }
+  .conv-velocidade { min-width: 44px; height: 36px; }
+  .conv-janela-corpo form > textarea { font-size: 16px; }
 }
 @media (min-width: 641px) and (max-width: 1024px) {
   .conversas-pagina { grid-template-columns: 260px minmax(0, 1fr); height: calc(100vh - 106px); height: calc(100dvh - 106px); }
@@ -175,4 +222,4 @@ button.conv-citacao { cursor: pointer; }
   .conversas-pagina .conv-rodape { padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px)); }
   .conv-linha textarea { min-width: 0; }
 }
-@media print { .conversas-pagina, #procficha-conversa { display: none !important; } }
+@media print { .conversas-pagina, #procficha-conversa, .conv-visor { display: none !important; } }

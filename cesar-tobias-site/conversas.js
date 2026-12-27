@@ -2,6 +2,7 @@
    processo. Fala so com /api/painel?acao=chat. Regras:
    - a consulta repetida ('marcador') leva so um passe de 10 minutos e devolve so um numero; as mensagens so sao buscadas
      quando ele muda. O ritmo esta em `intervalo`: aba escondida ou 10 minutos sem uso = nenhuma consulta;
+   - arquivos vao e vem direto do armazenamento por links de poucos minutos; fotos abertas vivem so na memoria da pagina;
    - texto de mensagem nunca vai para localStorage/sessionStorage, console ou endereco. Rascunho vive so na memoria da pagina;
    - quem decide o que cada um pode ver e o servidor (chat.py); aqui so se mostra o que ele devolveu. */
 (function () {
@@ -55,6 +56,15 @@
     return { leram: alvo.filter(function (l) { return l.lida_ate >= m.id; }), faltam: contam.filter(function (l) { return l.lida_ate < m.id; }),
       todos: contam.length > 0 && contam.every(function (l) { return l.lida_ate >= m.id; }) };
   }
+  // Tipo do arquivo pela extensao, como em chat_arquivos.py (quem decide e o servidor).
+  var TIPOS = { imagem: 'jpg jpeg png webp gif', audio: 'm4a mp3 aac ogg opus wav webm', documento: 'pdf doc docx odt rtf txt xls xlsx ods csv ppt pptx odp p7s zip heic tif tiff' };
+  var MAX_ARQUIVO = 25 * 1024 * 1024;
+  function extensao(nome) { var m = /\.([^.]+)$/.exec(nome || ''); return m ? m[1].toLowerCase() : ''; }
+  function classeDe(nome) { return Object.keys(TIPOS).filter(function (c) { return extensao(nome) && TIPOS[c].split(' ').indexOf(extensao(nome)) !== -1; })[0] || null; }
+  function tamanhoTexto(n) { return n < 1024 ? n + ' bytes' : n < 1024 * 1024 ? Math.round(n / 1024) + ' KB' : (n / 1024 / 1024).toFixed(1).replace('.', ',') + ' MB'; }
+  function minutos(s) { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
+  // Quanto a foto ocupa na conversa: cabe em 260 x 320, sem distorcer, e nunca fica pequena demais para tocar.
+  function medidaFoto(l, a) { if (!(l > 0 && a > 0)) { l = 4; a = 3; } var k = Math.min(260 / l, 320 / a); return { largura: Math.max(90, Math.round(l * k)), proporcao: Math.max(l, 1) + ' / ' + Math.min(Math.max(a, 1), l * 3.5) }; }
   // TEXTO:fim
 
   var FUSO = 'America/Belem';
@@ -79,6 +89,11 @@
     '⏰ 📅 📌 📎 📝 📄 📁 📞 💬 📧 💰 ⚖️ 🏛️ 🚗 🏠').split(' ');
 
   var SVG = {
+    clipe: '<svg viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M728-326q0 103-72.18 174.5-72.17 71.5-175 71.5Q378-80 305.5-151.5T233-326v-380q0-72.5 51.5-123.25T408-880q72 0 123.5 50.75T583-706v360q0 42-30 72t-72.5 30q-42.5 0-72.5-29.67-30-29.68-30-72.33v-370h60v370q0 17 12.5 29.5t30.64 12.5q18.14 0 30-12.5T523-346v-360q0-48-33.5-81t-81.71-33q-48.21 0-81.5 33.06T293-706v380q0 78 54.97 132T481-140q77.92 0 132.46-54Q668-248 668-326v-390h60v390Z"></path></svg>',
+    microfone: '<svg viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M408-453.92q-29-30.91-29-75.08v-251q0-41.67 29.44-70.83Q437.88-880 479.94-880t71.56 29.17Q581-821.67 581-780v251q0 44.17-29 75.08Q523-423 480-423t-72-30.92ZM480-651Zm-30 531v-136q-106-11-178-89t-72-184h60q0 91 64.29 153t155.5 62q91.21 0 155.71-62Q700-438 700-529h60q0 106-72 184t-178 89v136h-60Zm59.5-376.5Q521-510 521-529v-251q0-17-11.79-28.5T480-820q-17.42 0-29.21 11.5T439-780v251q0 19 11.5 32.5T480-483q18 0 29.5-13.5Z"></path></svg>',
+    lixeira: '<svg viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M261-120q-24.75 0-42.37-17.63Q201-155.25 201-180v-570h-41v-60h188v-30h264v30h188v60h-41v570q0 24-18 42t-42 18H261Zm438-630H261v570h438v-570ZM367-266h60v-399h-60v399Zm166 0h60v-399h-60v399ZM261-750v570-570Z"></path></svg>',
+    tocar: '<svg viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M320-203v-560l440 280-440 280Zm60-280Zm0 171 269-171-269-171v342Z"></path></svg>',
+    pausar: '<svg viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M525-200v-560h235v560H525Zm-325 0v-560h235v560H200Zm385-60h115v-440H585v440Zm-325 0h115v-440H260v440Zm0-440v440-440Zm325 0v440-440Z"></path></svg>',
     encaminhar: '<svg viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="m644-288-43-43 193-193-193-193 43-43 236 236-236 236ZM81-200v-156q0-85 56.5-141.5T279-554h305L421-717l43-43 236 236-236 236-43-43 163-163H279q-60 0-99 39t-39 99v156H81Z"></path></svg>',
     rosto: '<svg viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="M626-533q23 0 38.5-15.5T680-587q0-23-15.5-38.5T626-641q-23 0-38.5 15.5T572-587q0 23 15.5 38.5T626-533Zm-292 0q23 0 38.5-15.5T388-587q0-23-15.5-38.5T334-641q-23 0-38.5 15.5T280-587q0 23 15.5 38.5T334-533Zm267.5 236.5Q657-332 682-393H278q26 61 81 96.5T480-261q66 0 121.5-35.5ZM324-111.5Q251-143 197-197t-85.5-127Q80-397 80-480t31.5-156Q143-709 197-763t127-85.5Q397-880 480-880t156 31.5Q709-817 763-763t85.5 127Q880-563 880-480t-31.5 156Q817-251 763-197t-127 85.5Q563-80 480-80t-156-31.5ZM480-480Zm241 241q99-99 99-241t-99-241q-99-99-241-99t-241 99q-99 99-99 241t99 241q99 99 241 99t241-99Z"></path></svg>',
     fixada: '<svg viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="m634-448 86 77v60H510v241l-30 30-30-30v-241H240v-60l80-77v-332h-50v-60h414v60h-50v332Zm-313 77h312l-59-55v-354H380v354l-59 55Zm156 0Z"></path></svg>',
@@ -98,9 +113,15 @@
 
   function novoEstado(opcoes) {
     return { op: opcoes, disponivel: null, passe: '', validoAte: 0, marcador: null, contadores: {}, silenciadas: [], ultimoUso: Date.now(), ultimaNovidade: 0,
-      conferidoEm: 0, falhas: 0, timer: null, emCurso: false, dados: null, pagina: null, conversa: null, rascunhos: {}, pendentes: {} };
+      conferidoEm: 0, falhas: 0, timer: null, emCurso: false, dados: null, pagina: null, conversa: null, rascunhos: {}, pendentes: {}, fotos: {} };
   }
-  function pedir(corpo) { return est.op.post(corpo); }
+  function pedir(corpo) {
+    return est.op.post(corpo).then(function (r) {
+      // os links dos arquivos vencem: guarda ate quando valem, no relogio deste aparelho
+      (r.mensagens || []).concat(r.mensagem || [], r.arquivo && r.arquivo.nome ? { arquivo: r.arquivo } : []).forEach(function (m) { if (m.arquivo) m.arquivo.ate = Date.now() + (m.arquivo.validade - 60) * 1000; });
+      return r;
+    });
+  }
 
   // ---------------------------------------------------------------- contador e disponibilidade
 
@@ -234,6 +255,7 @@
     if (navigator.serviceWorker && navigator.serviceWorker.addEventListener) navigator.serviceWorker.addEventListener('message', function (ev) {
       if (est && est.pagina && ev.data && /^#conversa-\d+$/.test(ev.data.conversa)) location.hash = ev.data.conversa;
     });
+    window.addEventListener('beforeunload', function (ev) { if (enviandoArquivo()) { ev.preventDefault(); ev.returnValue = ''; } });
     window.addEventListener('hashchange', function () { if (est && est.pagina) est.pagina.seguirEndereco(); });
     if (window.visualViewport) ['resize', 'scroll'].forEach(function (t) { window.visualViewport.addEventListener(t, ajustarTeclado); });
     if (window.BroadcastChannel) {
@@ -273,12 +295,155 @@
   }
   function pessoas() { return (est.dados && est.dados.pessoas) || []; }
 
+  // ---------------------------------------------------------------- arquivos
+
+  function linkVale(m) { return !!m.arquivo.url && Date.now() < m.arquivo.ate; }
+  function links(m) {
+    if (linkVale(m)) return Promise.resolve(m.arquivo);
+    return pedir({ op: 'arquivo', mensagem_id: m.id }).then(function (r) { if (!r.arquivo.url) throw new Error('sem link'); return Object.assign(m.arquivo, r.arquivo); });
+  }
+  // Foto (ou audio, para baixar) na memoria da pagina: some ao sair do painel e quando a mensagem e apagada. qual: 'mini_url' ou 'url'
+  function trazer(m, qual) {
+    var minhaVez = est, c = est.fotos[m.id] = est.fotos[m.id] || {};
+    if (!c[qual]) {
+      c[qual] = links(m).then(function (a) { return fetch(a[qual] || a.url, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }); })
+        .then(function (r) { if (!r.ok) throw new Error('falha'); return r.blob(); })
+        .then(function (b) { if (est !== minhaVez || est.fotos[m.id] !== c) throw new Error('fechada'); return (c[qual + '_pronta'] = URL.createObjectURL(b)); });
+      c[qual].catch(function () { c[qual] = null; });
+    }
+    return c[qual];
+  }
+  function soltar(e, id) {
+    var c = e.fotos[id];
+    if (!c) return;
+    delete e.fotos[id];
+    ['mini_url_pronta', 'url_pronta'].forEach(function (q) { if (c[q]) URL.revokeObjectURL(c[q]); });
+  }
+  function salvar(url, nome) { var a = document.createElement('a'); a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove(); }
+
+  // Um audio por vez. O desenho da conversa e refeito a todo momento, entao o som vive fora dele.
+  var som = null, velocidade = 1;
+  function pararSom() { if (!som) return; var s = som; som = null; s.audio.pause(); s.audio.removeAttribute('src'); pintarSom(s); }
+  function totalSom(s) { return isFinite(s.audio.duration) && s.audio.duration > 0 ? s.audio.duration : s.duracao; }
+  function pintarSom(s) {
+    var caixa = document.querySelector('.conv-audio[data-audio="' + s.id + '"]');
+    if (!caixa) return;
+    var ativo = som === s, tocando = ativo && !s.audio.paused, b = caixa.querySelector('.conv-tocar'), barra = caixa.querySelector('input');
+    if (b.getAttribute('data-tocando') !== String(tocando)) { b.innerHTML = tocando ? SVG.pausar : SVG.tocar; b.setAttribute('data-tocando', tocando); b.setAttribute('aria-label', tocando ? 'Pausar' : 'Ouvir áudio'); }
+    barra.max = totalSom(s) || 1;
+    if (!s.arrastando) barra.value = ativo ? s.audio.currentTime : 0;
+    caixa.querySelector('.conv-audio-tempo').textContent = minutos(ativo && (tocando || s.audio.currentTime) ? s.audio.currentTime : totalSom(s));
+  }
+  function tocar(m, aoFalhar) {
+    if (som && som.id === m.id) { if (som.audio.paused) som.audio.play().catch(function () {}); else som.audio.pause(); return; }
+    pararSom();
+    var a = new Audio(), s = som = { id: m.id, audio: a, duracao: m.arquivo.duracao || 0 }, valia = linkVale(m);
+    ['timeupdate', 'play', 'pause', 'durationchange', 'ended'].forEach(function (t) { a.addEventListener(t, function () { if (som !== s) return; if (t === 'ended') a.currentTime = 0; pintarSom(s); }); });
+    function comecar() { if (som !== s) return; a.src = m.arquivo.url; a.defaultPlaybackRate = a.playbackRate = velocidade; return a.play(); }
+    // com o link em dia, toca dentro do proprio toque: o iPhone recusa som que comeca depois
+    (valia ? comecar() : links(m).then(comecar)).catch(function (e) {
+      if (som !== s) return;
+      pararSom();
+      if (e.name !== 'AbortError') aoFalhar(e.name === 'NotAllowedError' ? 'Toque de novo para ouvir.' : e.name === 'NotSupportedError' ? 'Este aparelho não conseguiu tocar o áudio. Use a opção Baixar.' : 'Não foi possível tocar o áudio. Tente de novo.');
+    });
+  }
+
+  function abrirFoto(m) {
+    var fundo = document.createElement('div'), focoAntes = document.activeElement, pronta = est.fotos[m.id] && est.fotos[m.id].mini_url_pronta;
+    fundo.className = 'conv-visor';
+    fundo.setAttribute('role', 'dialog'); fundo.setAttribute('aria-modal', 'true'); fundo.setAttribute('aria-label', 'Foto');
+    fundo.innerHTML = '<div class="conv-visor-topo"><button type="button" class="conv-visor-baixar" disabled>Baixar</button><button type="button" class="conv-visor-fechar" aria-label="Fechar">✕</button></div>' +
+      '<div class="conv-visor-area"><img alt="' + esc(m.arquivo.nome) + '"' + (pronta ? ' src="' + pronta + '"' : '') + '><p class="hidden" role="alert">Não foi possível abrir a foto. Feche e tente de novo.</p></div>';
+    var img = fundo.querySelector('img'), baixar = fundo.querySelector('.conv-visor-baixar');
+    function fechar() { document.removeEventListener('keydown', tecla, true); fundo.remove(); if (focoAntes && focoAntes.isConnected) focoAntes.focus({ preventScroll: true }); }
+    function tecla(ev) {
+      if (ev.key === 'Escape') { ev.stopPropagation(); fechar(); }
+      else if (ev.key === 'Tab') { ev.preventDefault(); (document.activeElement === baixar || baixar.disabled ? fundo.querySelector('.conv-visor-fechar') : baixar).focus(); }
+    }
+    document.addEventListener('keydown', tecla, true);
+    fundo.querySelector('.conv-visor-fechar').addEventListener('click', fechar);
+    fundo.querySelector('.conv-visor-area').addEventListener('click', function (ev) { if (ev.target === img) fundo.classList.toggle('grande'); else fechar(); });
+    document.body.appendChild(fundo);
+    fundo.querySelector('.conv-visor-fechar').focus();
+    trazer(m, 'url').then(function (u) { img.src = u; baixar.disabled = false; baixar.addEventListener('click', function () { salvar(u, m.arquivo.nome); }); })
+      .catch(function () { fundo.querySelector('p').classList.remove('hidden'); });
+  }
+
+  // ---- antes de enviar
+  function desenhar(b, lado, qualidade) {
+    var k = Math.min(1, lado / Math.max(b.width, b.height)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(b.width * k)); c.height = Math.max(1, Math.round(b.height * k));
+    var x = c.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    x.drawImage(b, 0, 0, c.width, c.height);
+    return new Promise(function (ok, nao) { c.toBlob(function (f) { if (f) ok({ blob: f, largura: c.width, altura: c.height }); else nao(new Error('falha')); }, 'image/jpeg', qualidade); });
+  }
+  // A foto vai em JPEG de ate 2560 pontos: menor e sem o local onde foi tirada, que a camera grava no arquivo.
+  function prepararFoto(arq) {
+    return createImageBitmap(arq, { imageOrientation: 'from-image' }).then(function (b) {
+      return Promise.all([desenhar(b, 2560, .88), desenhar(b, 640, .72)]).then(function (r) {
+        b.close();
+        var animada = extensao(arq.name) === 'gif';
+        return { classe: 'imagem', blob: animada ? arq : r[0].blob, mini: r[1].blob.size <= 300 * 1024 ? r[1].blob : null, nome: animada ? arq.name : (arq.name || 'foto').replace(/\.[^.]*$/, '') + '.jpg', largura: r[0].largura, altura: r[0].altura };
+      });
+    });
+  }
+  function duracaoDoAudio(arq) {
+    return new Promise(function (ok) {
+      var a = new Audio(), u = URL.createObjectURL(arq);
+      function fim() { clearTimeout(t); URL.revokeObjectURL(u); ok(isFinite(a.duration) && a.duration > 0 ? Math.max(1, Math.round(a.duration)) : 0); }
+      var t = setTimeout(fim, 3000);
+      a.preload = 'metadata'; a.onloadedmetadata = a.onerror = fim; a.src = u;
+    });
+  }
+  function prepararArquivo(arq) {
+    var classe = classeDe(arq.name) || (/^image\//.test(arq.type) ? 'imagem' : null), foto = classe === 'imagem' || extensao(arq.name) === 'heic';
+    function conferir(x) {
+      if (!x.blob.size) throw new Error('O arquivo está vazio.');
+      if (x.blob.size > MAX_ARQUIVO) throw new Error('Passa de 25 MB.');
+      return x;
+    }
+    if (!classe) return Promise.reject(new Error(/^video\//.test(arq.type) ? 'Vídeo ainda não é aceito.' : 'Este tipo de arquivo não é aceito.'));
+    if (foto) return prepararFoto(arq).catch(function () { if (classe === 'documento') return { classe: classe, blob: arq, nome: arq.name }; throw new Error('Não foi possível ler esta foto.'); }).then(conferir);
+    if (classe === 'audio') return duracaoDoAudio(arq).then(function (d) { return conferir({ classe: classe, blob: arq, nome: arq.name, duracao: d }); });
+    return Promise.resolve().then(function () { return conferir({ classe: classe, blob: arq, nome: arq.name }); });
+  }
+  function dadosDoArquivo(a, envio) {
+    var d = { nome: a.nome, tamanho: a.blob.size };
+    if (a.mini) d.tamanho_mini = a.mini.size;
+    ['duracao', 'largura', 'altura'].forEach(function (c) { if (a[c]) d[c] = a[c]; });
+    if (envio) d.envio = envio;
+    return d;
+  }
+  // Direto para o armazenamento, com o formulario que o servidor assinou para este tamanho exato.
+  function depositar(p, formulario, blob, aoAndar) {
+    return new Promise(function (ok, nao) {
+      var x = p.xhr = new XMLHttpRequest(), f = new FormData();
+      Object.keys(formulario.campos).forEach(function (c) { f.append(c, formulario.campos[c]); });
+      f.append('file', blob, 'arquivo');
+      x.open('POST', formulario.url);
+      x.upload.onprogress = function (ev) { if (aoAndar && ev.lengthComputable) aoAndar(ev.loaded / ev.total); };
+      x.onload = function () { p.xhr = null; if (x.status >= 200 && x.status < 300) ok(); else nao(new Error('falha')); };
+      x.onerror = x.onabort = function () { p.xhr = null; nao(new Error('falha')); };
+      x.send(f);
+    });
+  }
+  function enviandoArquivo() {
+    return !!est && Object.keys(est.pendentes).some(function (k) { return est.pendentes[k].some(function (p) { return p.arquivo && !p.falhou; }); });
+  }
+  // Gravacao em formato que toca em qualquer aparelho, quando este sabe gravar nele.
+  function formatoDeGravacao() {
+    if (!window.MediaRecorder || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return null;
+    return ['audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].filter(function (t) { return MediaRecorder.isTypeSupported(t); })[0] || null;
+  }
+  var MAX_GRAVACAO = 10 * 60;
+
   // ---------------------------------------------------------------- uma conversa aberta (na pagina ou na ficha)
 
   // o: { id, mensagem (abrir nela), aoVoltar (so na pagina), aoMudar (atualiza a lista) }
   function criarConversa(raiz, o) {
     var minhaVez = est, id = o.id, info = null, msgs = [], versao = 0, temAnteriores = false, editando = null, menuAberto = null;
-    var buscando = null, buscarDeNovo = false, marcadaAte = 0, morta = false, opcoesMencao = [], escolhida = 0, fila = Promise.resolve();
+    var buscando = null, buscarDeNovo = false, marcadaAte = 0, morta = false, opcoesMencao = [], escolhida = 0, fila = Promise.resolve(), filaArquivos = Promise.resolve(), gravacao = null, vigia = null;
     var respondendo = null, leituras = [], janela = false, destaque = null, ajustes = { fixada: false, silenciada: false };      // janela = trecho antigo, ha mensagens depois dele
     var pendentes = est.pendentes[id] = est.pendentes[id] || [];
     raiz.innerHTML =
@@ -298,8 +463,13 @@
             '<div class="conv-editando hidden"><span></span><button type="button" class="conv-cancelar">Cancelar</button></div>' +
             '<ul class="conv-sugestoes hidden" role="listbox" aria-label="Mencionar"></ul>' +
             '<div class="conv-emojis hidden" role="group" aria-label="Emojis">' + EMOJIS.map(function (e) { return '<button type="button">' + e + '</button>'; }).join('') + '</div>' +
-            '<div class="conv-linha"><button type="button" class="conv-emoji-botao" aria-label="Emojis" aria-expanded="false">' + SVG.rosto + '</button><textarea rows="1" maxlength="4000" aria-label="Mensagem" placeholder="Escreva uma mensagem"></textarea>' +
-            '<button type="submit" class="conv-enviar" aria-label="Enviar">' + SVG.enviar + '</button></div>' +
+            '<div class="conv-gravando hidden"><button type="button" class="conv-descartar" aria-label="Descartar gravação">' + SVG.lixeira + '</button><span class="conv-gravando-ponto" aria-hidden="true"></span><span class="conv-gravando-tempo" role="timer">0:00</span><button type="button" class="conv-enviar conv-mandar-audio" aria-label="Enviar áudio">' + SVG.enviar + '</button></div>' +
+            '<div class="conv-linha"><div class="conv-acoes conv-anexos hidden"><button type="button" class="conv-emoji-botao conv-anexar" aria-haspopup="true" aria-expanded="false" aria-label="Anexar">' + SVG.clipe + '</button><div class="conv-menu hidden">' +
+              '<button type="button" data-anexo="fotos">Fotos</button><button type="button" data-anexo="camera" class="conv-so-toque">Tirar foto</button><button type="button" data-anexo="documento">Documento ou áudio</button></div>' +
+              '<input type="file" class="hidden" data-entrada="fotos" accept="image/*" multiple tabindex="-1" aria-hidden="true"><input type="file" class="hidden" data-entrada="camera" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">' +
+              '<input type="file" class="hidden" data-entrada="documento" multiple tabindex="-1" aria-hidden="true" accept="' + Object.keys(TIPOS).map(function (c) { return '.' + TIPOS[c].split(' ').join(',.'); }).join(',') + '"></div>' +
+            '<button type="button" class="conv-emoji-botao conv-rostos" aria-label="Emojis" aria-expanded="false">' + SVG.rosto + '</button><textarea rows="1" maxlength="4000" aria-label="Mensagem" placeholder="Escreva uma mensagem"></textarea>' +
+            '<button type="submit" class="conv-enviar conv-enviar-texto" aria-label="Enviar">' + SVG.enviar + '</button><button type="button" class="conv-enviar conv-gravar hidden" aria-label="Gravar áudio">' + SVG.microfone + '</button></div>' +
             '<p class="conv-contagem hidden"></p>' +
           '</form>' +
         '</div>' +
@@ -328,6 +498,14 @@
       el('conv-encerrada').textContent = info.encerrada ? info.titulo + ' não faz mais parte do escritório. A conversa ficou só para leitura.' : '';
       el('conv-encerrada').classList.toggle('hidden', !info.encerrada);
       form.classList.toggle('hidden', !!info.encerrada);
+      ajustarBotoes();
+    }
+    // com o campo vazio, o botao de enviar vira microfone
+    function ajustarBotoes() {
+      var pode = !!(info && info.arquivos), gravar = pode && !editando && !campo.value.trim() && !!formatoDeGravacao();
+      el('conv-anexos').classList.toggle('hidden', !pode || !!editando);
+      el('conv-gravar').classList.toggle('hidden', !gravar);
+      el('conv-enviar-texto').classList.toggle('hidden', gravar);
     }
 
     // fixar e silenciar: a lista e quem sabe; conversa que ainda nao esta nela guarda aqui
@@ -356,10 +534,13 @@
       var a = [];
       if (m.apagada) return a;
       if (!info.encerrada) a.push(['responder', 'Responder']);
-      a.push(['encaminhar', 'Encaminhar'], ['copiar', 'Copiar']);
+      var semTexto = m.arquivo && !m.arquivo.legenda;
+      a.push(['encaminhar', 'Encaminhar']);
+      if (!semTexto) a.push(['copiar', 'Copiar']);
+      if (m.arquivo && m.arquivo.classe !== 'documento') a.push(['baixar', 'Baixar']);
       if (m.minha && info.tipo !== 'direta') a.push(['leram', 'Quem leu']);
       if (m.minha && m.alteravel_ate && Date.now() < Date.parse(m.alteravel_ate)) {
-        if (!info.encerrada) a.push(['editar', 'Editar']);
+        if (!info.encerrada && !semTexto) a.push(['editar', 'Editar']);
         a.push(['apagar', 'Apagar']);
       }
       if (est.dados && est.dados.pode_criar_tarefa && !m.tarefa_id) a.push(['tarefa', 'Criar tarefa']);
@@ -386,13 +567,52 @@
       var lida = quemLeu(m, leituras).todos;
       return '<span class="conv-tracos' + (lida ? ' lida' : '') + '" role="img" aria-label="' + (lida ? 'Lida' : 'Enviada') + '">' + (lida ? SVG.lida : SVG.enviada) + '</span>';
     }
+    function htmlDocumento(nome, tamanho, url, id) {
+      return '<a class="conv-doc"' + (url ? ' href="' + esc(url) + '" target="_blank" rel="noopener noreferrer"' : '') + (id ? ' data-doc="' + id + '"' : '') + '><span class="conv-doc-tipo" aria-hidden="true">' + esc(extensao(nome).toUpperCase().slice(0, 4)) + '</span>' +
+        '<span class="conv-doc-corpo"><b>' + esc(nome) + '</b><small>' + tamanhoTexto(tamanho) + '</small></span></a>';
+    }
+    function htmlFoto(l, a, src, atributos) {
+      var t = medidaFoto(l, a);
+      return '<button type="button" class="conv-foto" style="width:' + t.largura + 'px;aspect-ratio:' + t.proporcao + '" ' + atributos + '>' + (src ? '<img src="' + src + '" alt="">' : '') + '</button>';
+    }
+    function htmlArquivo(m) {
+      var a = m.arquivo;
+      if (!a) return '';
+      if (a.classe === 'imagem') return htmlFoto(a.largura, a.altura, est.fotos[m.id] && est.fotos[m.id].mini_url_pronta, 'data-foto="' + m.id + '" aria-label="Abrir foto"');
+      if (a.classe === 'documento') return htmlDocumento(a.nome, a.tamanho, a.url, m.id);
+      return (/^Áudio \d/.test(a.nome) ? '' : '<div class="conv-audio-nome">' + esc(a.nome) + '</div>') + '<div class="conv-audio" data-audio="' + m.id + '"><button type="button" class="conv-tocar" data-acao="tocar" data-tocando="false" aria-label="Ouvir áudio">' + SVG.tocar + '</button>' +
+        '<input type="range" min="0" max="' + (a.duracao || 1) + '" step="0.1" value="0" aria-label="Posição do áudio"><span class="conv-audio-tempo">' + minutos(a.duracao) + '</span><button type="button" class="conv-velocidade" data-acao="velocidade" aria-label="Velocidade">' + String(velocidade).replace('.', ',') + 'x</button></div>';
+    }
+    // so busca a foto quando ela chega perto da area visivel
+    function vigiarFotos() {
+      if (vigia) vigia.disconnect();
+      vigia = new IntersectionObserver(function (vistas) {
+        vistas.forEach(function (v) {
+          if (!v.isIntersecting) return;
+          vigia.unobserve(v.target);
+          var id = +v.target.getAttribute('data-foto'), m = msgs.filter(function (x) { return x.id === id; })[0];
+          if (m && m.arquivo) trazer(m, 'mini_url').then(function (u) {
+            var b = lista.querySelector('[data-foto="' + id + '"]');
+            if (b && !b.firstChild) b.innerHTML = '<img src="' + u + '" alt="">';
+          }).catch(function () { var b = lista.querySelector('[data-foto="' + id + '"]'); if (b && !b.firstChild) b.textContent = 'Toque para abrir'; });
+        });
+      }, { root: rolagem, rootMargin: '300px' });
+      lista.querySelectorAll('[data-foto]:empty').forEach(function (b) { vigia.observe(b); });
+      if (som) pintarSom(som);
+    }
+    function htmlPendente(p) {
+      var a = p.arquivo;
+      return (!a ? '' : a.classe === 'imagem' ? htmlFoto(a.largura, a.altura, a.local, 'disabled') : a.classe === 'documento' ? htmlDocumento(a.nome, a.blob.size) : '<div class="conv-texto">🎤 Áudio (' + minutos(a.duracao) + ')</div>') +
+        (p.texto ? '<div class="conv-texto">' + textoHtml(p.texto, []) + '</div>' : '');
+    }
+    function andamento(p) { return p.arquivo && !p.envio ? 'Enviando… ' + Math.floor((p.feito || 0) * 100) + '%' : 'Enviando…'; }
     function htmlMensagem(m, comNome) {
       var acoes = acoesDe(m), nomes = pessoas().filter(function (p) { return (m.mencoes || []).indexOf(p.id) !== -1; }).map(function (p) { return p.nome; });
       var tarefa = !m.tarefa_id ? '' : est.dados && est.dados.pode_criar_tarefa ? '<a class="conv-tarefa" href="painel-tarefas.html#sec-tarefas">Tarefa criada</a>' : '<span class="conv-tarefa">Tarefa criada</span>';
       return '<div class="conv-msg' + (m.minha ? ' minha' : '') + (m.apagada ? ' apagada' : '') + (destaque === m.id ? ' destaque' : '') + '" data-id="' + m.id + '">' +
         '<div class="conv-balao">' + (comNome ? '<div class="conv-autor">' + esc(m.autor) + '</div>' : '') +
         (m.encaminhada ? '<div class="conv-encaminhada">' + SVG.encaminhar + 'Encaminhada</div>' : '') + htmlCitacao(m.resposta) +
-        '<div class="conv-texto">' + (m.apagada ? 'Mensagem apagada' : textoHtml(m.texto, nomes)) + '</div>' +
+        htmlArquivo(m) + (m.arquivo && !m.arquivo.legenda ? '' : '<div class="conv-texto">' + (m.apagada ? 'Mensagem apagada' : textoHtml(m.texto, nomes)) + '</div>') +
         '<div class="conv-meta">' + tarefa + (m.editada && !m.apagada ? '<span>editada</span>' : '') + '<time datetime="' + esc(m.criada_em) + '">' + hora(m.criada_em) + '</time>' + htmlTracos(m) + '</div>' + htmlReacoes(m) + '</div>' +
         (acoes.length ? '<div class="conv-acoes"><button type="button" class="conv-mais" aria-haspopup="true" aria-expanded="' + (menuAberto === m.id) + '" aria-label="Opções da mensagem">' + SVG.mais + '</button>' +
           (menuAberto === m.id ? '<div class="conv-menu">' + (info.encerrada ? '' : '<div class="conv-reagir" role="group" aria-label="Reagir">' + REACOES.map(function (e) { return '<button type="button" data-emoji="' + e + '" aria-label="Reagir com ' + e + '">' + e + '</button>'; }).join('') + '</div>') + acoes.map(function (a) { return '<button type="button" data-acao="' + a[0] + '">' + a[1] + '</button>'; }).join('') + '</div>' : '') + '</div>' : '') +
@@ -408,13 +628,14 @@
         autor = m.autor_id;
       });
       pendentes.forEach(function (p) {
-        html += '<div class="conv-msg minha pendente" data-pedido="' + p.pedido + '"><div class="conv-balao">' + htmlCitacao(p.resposta) + '<div class="conv-texto">' + textoHtml(p.texto, []) + '</div>' +
-          '<div class="conv-meta">' + (p.falhou ? '<span class="conv-falhou">' + esc(p.falhou) + '</span><button type="button" data-acao="reenviar">Tentar de novo</button><button type="button" data-acao="descartar">Descartar</button>' : '<span>Enviando…</span>') + '</div></div></div>';
+        html += '<div class="conv-msg minha pendente" data-pedido="' + p.pedido + '"><div class="conv-balao">' + htmlCitacao(p.resposta) + htmlPendente(p) +
+          '<div class="conv-meta">' + (p.falhou ? '<span class="conv-falhou">' + esc(p.falhou) + '</span><button type="button" data-acao="reenviar">Tentar de novo</button><button type="button" data-acao="descartar">Descartar</button>' : '<span class="conv-andamento">' + andamento(p) + '</span>' + (p.arquivo && !p.envio ? '<button type="button" data-acao="descartar">Cancelar</button>' : '')) + '</div></div></div>';
       });
       if (janela) html += '<button type="button" class="conv-anteriores conv-seguintes">Carregar mensagens seguintes</button>';
       if (!msgs.length && !pendentes.length) html += '<p class="conv-vazio">Nenhuma mensagem por aqui ainda.</p>';
       lista.innerHTML = html;
       posicionarMenu();
+      vigiarFotos();
     }
     // o menu abre para o lado e para cima quando nao cabe na area das mensagens
     function posicionarMenu() {
@@ -434,6 +655,7 @@
     function juntar(novas) {
       var porId = {};
       msgs.forEach(function (m) { porId[m.id] = m; });
+      novas.forEach(function (n) { if (n.apagada) { soltar(est, n.id); if (som && som.id === n.id) pararSom(); } });
       // o trecho citado acompanha a original: editada muda, apagada some
       novas.forEach(function (n) { msgs.concat(novas).forEach(function (m) { if (m.resposta && m.resposta.id === n.id) { m.resposta.apagada = n.apagada; m.resposta.trecho = n.apagada ? null : n.texto.slice(0, 160); } }); });
       var ultima = janela && msgs.length ? msgs[msgs.length - 1].id : Infinity;
@@ -545,6 +767,7 @@
       var c = el('conv-contagem'), sobra = 4000 - campo.value.length;
       c.classList.toggle('hidden', sobra > 300);
       c.textContent = sobra + (sobra === 1 ? ' caractere restante' : ' caracteres restantes');
+      ajustarBotoes();
     }
     function faixa(texto) { el('conv-editando').querySelector('span').textContent = texto || ''; el('conv-editando').classList.toggle('hidden', !texto); }
     function limparEdicao() { if (editando) campo.value = est.rascunhos[id] || ''; editando = null; respondendo = null; faixa(''); ajustarCampo(); }
@@ -564,16 +787,43 @@
     function mensagemDeErro(e, padrao) { return e.status >= 400 && e.status < 500 && / /.test(e.message) ? e.message : e.message === 'conversa_encerrada' ? 'Esta conversa ficou só para leitura.' : padrao; }
     // a pessoa saiu e voltou a esta conversa enquanto a mensagem ainda ia
     function reaberta() { return est === minhaVez && est.conversa && est.conversa !== api && est.conversa.id === id; }
+    function falhou(p, texto) {
+      if (p.cancelado) return;
+      p.falhou = texto;
+      if (vivo()) repintar(); else if (reaberta()) est.conversa.repintar();
+    }
+    // arquivos sobem um de cada vez, sem segurar as mensagens de texto
+    function subir(p) {
+      if (p.cancelado || est !== minhaVez) throw new Error('cancelado');
+      p.feito = 0;
+      return pedir({ op: 'preparar_arquivo', conversa_id: id, arquivo: dadosDoArquivo(p.arquivo) }).then(function (r) {
+        if (p.cancelado || est !== minhaVez) throw new Error('cancelado');
+        return depositar(p, r.arquivo, p.arquivo.blob, function (parte) {
+          p.feito = Math.min(parte, .99);
+          var aviso = document.querySelector('.conv-msg[data-pedido="' + p.pedido + '"] .conv-andamento');
+          if (aviso) aviso.textContent = andamento(p);
+        }).then(function () { if (r.miniatura) return depositar(p, r.miniatura, p.arquivo.mini); }).then(function () { p.envio = r.envio; });
+      });
+    }
     function despachar(p) {
       p.falhou = '';
       repintar(true);
+      if (!p.arquivo || p.envio) return mandar(p);
+      filaArquivos = filaArquivos.then(function () { return subir(p); }).then(function () { if (!p.cancelado && est === minhaVez) mandar(p); }, function (e) { falhou(p, mensagemDeErro(e, 'Não enviado.')); });
+    }
+    function mandar(p) {
       // um de cada vez, na ordem em que foram escritas; o mesmo pedido_id impede duplicar no reenvio
       fila = fila.then(function () {
         var corpo = { op: 'enviar', conversa_id: id, texto: p.texto, mencoes: p.mencoes, pedido_id: p.pedido };
         if (p.resposta) corpo.responde_a = p.resposta.id;
+        if (p.arquivo) corpo.arquivo = dadosDoArquivo(p.arquivo, p.envio);
         return pedir(corpo);
       }).then(function (r) {
         pendentes.splice(pendentes.indexOf(p), 1);
+        if (p.arquivo && p.arquivo.local) {
+          if (est === minhaVez && !est.fotos[r.mensagem.id]) est.fotos[r.mensagem.id] = { mini_url: Promise.resolve(p.arquivo.local), mini_url_pronta: p.arquivo.local };      // a foto ja esta aqui
+          else URL.revokeObjectURL(p.arquivo.local);
+        }
         if (est !== minhaVez) return;
         avisarEquipe(r.mensagem.id);
         mudeiAlgo(r);
@@ -581,8 +831,8 @@
         else if (!morta) { juntar([r.mensagem]); repintar(true); } else if (reaberta()) est.conversa.buscarNovas().catch(function () {});
         if (o.aoMudar) o.aoMudar(id, r.mensagem);
       }).catch(function (e) {
-        p.falhou = mensagemDeErro(e, 'Não enviada.');
-        if (vivo()) repintar(); else if (reaberta()) est.conversa.repintar();
+        if (e.message === 'arquivo_nao_chegou') p.envio = null;      // tentar de novo sobe o arquivo outra vez
+        falhou(p, mensagemDeErro(e, 'Não enviada.'));
       });
     }
     function enviar() {
@@ -592,7 +842,7 @@
       erro('');
       var mencoes = mencoesDoTexto(texto, podemLer());
       if (editando) {
-        var alvo = editando, botao = el('conv-enviar');
+        var alvo = editando, botao = el('conv-enviar-texto');
         botao.disabled = true;
         pedir({ op: 'editar', mensagem_id: alvo, texto: texto, mencoes: mencoes }).then(function (r) {
           if (!vivo()) return;
@@ -602,7 +852,7 @@
         return;
       }
       var p = { pedido: novoPedido(), texto: texto, mencoes: mencoes, falhou: '',
-        resposta: respondendo && { id: respondendo.id, autor: respondendo.autor, minha: respondendo.minha, trecho: respondendo.texto.slice(0, 160), apagada: false } };
+        resposta: respondendo && citacaoLocal(respondendo) };
       respondendo = null;
       faixa('');
       pendentes.push(p);
@@ -610,6 +860,97 @@
       delete est.rascunhos[id];
       ajustarCampo();
       despachar(p);
+    }
+
+    // ---- anexar e gravar
+    function abrirAnexos(abrir) { var c = el('conv-anexos'); c.querySelector('.conv-menu').classList.toggle('hidden', !abrir); el('conv-anexar').setAttribute('aria-expanded', String(!!abrir)); }
+    function enviarArquivos(itens, texto) {
+      itens.forEach(function (a, i) {
+        if (a.classe === 'imagem') a.local = URL.createObjectURL(a.mini || a.blob);
+        var p = { pedido: novoPedido(), texto: i ? '' : texto, mencoes: i ? [] : mencoesDoTexto(texto, podemLer()), falhou: '', arquivo: a, resposta: i ? null : respondendo && citacaoLocal(respondendo) };
+        pendentes.push(p);
+        despachar(p);
+      });
+      respondendo = null;
+      faixa('');
+    }
+    function citacaoLocal(m) { return { id: m.id, autor: m.autor, minha: m.minha, trecho: m.texto.slice(0, 160), apagada: false }; }
+    // mostra o que vai ser enviado, com lugar para a legenda; nada sai do aparelho antes do Enviar
+    function escolher(arquivos) {
+      arquivos = Array.prototype.slice.call(arquivos);
+      if (!arquivos.length || !info || !info.arquivos || info.encerrada) return;
+      erro('');
+      var prontos = [], j = abrirJanela(arquivos.length > 1 ? 'Enviar arquivos' : 'Enviar arquivo', '<ul class="conv-previa"><li>Preparando…</li></ul>' + (arquivos.length > 10 ? '<p class="aviso-tenant">Vão os 10 primeiros.</p>' : '') +
+        '<form><textarea rows="2" maxlength="4000" aria-label="Legenda" placeholder="Legenda (opcional)"></textarea><div class="conv-tarefa-acoes"><button type="submit" class="btn-conexao" disabled>Enviar</button></div></form>');
+      var previa = j.el.querySelector('.conv-previa'), botao = j.el.querySelector('.btn-conexao'), legenda = j.el.querySelector('textarea');
+      arquivos.slice(0, 10).reduce(function (antes, arq) {
+        return antes.then(function () { return prepararArquivo(arq); }).then(function (a) { prontos.push(a); return a; }, function (e) { return { nome: arq.name, erro: / /.test(e.message) ? e.message : 'Não foi possível ler este arquivo.' }; }).then(function (a) {
+          if (!prontos.length && !previa.querySelector('[data-item]')) previa.innerHTML = '';
+          if (previa.firstChild && !previa.firstChild.hasAttribute('data-item')) previa.innerHTML = '';
+          var li = document.createElement('li'), u = a.classe === 'imagem' && URL.createObjectURL(a.mini || a.blob);
+          li.setAttribute('data-item', '');
+          li.innerHTML = (u ? '<img alt="" src="' + u + '">' : '<span class="conv-doc-tipo" aria-hidden="true">' + esc(extensao(a.nome).toUpperCase().slice(0, 4)) + '</span>') + '<span class="conv-doc-corpo"><b>' + esc(a.nome) + '</b><small' + (a.erro ? ' class="conv-falhou"' : '') + '>' + esc(a.erro || tamanhoTexto(a.blob.size)) + '</small></span>';
+          if (u) li.firstChild.onload = function () { URL.revokeObjectURL(u); };
+          previa.appendChild(li);
+        });
+      }, Promise.resolve()).then(function () {
+        botao.disabled = !prontos.length;
+        if (prontos.length > 1) botao.textContent = 'Enviar ' + prontos.length;
+        if (window.matchMedia('(pointer: fine)').matches && legenda.isConnected) legenda.focus();
+      });
+      legenda.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing && window.matchMedia('(pointer: fine)').matches) { ev.preventDefault(); if (!botao.disabled) botao.click(); } });
+      j.el.querySelector('form').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var texto = legenda.value.trim();
+        j.fechar();
+        if (vivo() && info && prontos.length) enviarArquivos(prontos, texto);
+      });
+    }
+    function pintarGravacao() {
+      el('conv-gravando').classList.toggle('hidden', !gravacao);
+      el('conv-linha').classList.toggle('hidden', !!gravacao);
+      if (gravacao) el('conv-gravando-tempo').textContent = minutos((Date.now() - gravacao.inicio) / 1000) + (gravacao.cheia ? ' (limite de 10 minutos)' : '');
+    }
+    function gravar() {
+      if (gravacao) return;
+      erro('');
+      pararSom();
+      var formato = formatoDeGravacao(), botao = el('conv-gravar');
+      botao.disabled = true;
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(function (fluxo) {
+        botao.disabled = false;
+        if (!vivo() || !info || gravacao) { fluxo.getTracks().forEach(function (t) { t.stop(); }); return; }
+        var g = { fluxo: fluxo, pedacos: [], inicio: Date.now(), rec: new MediaRecorder(fluxo, { mimeType: formato, audioBitsPerSecond: 48000 }) };
+        g.rec.addEventListener('dataavailable', function (ev) { if (ev.data && ev.data.size) g.pedacos.push(ev.data); });
+        g.rec.start(1000);
+        gravacao = g;
+        g.timer = setInterval(function () {
+          if ((Date.now() - g.inicio) / 1000 >= MAX_GRAVACAO && !g.cheia) { g.cheia = MAX_GRAVACAO; g.rec.stop(); clearInterval(g.timer); }
+          registrarUso();
+          if (vivo()) pintarGravacao();
+        }, 500);
+        pintarGravacao();
+        el('conv-mandar-audio').focus();
+      }).catch(function (e) {
+        botao.disabled = false;
+        if (vivo()) erro(e.name === 'NotAllowedError' ? 'O microfone está bloqueado. Libere nas permissões do navegador para gravar.' : e.name === 'NotFoundError' ? 'Nenhum microfone encontrado neste aparelho.' : 'Não foi possível gravar agora. Tente de novo.');
+      });
+    }
+    function pararGravacao(enviarDepois) {
+      var g = gravacao;
+      if (!g) return;
+      gravacao = null;
+      clearInterval(g.timer);
+      var segundos = g.cheia || (Date.now() - g.inicio) / 1000;
+      function fim() {
+        g.fluxo.getTracks().forEach(function (t) { t.stop(); });
+        if (!enviarDepois || !vivo() || !info) return;
+        var tipo = (g.rec.mimeType || 'audio/webm').split(';')[0], blob = new Blob(g.pedacos, { type: tipo });
+        if (segundos < 1 || !blob.size) return erro('Gravação muito curta.');
+        enviarArquivos([{ classe: 'audio', blob: blob, nome: 'Áudio ' + dia(Date.now()).replace(/\//g, '-') + ' ' + hora(Date.now()).replace(':', 'h') + '.' + (/mp4/.test(tipo) ? 'm4a' : /ogg/.test(tipo) ? 'ogg' : 'webm'), duracao: Math.round(segundos) }], '');
+      }
+      if (g.rec.state === 'inactive') fim(); else { g.rec.addEventListener('stop', fim, { once: true }); g.rec.stop(); }
+      if (!morta) { pintarGravacao(); }
     }
 
     // ---- mencao com @
@@ -652,7 +993,34 @@
       if (ev.key === 'Enter' && !ev.shiftKey && window.matchMedia('(pointer: fine)').matches) { ev.preventDefault(); enviar(); }
     });
     form.addEventListener('submit', function (ev) { ev.preventDefault(); enviar(); });
-    el('conv-enviar').addEventListener('mousedown', function (ev) { ev.preventDefault(); });      // nao fecha o teclado do celular
+    el('conv-gravar').addEventListener('click', gravar);
+    el('conv-descartar').addEventListener('click', function () { pararGravacao(false); campo.focus(); });
+    el('conv-mandar-audio').addEventListener('click', function () { pararGravacao(true); });
+    el('conv-anexos').addEventListener('click', function (ev) {
+      var b = ev.target.closest('button'), qual = b && b.getAttribute('data-anexo');
+      if (!b) return;
+      var abrir = !qual && b.getAttribute('aria-expanded') !== 'true';
+      api.fecharMenu();
+      abrirAnexos(abrir);
+      if (qual) el('conv-anexos').querySelector('[data-entrada="' + qual + '"]').click();
+    });
+    el('conv-anexos').addEventListener('change', function (ev) { escolher(ev.target.files); ev.target.value = ''; });
+    el('conv-anexos').addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { abrirAnexos(false); el('conv-anexar').focus(); } });
+    // no computador: colar um print ou arrastar o arquivo para a conversa. Texto copiado do Word traz uma imagem junto: vale o texto
+    campo.addEventListener('paste', function (ev) {
+      var d = ev.clipboardData;
+      if (!d || !d.files.length || d.types.indexOf('text/plain') !== -1 || editando || !info || !info.arquivos) return;
+      ev.preventDefault();
+      escolher(d.files);
+    });
+    raiz.firstChild.addEventListener('dragover', function (ev) { if (ev.dataTransfer && ev.dataTransfer.types.indexOf('Files') !== -1) ev.preventDefault(); });
+    raiz.firstChild.addEventListener('drop', function (ev) { if (ev.dataTransfer && ev.dataTransfer.files.length) { ev.preventDefault(); if (!editando) escolher(ev.dataTransfer.files); } });
+    lista.addEventListener('input', function (ev) {
+      var caixa = ev.target.closest('.conv-audio');
+      if (!caixa) return;
+      if (som && som.id === +caixa.getAttribute('data-audio')) { som.audio.currentTime = +ev.target.value; pintarSom(som); } else ev.target.value = 0;
+    });
+    el('conv-enviar-texto').addEventListener('mousedown', function (ev) { ev.preventDefault(); });      // nao fecha o teclado do celular
     el('conv-sugestoes').addEventListener('mousedown', function (ev) { ev.preventDefault(); var li = ev.target.closest('[data-mencao]'); if (li) mencionar(+li.getAttribute('data-mencao')); });
     el('conv-cancelar').addEventListener('click', limparEdicao);
     el('conv-novas').addEventListener('click', function () { if (janela) carregar(); else irAoFim(); });
@@ -666,8 +1034,8 @@
       abrirOpcoes(abrir);
     });
     el('conv-opcoes').addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { abrirOpcoes(false); el('conv-opcoes-botao').focus(); } });
-    function abrirEmojis(abrir) { el('conv-emojis').classList.toggle('hidden', !abrir); el('conv-emoji-botao').setAttribute('aria-expanded', String(!!abrir)); }
-    el('conv-emoji-botao').addEventListener('click', function () { abrirEmojis(el('conv-emojis').classList.contains('hidden')); });
+    function abrirEmojis(abrir) { el('conv-emojis').classList.toggle('hidden', !abrir); el('conv-rostos').setAttribute('aria-expanded', String(!!abrir)); }
+    el('conv-rostos').addEventListener('click', function () { abrirEmojis(el('conv-emojis').classList.contains('hidden')); });
     el('conv-emojis').addEventListener('click', function (ev) {
       var b = ev.target.closest('button');
       if (!b || campo.value.length + b.textContent.length > 4000) return;
@@ -680,16 +1048,40 @@
     if (o.aoVoltar) el('conv-voltar').addEventListener('click', o.aoVoltar);
 
     lista.addEventListener('click', function (ev) {
-      var b = ev.target.closest('button');
+      var b = ev.target.closest('button'), doc = ev.target.closest('[data-doc]');
+      if (doc) {
+        var d = msgs.filter(function (x) { return x.id === +doc.getAttribute('data-doc'); })[0];
+        if (!d || linkVale(d)) return;
+        // link vencido: a aba abre agora, dentro do toque, e recebe o endereco novo em seguida
+        ev.preventDefault();
+        var aba = window.open('', '_blank');
+        if (aba) aba.opener = null;
+        links(d).then(function (a) { doc.href = a.url; if (aba) aba.location.replace(a.url); else erro('Toque de novo para abrir o documento.'); }).catch(function () { if (aba) aba.close(); if (vivo()) erro('Não foi possível abrir o documento. Tente de novo.'); });
+        return;
+      }
       if (!b) return;
       if (b.classList.contains('conv-seguintes')) return carregarSeguintes(b);
       if (b.classList.contains('conv-anteriores')) return carregarAnteriores(b);
       if (b.classList.contains('conv-recarregar')) return carregar();
       var linha = b.closest('.conv-msg'), acao = b.getAttribute('data-acao');
       var p = pendentes.filter(function (x) { return x.pedido === linha.getAttribute('data-pedido'); })[0];
-      if (p) { if (acao === 'reenviar') despachar(p); else { pendentes.splice(pendentes.indexOf(p), 1); repintar(); } return; }
+      if (p) { if (acao === 'reenviar') despachar(p); else if (acao === 'descartar') {
+        p.cancelado = true;
+        if (p.xhr) p.xhr.abort();
+        if (p.arquivo && p.arquivo.local) URL.revokeObjectURL(p.arquivo.local);
+        pendentes.splice(pendentes.indexOf(p), 1);
+        repintar();
+      } return; }
       var m = msgs.filter(function (x) { return x.id === +linha.getAttribute('data-id'); })[0];
       if (!m) return;
+      if (b.hasAttribute('data-foto')) return abrirFoto(m);
+      if (acao === 'tocar') return tocar(m, function (t) { if (vivo()) erro(t); });
+      if (acao === 'velocidade') {
+        velocidade = velocidade === 1 ? 1.5 : velocidade === 1.5 ? 2 : 1;
+        if (som) som.audio.playbackRate = velocidade;
+        lista.querySelectorAll('.conv-velocidade').forEach(function (v) { v.textContent = String(velocidade).replace('.', ',') + 'x'; });
+        return;
+      }
       if (b.hasAttribute('data-citada')) return irPara(+b.getAttribute('data-citada'));
       if (b.classList.contains('conv-mais')) {
         abrirOpcoes(false);
@@ -705,6 +1097,7 @@
       if (acao === 'responder') responder(m);
       else if (acao === 'encaminhar') abrirEncaminhar(m, info);
       else if (acao === 'copiar') navigator.clipboard.writeText(m.texto).catch(function () { if (vivo()) erro('Não foi possível copiar.'); });
+      else if (acao === 'baixar') trazer(m, 'url').then(function (u) { salvar(u, m.arquivo.nome); }).catch(function () { if (vivo()) erro('Não foi possível baixar. Tente de novo.'); });
       else if (acao === 'leram') abrirQuemLeu(quemLeu(m, leituras));
       else if (acao === 'editar') {
         limparEdicao();
@@ -733,10 +1126,10 @@
       id: id, visivel: visivel, buscarNovas: buscarNovas, irPara: irPara, marcarLida: marcarLida,
       tudoLido: function () { return !janela && marcadaAte > 0 && msgs.length > 0 && marcadaAte >= msgs[msgs.length - 1].id; },
       manterNoFim: function () { if (document.activeElement === campo) irAoFim(); },
-      fecharMenu: function () { abrirOpcoes(false); if (menuAberto !== null) { menuAberto = null; repintar(); } },
+      fecharMenu: function () { abrirOpcoes(false); abrirAnexos(false); if (menuAberto !== null) { menuAberto = null; repintar(); } },
       repintar: function () { if (info) repintar(); },
       focarTitulo: function () { el('conv-titulo').focus({ preventScroll: true }); },
-      destruir: function () { morta = true; raiz.innerHTML = ''; }
+      destruir: function () { morta = true; pararGravacao(false); pararSom(); if (vigia) vigia.disconnect(); raiz.innerHTML = ''; }
     };
     ajustarCampo();
     carregar(o.mensagem);
@@ -1035,6 +1428,9 @@
       if (!est) return;
       clearTimeout(est.timer);
       if (est.conversa) est.conversa.destruir();
+      Object.keys(est.pendentes).forEach(function (k) { est.pendentes[k].forEach(function (p) { p.cancelado = true; if (p.xhr) p.xhr.abort(); if (p.arquivo && p.arquivo.local) URL.revokeObjectURL(p.arquivo.local); }); });
+      Object.keys(est.fotos).forEach(function (k) { soltar(est, k); });
+      document.querySelectorAll('.conv-visor, .modal-overlay:has(.conv-janela)').forEach(function (el) { el.remove(); });
       limparNotificacoes();
       document.querySelectorAll('#conversas-raiz, #procficha-conversa').forEach(function (el) { el.innerHTML = ''; });
       document.documentElement.classList.remove('conversa-tela-cheia');

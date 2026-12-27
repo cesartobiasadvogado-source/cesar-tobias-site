@@ -9,7 +9,7 @@ const ler = n => fs.readFileSync(path.join(raiz, n), 'utf8').replace(/\r\n/g, '\
 const fonte = ler('conversas.js');
 const trecho = n => { const a = fonte.indexOf('// ' + n + ':inicio'), b = fonte.indexOf('// ' + n + ':fim'); assert(a > 0 && b > a, n); return fonte.slice(a, b); };
 const { intervalo, RITMO } = new Function(trecho('RITMO') + 'return { intervalo, RITMO };')();
-const { esc, textoHtml, mencoesDoTexto, quemLeu } = new Function(trecho('TEXTO') + 'return { esc, textoHtml, mencoesDoTexto, quemLeu };')();
+const { esc, textoHtml, mencoesDoTexto, quemLeu, classeDe, tamanhoTexto, minutos, medidaFoto } = new Function(trecho('TEXTO') + 'return { esc, textoHtml, mencoesDoTexto, quemLeu, classeDe, tamanhoTexto, minutos, medidaFoto };')();
 
 let falhas = 0;
 async function t(nome, fn) { try { await fn(); console.log('ok  ' + nome); } catch (e) { falhas++; console.log('FALHA ' + nome + ': ' + e.message); } }
@@ -175,7 +175,25 @@ function criar(guardado) {
       assert(!chamadas[3].url.includes('bbb'), 'o termo da busca nao pode ir no endereco');
       await chamar({ op: 'reagir', mensagem_id: 4, emoji: '❤️' });
       assert.deepStrictEqual(chamadas[4].corpo, { op: 'reagir', mensagem_id: 4, emoji: '❤️' });
+      await chamar({ op: 'preparar_arquivo', conversa_id: 3, arquivo: { nome: 'n'.repeat(900), tamanho: 5, tamanho_mini: '9', envio: 7, chave: 'arquivos/outro/x', conteudo: 'aaaa' } });
+      assert.deepStrictEqual(chamadas[5].corpo.arquivo, { nome: 'n'.repeat(300), tamanho: 5 });
+      assert(!chamadas[5].url.includes('nnn'), 'o nome do arquivo nao pode ir no endereco');
     } finally { globalThis.fetch = fetchReal; }
+  });
+
+  await t('arquivos: tipo pela extensao, tamanho, tempo e medida da foto', () => {
+    assert.deepStrictEqual(['a.PDF', 'b.jpeg', 'c.m4a', 'd.exe', 'e.html', 'f.svg', 'g.mp4', 'pdf', ''].map(classeDe), ['documento', 'imagem', 'audio', null, null, null, null, null, null]);
+    assert.deepStrictEqual([500, 2048, 1572864].map(tamanhoTexto), ['500 bytes', '2 KB', '1,5 MB']);
+    assert.deepStrictEqual([0, 72.9, 600].map(minutos), ['0:00', '1:12', '10:00']);
+    assert.strictEqual(medidaFoto(4000, 3000).largura, 260);
+    assert.strictEqual(medidaFoto(300, 2400).largura, 90);
+    assert.strictEqual(medidaFoto(undefined, undefined).largura, 260);
+  });
+
+  await t('arquivos: nada fica guardado no navegador, e sair do painel solta as fotos', () => {
+    assert(!/(local|session)Storage\.setItem\([^)]*(foto|arquivo)/i.test(fonte) && !/caches\.|indexedDB/.test(fonte));
+    const sair = fonte.slice(fonte.indexOf('encerrar: function'));
+    assert(/soltar\(est, k\)/.test(sair) && /xhr\.abort/.test(sair) && /conv-visor/.test(sair));
   });
 
   await t('todas as paginas do painel: menu e icone nascem escondidos e os arquivos sao carregados', () => {
