@@ -1028,7 +1028,9 @@ t('Turmas Recursais PA/AP: moram no banco do TRF1, data do julgamento, turma por
     assert.strictEqual(a.sigla, 'TR PA/AP');
     assert.strictEqual(a.id, 'TRPAAP:' + linha.id_fonte);
     assert.strictEqual(a.relator, 'José Airton de Aguiar Portela');
-    assert.strictEqual(a.link, null, 'o link do CJF e so a pagina geral do PJe');
+    assert.strictEqual(a.link, 'https://jurisprudencia.cjf.jus.br/?documento=' + linha.id_fonte, 'abre o acordao no CJF pelo id, nao a pagina geral do PJe');
+    assert.strictEqual(a.link_nome, 'Abrir inteiro teor no CJF');
+    assert.strictEqual(interno.montarAcordao(Object.assign({}, linha, { id_fonte: 'x" onclick=1' })).link, null, 'id estranho nao vira link');
 
     interno.limparCache();
     const c2 = falsoFetch({ sessao: 400, linhas: [] });
