@@ -25,6 +25,17 @@
   function fmtMes(m) { var p = /^(\d{4})-(\d{2})$/.exec(String(m || '')); return p ? MESES[parseInt(p[2], 10) - 1] + '/' + p[1].slice(2) : String(m || ''); }
   function dataOk(v) { return /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : ''; }
   function pctTexto(v) { return v == null ? '' : v + '%'; }
+  // Dias -> texto curto: "45 dias", "7 meses", "1 ano e 3 meses".
+  function fmtTempo(dias) {
+    if (dias == null || !isFinite(dias)) return '';
+    if (dias < 60) return Math.round(dias) + ' dias';
+    var meses = Math.round(dias / 30.44);
+    if (meses < 12) return meses + ' meses';
+    var anos = Math.floor(meses / 12);
+    var resto = meses % 12;
+    return anos + (anos === 1 ? ' ano' : ' anos') + (resto ? ' e ' + resto + (resto === 1 ? ' mês' : ' meses') : '');
+  }
+  function tempoCelula(t) { return t && t.n ? '<span title="Metade das sentenças saiu em até este tempo (' + fmtNumero(t.n) + ' com data de entrada)">' + esc(fmtTempo(t.mediana)) + '</span>' : '—'; }
 
   // Base de sentencas da aba Jurisprudencia para cada tribunal (o "Ver sentenças" abre a pesquisa ja filtrada).
   var BASE_SENTENCAS = { TJAPS: 'sent_tjap', TRT8S: 'sent_trt8', TRF1S: 'sent_trf1' };
@@ -35,7 +46,7 @@
   var MAX_COMPARAR = 3;
   var CHAVE_TRIBUNAL = 'jurimetria_tribunal';
 
-  var estado = { tribunal: '', q: '', de: '', ate: '', orgao: '', dados: null, comparar: [], carregando: false, pedido: 0 };
+  var estado = { tribunal: '', q: '', de: '', ate: '', orgao: '', assunto: '', dados: null, comparar: [], carregando: false, pedido: 0 };
   var raiz = null;
 
   function htmlBase() {
@@ -47,6 +58,7 @@
               '<label class="jm-campo-rotulo">Onde<select id="jm-tribunal" class="jm-select"></select></label>' +
               '<label class="jm-campo-rotulo jm-campo-tema">Tema (palavras no texto da sentença)' +
                 '<input id="jm-q" type="search" class="juris-campo" maxlength="200" placeholder="Ex.: benefício assistencial, consignado, horas extras"></label>' +
+              '<label class="jm-campo-rotulo" id="jm-assunto-rotulo" hidden>Assunto (CNJ)<select id="jm-assunto" class="jm-select"></select></label>' +
               '<label class="jm-campo-rotulo">De<input id="jm-de" type="date" class="jm-data"></label>' +
               '<label class="jm-campo-rotulo">Até<input id="jm-ate" type="date" class="jm-data"></label>' +
               '<button type="submit" class="juris-botao jm-calcular">Calcular</button>' +
@@ -55,7 +67,8 @@
           '</form>' +
           '<p class="jm-nota">Estimativa feita com as sentenças de 1º grau do Amapá publicadas no DJEN desde jan/2026. ' +
             'O resultado de cada sentença é lido por regra de texto, e o tema é procurado no texto inteiro (a palavra pode estar só citada). ' +
-            'Procedência = procedentes e parcialmente procedentes entre as sentenças de mérito. Com menos de 20 sentenças de mérito, a taxa não aparece.</p>' +
+            'Procedência = procedentes e parcialmente procedentes entre as sentenças de mérito. Com menos de 20 sentenças de mérito, a taxa não aparece. ' +
+            'Tempo até a sentença e assunto vêm do DataJud do CNJ (data de entrada do processo e assunto cadastrado pelo tribunal).</p>' +
         '</div>' +
         '<div id="jm-resultado" aria-live="polite"></div>' +
       '</div>';
@@ -98,8 +111,18 @@
       ? '<div class="jm-numero">—</div><div class="jm-sub">Poucas sentenças de mérito (' + fmtNumero(r.merito) + ') para calcular.</div>'
       : '<div class="jm-numero">' + r.pct + '%</div>' +
         '<div class="jm-sub">' + fmtNumero(r.ganho) + ' de ' + fmtNumero(r.merito) + ' sentenças de mérito · margem de ' + r.ic[0] + '% a ' + r.ic[1] + '%</div>';
-    return '<div class="jm-resumo">' +
-      '<div class="panel jm-card jm-card-destaque"><div class="jm-card-rotulo">Procedência (total ou parcial)</div>' + taxa + '</div>' +
+    var cardTempo = '';
+    if (d.datajud) {
+      var t = d.tempo;
+      cardTempo = '<div class="panel jm-card"><div class="jm-card-rotulo">Tempo até a sentença</div>' +
+        (t && t.n
+          ? '<div class="jm-numero">' + esc(fmtTempo(t.mediana)) + '</div><div class="jm-sub">Metade saiu em até esse tempo. A do meio, entre ' +
+            esc(fmtTempo(t.p25)) + ' e ' + esc(fmtTempo(t.p75)) + ' (' + fmtNumero(t.n) + ' sentenças com data de entrada).</div>'
+          : '<div class="jm-numero">—</div><div class="jm-sub">Sem a data de entrada destes processos no CNJ ainda.</div>') +
+        '</div>';
+    }
+    return '<div class="jm-resumo' + (cardTempo ? ' jm-com-tempo' : '') + '">' +
+      '<div class="panel jm-card jm-card-destaque"><div class="jm-card-rotulo">Procedência (total ou parcial)</div>' + taxa + '</div>' + cardTempo +
       '<div class="panel jm-card"><div class="jm-card-rotulo">Sentenças encontradas</div><div class="jm-numero">' + fmtNumero(r.total) + '</div>' +
         '<div class="jm-sub">' + (d.periodo ? 'de ' + fmtMes(d.periodo.de) + ' a ' + fmtMes(d.periodo.ate) : '') + '</div></div>' +
       '<div class="panel jm-card"><div class="jm-card-rotulo">Acordo ou desistência</div><div class="jm-numero">' + pctTexto(r.pct_acordo) + '</div>' +
@@ -122,8 +145,12 @@
         '<span class="jm-dist-n">' + fmtNumero(n) + ' <span class="jm-dist-pct">(' + pct + '%)</span></span>' +
       '</li>';
     }).join('');
+    var conf = d.tempo && d.tempo.pct_confere != null
+      ? '<p class="jm-rodape">Conferência com o CNJ: o resultado lido no texto bate com o andamento que o tribunal mandou ao CNJ em ' +
+        d.tempo.pct_confere + '% de ' + fmtNumero(d.tempo.conferidas) + ' sentenças de mérito que têm os dois.</p>'
+      : '';
     return '<div class="panel jm-bloco"><h3 class="jm-titulo">Como terminaram</h3><ul class="jm-dist">' + linhas + '</ul>' +
-      '<p class="jm-rodape">Clique num resultado para ler as sentenças.</p></div>';
+      '<p class="jm-rodape">Clique num resultado para ler as sentenças.</p>' + conf + '</div>';
   }
 
   function linhaRanking(m, i, tipo) {
@@ -148,6 +175,7 @@
       '<td class="jm-num">' + fmtNumero(m.total) + '</td>' +
       '<td class="jm-num">' + pctTexto(m.pct_acordo) + '</td>' +
       '<td class="jm-num">' + pctTexto(m.pct_extinto) + '</td>' +
+      (estado.dados.datajud ? '<td class="jm-num">' + tempoCelula(m.tempo) + '</td>' : '') +
       '<td><a class="jm-ver" href="' + esc(link) + '">Ver sentenças</a></td>' +
     '</tr>';
   }
@@ -157,7 +185,9 @@
       '<thead><tr>' + (tipo === 'vara' ? '<th scope="col" class="jm-col-marcar"><span class="jm-so-leitor">Comparar</span></th>' : '') +
         '<th scope="col">' + (tipo === 'vara' ? 'Vara' : 'Juiz(a)') + '</th>' +
         '<th scope="col">Procedência</th><th scope="col" class="jm-num">Mérito</th><th scope="col" class="jm-num">Total</th>' +
-        '<th scope="col" class="jm-num">Acordo</th><th scope="col" class="jm-num">Extinto</th><th scope="col"><span class="jm-so-leitor">Sentenças</span></th>' +
+        '<th scope="col" class="jm-num">Acordo</th><th scope="col" class="jm-num">Extinto</th>' +
+        (estado.dados && estado.dados.datajud ? '<th scope="col" class="jm-num" title="Metade das sentenças saiu em até este tempo, contado da entrada do processo">Tempo</th>' : '') +
+        '<th scope="col"><span class="jm-so-leitor">Sentenças</span></th>' +
       '</tr></thead><tbody>' + lista.map(function (m, i) { return linhaRanking(m, i, tipo); }).join('') + '</tbody></table></div>';
   }
 
@@ -204,6 +234,7 @@
       ['Acordo ou desistência', function (v) { return pctTexto(v.pct_acordo); }],
       ['Extintas sem mérito', function (v) { return pctTexto(v.pct_extinto); }],
     ];
+    if (d.datajud) linhas.push(['Tempo até a sentença (metade em até)', function (v) { return tempoCelula(v.tempo); }]);
     return '<div class="panel jm-bloco jm-comparar"><h3 class="jm-titulo">Comparação</h3><div class="jm-tabela-rolagem"><table class="jm-tabela">' +
       '<thead><tr><th scope="col"><span class="jm-so-leitor">Medida</span></th>' + escolhidas.map(function (v) { return '<th scope="col">' + esc(v.nome) + '</th>'; }).join('') + '</tr></thead>' +
       '<tbody>' + linhas.map(function (l) {
@@ -231,6 +262,24 @@
     caixa.innerHTML = 'Só a vara: <strong>' + esc(estado.orgao) + '</strong> <button type="button" class="juris-limpar" id="jm-todas-varas">Voltar para todas as varas</button>';
   }
 
+  // Assuntos do CNJ que aparecem nas sentencas do filtro atual. So com os dados do DataJud.
+  function preencherAssuntos(d) {
+    var rotulo = raiz.querySelector('#jm-assunto-rotulo');
+    var sel = raiz.querySelector('#jm-assunto');
+    var lista = (d && d.datajud && d.assuntos) || [];
+    if (!lista.length) { rotulo.hidden = true; sel.innerHTML = ''; return; }
+    rotulo.hidden = false;
+    var atual = estado.assunto;
+    var temAtual = !atual || lista.some(function (a) { return String(a.codigo) === String(atual); });
+    sel.innerHTML = '<option value="">Todos</option>' +
+      (temAtual ? '' : '<option value="' + esc(atual) + '" selected>Assunto ' + esc(atual) + '</option>') +
+      lista.map(function (a) {
+        return '<option value="' + esc(a.codigo) + '"' + (String(a.codigo) === String(atual) ? ' selected' : '') + '>' +
+          esc(a.nome) + ' (' + fmtNumero(a.total) + ')</option>';
+      }).join('');
+    sel.value = atual || '';
+  }
+
   function preencherTribunais(disponiveis) {
     var sel = raiz.querySelector('#jm-tribunal');
     sel.innerHTML = (disponiveis || []).map(function (t) {
@@ -242,7 +291,7 @@
   function guardarNoEndereco() {
     try {
       var url = new URL(window.location.href);
-      ['tribunal', 'q', 'de', 'ate', 'orgao'].forEach(function (k) { if (estado[k]) url.searchParams.set(k, estado[k]); else url.searchParams.delete(k); });
+      ['tribunal', 'q', 'de', 'ate', 'orgao', 'assunto'].forEach(function (k) { if (estado[k]) url.searchParams.set(k, estado[k]); else url.searchParams.delete(k); });
       window.history.replaceState(null, '', url.toString());
     } catch (e) { /* navegador antigo: so nao guarda */ }
   }
@@ -254,6 +303,7 @@
     estado.de = dataOk(p.get('de'));
     estado.ate = dataOk(p.get('ate'));
     estado.orgao = (p.get('orgao') || '').slice(0, 120);
+    estado.assunto = /^\d{1,6}$/.test(p.get('assunto') || '') ? p.get('assunto') : '';
   }
 
   function calcular() {
@@ -262,7 +312,7 @@
     alvo.innerHTML = '<div class="panel jm-bloco"><p class="jm-vazio">Calculando…</p></div>';
     guardarNoEndereco();
     mostrarVaraEscolhida();
-    return apiGet({ acao: 'jurimetria', tribunal: estado.tribunal, q: estado.q, de: estado.de, ate: estado.ate, orgao: estado.orgao })
+    return apiGet({ acao: 'jurimetria', tribunal: estado.tribunal, q: estado.q, de: estado.de, ate: estado.ate, orgao: estado.orgao, assunto: estado.assunto })
       .then(function (d) {
         if (pedido !== estado.pedido) return;
         // Tribunal pedido nao esta ligado (ou nenhum foi escolhido): usa o primeiro disponivel.
@@ -272,7 +322,10 @@
           return calcular();
         }
         estado.dados = d;
+        // Sem os dados do CNJ o servidor ignora o assunto: a tela tambem esquece.
+        if (!d.datajud || d.assunto == null) estado.assunto = '';
         preencherTribunais(d.disponiveis);
+        preencherAssuntos(d);
         var nomes = (d.por_vara || []).map(function (v) { return v.nome; });
         estado.comparar = estado.comparar.filter(function (n) { return nomes.indexOf(n) !== -1; });
         mostrar();
@@ -290,6 +343,8 @@
       estado.q = String(raiz.querySelector('#jm-q').value || '').trim().slice(0, 200);
       estado.de = dataOk(raiz.querySelector('#jm-de').value);
       estado.ate = dataOk(raiz.querySelector('#jm-ate').value);
+      var assunto = raiz.querySelector('#jm-assunto').value;
+      estado.assunto = /^\d{1,6}$/.test(assunto || '') ? assunto : '';
       try { localStorage.setItem(CHAVE_TRIBUNAL, estado.tribunal); } catch (e) { /* sem localStorage */ }
       calcular();
     });
@@ -297,9 +352,12 @@
       // Cada tribunal tem as suas varas: trocar de tribunal volta para todas e limpa a comparacao.
       estado.tribunal = ev.target.value;
       estado.orgao = '';
+      estado.assunto = '';
+      raiz.querySelector('#jm-assunto').value = '';
       estado.comparar = [];
       raiz.querySelector('#jm-form').requestSubmit();
     });
+    raiz.querySelector('#jm-assunto').addEventListener('change', function () { raiz.querySelector('#jm-form').requestSubmit(); });
     raiz.addEventListener('click', function (ev) {
       var alvo = ev.target;
       var vara = alvo.closest && alvo.closest('[data-vara]');
@@ -336,5 +394,5 @@
     calcular();
   }
 
-  window.JurimetriaUI = { montar: montar, _interno: { estado: estado, barraTaxa: barraTaxa, linkSentencas: linkSentencas, fmtMes: fmtMes, mostrar: mostrar, _raiz: function (r) { raiz = r; } } };
+  window.JurimetriaUI = { montar: montar, _interno: { estado: estado, fmtTempo: fmtTempo, barraTaxa: barraTaxa, linkSentencas: linkSentencas, fmtMes: fmtMes, mostrar: mostrar, _raiz: function (r) { raiz = r; } } };
 })();

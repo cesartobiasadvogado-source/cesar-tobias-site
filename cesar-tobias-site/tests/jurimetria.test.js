@@ -11,11 +11,21 @@ delete process.env.JURIS_LEITURA_URL_TRT8S;
 const CAMPOS = ['sem_mes', 'orgao', 'juiz', 'mes', 'resultado', 'n'];
 let linhasBanco = [];
 const pedidosBanco = [];
+let datajudOk = false;
+let linhasTempo = [];
+let linhasAssuntos = [];
+function resposta(campos, linhas) {
+  return { ok: true, status: 200, json: async () => ({ fields: campos.map((name) => ({ name })), rows: linhas.map((l) => campos.map((c) => l[c])) }) };
+}
 global.fetch = async (url, opcoes) => {
   const corpo = JSON.parse(opcoes.body);
   pedidosBanco.push({ url, conexao: opcoes.headers['Neon-Connection-String'], query: corpo.query, params: corpo.params });
-  return { ok: true, status: 200, json: async () => ({ fields: CAMPOS.map((name) => ({ name })), rows: linhasBanco.map((l) => CAMPOS.map((c) => l[c])) }) };
+  if (/to_regclass/.test(corpo.query)) return resposta(['ok'], [{ ok: datajudOk ? 't' : 'f' }]);
+  if (/percentile_cont/.test(corpo.query)) return resposta(['g_orgao', 'g_juiz', 'orgao', 'juiz', 'n_tempo', 'mediana', 'p25', 'p75', 'n_datajud', 'n', 'n_conf', 'n_iguais'], linhasTempo);
+  if (/assunto_codigo AS codigo/.test(corpo.query)) return resposta(['codigo', 'nome', 'n'], linhasAssuntos);
+  return resposta(CAMPOS, linhasBanco);
 };
+const principais = () => pedidosBanco.filter((p) => /GROUPING SETS \(\(f\.orgao, f\.juiz, f\.resultado\)/.test(p.query));
 const api = require(path.join(dir, 'api', 'jurisprudencia.js'))._interno;
 
 function vara(orgao, juiz, resultado, n) { return { sem_mes: '1', orgao, juiz, mes: null, resultado, n: String(n) }; }
@@ -46,7 +56,9 @@ function mes(m, resultado, n) { return { sem_mes: '0', orgao: null, juiz: null, 
     mes('2026-02', 'parcialmente_procedente', 10), mes('2026-02', 'improcedente', 21), mes('2026-02', 'homologado', 4), mes('2026-02', 'extinto', 1),
   ];
   const d = await api.jurimetria({ tribunal: 'TRF1S', q: 'benefício assistencial', de: '2026-01-01', ate: 'xx' });
-  const sql = pedidosBanco[0];
+  const sql = principais()[0];
+  assert.strictEqual(d.datajud, false, 'sem a tabela do DataJud');
+  assert.strictEqual(d.tempo, null);
   assert.ok(/ep-sentencas/.test(sql.conexao), 'TRF1S le o banco das sentencas');
   assert.ok(/GROUPING SETS/.test(sql.query) && /a\.tribunal = \$1/.test(sql.query) && sql.params[0] === 'TRF1S');
   assert.ok(/acordao_busca/.test(sql.query) && sql.params.indexOf('benefício') !== -1, 'tema pela mesma busca da aba (com sinonimos)');
@@ -75,7 +87,41 @@ function mes(m, resultado, n) { return { sem_mes: '0', orgao: null, juiz: null, 
 
   // Mesmo pedido de novo: vem do cache, sem ir ao banco.
   await api.jurimetria({ tribunal: 'TRF1S', q: 'benefício assistencial', de: '2026-01-01' });
-  assert.strictEqual(pedidosBanco.length, 1);
+  assert.strictEqual(principais().length, 1);
+  api.limparJurimetria();
+
+  // --- 2a etapa: com a tabela do DataJud, tempo ate a sentenca, assunto do CNJ e conferencia do resultado ---
+  datajudOk = true;
+  api.limparDatajud();
+  linhasTempo = [
+    { g_orgao: '1', g_juiz: '1', orgao: null, juiz: null, n_tempo: '120', mediana: '210.5', p25: '120', p75: '400', n_datajud: '128', n: '135', n_conf: '100', n_iguais: '93' },
+    { g_orgao: '0', g_juiz: '1', orgao: '5ª JEF', juiz: null, n_tempo: '95', mediana: '180', p25: '100', p75: '300', n_datajud: '98', n: '100', n_conf: '0', n_iguais: '0' },
+    { g_orgao: '1', g_juiz: '0', orgao: null, juiz: 'Alex Lamy de Gouvêa', n_tempo: '55', mediana: '175', p25: '90', p75: '280', n_datajud: '60', n: '60', n_conf: '0', n_iguais: '0' },
+    { g_orgao: '1', g_juiz: '0', orgao: null, juiz: 'ALEX LAMY DE GOUVEA', n_tempo: '9', mediana: '500', p25: '1', p75: '900', n_datajud: '9', n: '10', n_conf: '0', n_iguais: '0' },
+  ];
+  linhasAssuntos = [{ codigo: '11946', nome: 'Benefício Assistencial (Art. 203,V CF/88)', n: '90' }, { codigo: '6114', nome: 'Aposentadoria por Incapacidade Permanente', n: '12' }];
+  const antes = pedidosBanco.length;
+  const d2 = await api.jurimetria({ tribunal: 'TRF1S', q: 'benefício assistencial', assunto: '11946' });
+  const novos = pedidosBanco.slice(antes);
+  const principal2 = novos.find((p) => /GROUPING SETS \(\(f\.orgao, f\.juiz, f\.resultado\)/.test(p.query));
+  assert.ok(/processo_datajud d2/.test(principal2.query) && principal2.params.indexOf(11946) !== -1, 'filtro de assunto do CNJ');
+  const pedAssuntos = novos.find((p) => /assunto_codigo AS codigo/.test(p.query));
+  assert.ok(pedAssuntos.params.indexOf(11946) === -1, 'a lista de assuntos nao usa o proprio filtro de assunto');
+  assert.strictEqual(d2.datajud, true);
+  assert.strictEqual(d2.assunto, 11946);
+  assert.deepStrictEqual(d2.tempo, { n: 120, mediana: 211, p25: 120, p75: 400, com_datajud: 128, total: 135, conferidas: 100, pct_confere: 93 });
+  assert.strictEqual(d2.assuntos[0].codigo, 11946);
+  assert.strictEqual(d2.por_vara.find((v) => v.nome === '5ª JEF').tempo.mediana, 180);
+  assert.strictEqual(d2.por_juiz.find((j) => /Alex/.test(j.nome)).tempo.mediana, 175, 'grafia com mais medidas');
+  // Assunto invalido e ignorado; sem a tabela, o assunto tambem e ignorado.
+  const d3 = await api.jurimetria({ tribunal: 'TRF1S', assunto: '1; drop' });
+  assert.strictEqual(d3.assunto, null);
+  datajudOk = false;
+  api.limparDatajud();
+  api.limparJurimetria();
+  const d4 = await api.jurimetria({ tribunal: 'TRF1S', assunto: '11946' });
+  assert.strictEqual(d4.assunto, null);
+  assert.strictEqual(d4.datajud, false);
   api.limparJurimetria();
 
   // --- tela ---
@@ -90,10 +136,11 @@ function mes(m, resultado, n) { return { sem_mes: '0', orgao: null, juiz: null, 
   const raiz = { set innerHTML(h) { (h.match(/id="([^"]+)"/g) || []).forEach((m) => { const id = m.slice(4, -1); els[id] = el(id); }); },
     querySelector: (s) => els[s.replace('#', '')] || null, addEventListener: (t, f) => { (ouvintesRaiz[t] = ouvintesRaiz[t] || []).push(f); } };
   const pedidosTela = [];
+  let respostaTela = null;
   let href = 'https://painel.exemplo/painel-jurimetria.html?tribunal=TRF1S&q=bpc';
   const ctx = { window: { location: { get search() { return new URL(href).search; }, get href() { return href; } }, history: { replaceState: (a, b, u) => { href = u; } } },
     URL, URLSearchParams, setTimeout, console, sessionStorage: { getItem: () => 'tok' }, localStorage: { getItem: () => null, setItem() {} },
-    fetch: async (u) => { const q = new URL(u, 'https://x').searchParams; pedidosTela.push(Object.fromEntries(q)); return { ok: true, status: 200, json: async () => d }; } };
+    fetch: async (u) => { const q = new URL(u, 'https://x').searchParams; pedidosTela.push(Object.fromEntries(q)); return { ok: true, status: 200, json: async () => respostaTela || d }; } };
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(dir, 'jurimetria-ui.js'), 'utf8'), ctx);
   const ui = ctx.window.JurimetriaUI;
@@ -125,6 +172,24 @@ function mes(m, resultado, n) { return { sem_mes: '0', orgao: null, juiz: null, 
   assert.strictEqual(pedidosTela[pedidosTela.length - 1].orgao, '5ª JEF');
   assert.ok(/orgao=5%C2%AA\+JEF|orgao=5%C2%AA%20JEF/.test(href), 'vara escolhida vai para o endereco');
   assert.strictEqual(ui._interno.fmtMes('2026-02'), 'fev/26');
+  assert.ok(!els['jm-resultado'].innerHTML.includes('Tempo até a sentença'), 'sem DataJud, sem card de tempo');
+  assert.strictEqual(els['jm-assunto-rotulo'].hidden, true, 'sem DataJud, sem filtro de assunto');
+  // Com os dados do DataJud: card de tempo, coluna Tempo, filtro de assunto e conferencia.
+  assert.strictEqual(ui._interno.fmtTempo(45), '45 dias');
+  assert.strictEqual(ui._interno.fmtTempo(211), '7 meses');
+  assert.strictEqual(ui._interno.fmtTempo(400), '1 ano e 1 mês');
+  respostaTela = Object.assign({}, d2, { orgao: null });
+  els['jm-assunto'].value = '11946';
+  els['jm-form'].requestSubmit();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.strictEqual(pedidosTela[pedidosTela.length - 1].assunto, '11946', 'assunto vai no pedido');
+  html = els['jm-resultado'].innerHTML;
+  assert.ok(/Tempo até a sentença/.test(html) && /7 meses/.test(html) && /entre 4 meses e 1 ano e 1 mês/.test(html), 'card de tempo');
+  assert.ok(/>Tempo<\/th>/.test(html) && /6 meses/.test(html), 'coluna de tempo por vara (180 dias)');
+  assert.ok(/93% de 100 sentenças de mérito/.test(html), 'conferencia com o CNJ');
+  assert.strictEqual(els['jm-assunto-rotulo'].hidden, false);
+  assert.ok(/Benefício Assistencial \(Art\. 203,V CF\/88\) \(90\)/.test(els['jm-assunto'].innerHTML));
+  assert.ok(/assunto=11946/.test(href), 'assunto vai para o endereco');
 
   // Pagina e menu.
   const pagina = fs.readFileSync(path.join(dir, 'painel-jurimetria.html'), 'utf8');
