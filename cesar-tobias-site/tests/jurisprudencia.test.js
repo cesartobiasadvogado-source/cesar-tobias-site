@@ -652,7 +652,7 @@ t('busca unica: uma ida ao banco, mesmas condicoes de cada base, contagem por tr
   const { query, params } = c.neon[0].corpo;
   // duas partes: precedentes + acordaos dos quatro tribunais numa consulta agrupada (o banco usa o indice de busca)
   assert.strictEqual(query.split(' UNION ALL ').length, 2);
-  assert.ok(params.indexOf('{STJ,TJAP,TNU,TRT8,TRF1}') !== -1);
+  assert.ok(params.indexOf('{STJ,TJAP,TNU,TRT8,TRF1,TRPAAP}') !== -1);
   assert.ok(query.indexOf("!~* '^cancelad'") !== -1, 'cancelados fora, como na lista');
   // tribunal/tipo dos precedentes, orgao e relator dos acordaos nao entram na contagem
   assert.ok(params.indexOf('SUM') === -1 && params.indexOf('TERCEIRA TURMA') === -1 && params.indexOf('NANCY ANDRIGHI') === -1);
@@ -666,7 +666,7 @@ t('busca unica: uma ida ao banco, mesmas condicoes de cada base, contagem por tr
   assert.strictEqual(d.de, '2026-01-01');
   assert.strictEqual(d.precedentes.total, 42);
   assert.deepStrictEqual(d.precedentes.tribunais.map((x) => x.nome + ':' + x.total), ['STF:5', 'STJ:36', 'TRT8:1']);
-  assert.deepStrictEqual(d.acordaos.map((x) => x.tribunal + ':' + x.total), ['STJ:2230', 'TJAP:1651', 'TNU:0', 'TRT8:0', 'TRF1:0']);
+  assert.deepStrictEqual(d.acordaos.map((x) => x.tribunal + ':' + x.total), ['STJ:2230', 'TJAP:1651', 'TNU:0', 'TRT8:0', 'TRF1:0', 'TRPAAP:0']);
   assert.strictEqual(d.total, 42 + 2230 + 1651);
 });
 
@@ -677,13 +677,13 @@ t('busca unica: numero de tema vai para o numero do precedente e o tema do STJ; 
   await handler(req({ acao: 'contagem', q: 'Tema 1474' }), r);
   let q = c.neon[0].corpo.query;
   assert.ok(q.indexOf('p.numero =') !== -1 && q.indexOf('a.tema =') !== -1);
-  assert.ok(c.neon[0].corpo.params.indexOf('{TJAP,TNU,TRT8,TRF1}') !== -1, 'TJAP, TNU, TRT8 e TRF1 seguem por palavras, juntos');
+  assert.ok(c.neon[0].corpo.params.indexOf('{TJAP,TNU,TRT8,TRF1,TRPAAP}') !== -1, 'TJAP, TNU, TRT8, TRF1 e TR PA/AP seguem por palavras, juntos');
   interno.limparCache();
   c = falsoFetch({ linhas: [] });
   r = res();
   await handler(req({ acao: 'contagem', q: '6000001-00.2026.8.03.0001' }), r);
   q = c.neon[0].corpo.query;
-  assert.strictEqual(q.split('a.numero_processo = ').length - 1, 4, 'TJAP, TNU, TRT8 e TRF1 pelo CNJ (no STJ, como na lista, vira pesquisa por palavras)');
+  assert.strictEqual(q.split('a.numero_processo = ').length - 1, 5, 'TJAP, TNU, TRT8, TRF1 e TR PA/AP pelo CNJ (no STJ, como na lista, vira pesquisa por palavras)');
   assert.ok(c.neon[0].corpo.params.indexOf('6000001-00.2026.8.03.0001') !== -1);
 });
 
@@ -976,7 +976,7 @@ t('banco proprio do TRF1 (junto com o do TRT8): uma consulta por banco na contag
     assert.strictEqual(r.codigo, 200, JSON.stringify(r.corpo));
     assert.strictEqual(c.neon.length, 3);
     const doTrf1 = c.neon.find((n) => banco(n) === URL_TRF1);
-    assert(doTrf1 && doTrf1.corpo.params.indexOf('{TRF1}') !== -1, JSON.stringify(doTrf1 && doTrf1.corpo.params));
+    assert(doTrf1 && doTrf1.corpo.params.indexOf('{TRF1,TRPAAP}') !== -1, 'as Turmas Recursais PA/AP moram no banco do TRF1: ' + JSON.stringify(doTrf1 && doTrf1.corpo.params));
     assert(!doTrf1.corpo.query.includes('FROM precedente'));
 
     interno.limparCache();
@@ -995,6 +995,54 @@ t('banco proprio do TRF1 (junto com o do TRT8): uma consulta por banco na contag
     assert(daOpcaoTrf1.corpo.query.includes("'trf1_djen_acordaos'"));
   } finally {
     delete process.env.JURIS_LEITURA_URL_TRT8;
+    delete process.env.JURIS_LEITURA_URL_TRF1;
+    interno.limparCache();
+  }
+});
+
+t('Turmas Recursais PA/AP: moram no banco do TRF1, data do julgamento, turma por lista, sigla, relator legivel e sem link', async () => {
+  const URL_TRF1 = 'postgresql://leitor_juris:senha@ep-trf1-1-pooler.c-3.us-east-2.aws.neon.tech/jurisprudencia?sslmode=require';
+  const banco = (n) => n.opc.headers['Neon-Connection-String'];
+  assert.strictEqual(interno.urlDoTribunal('TRPAAP'), process.env.JURIS_LEITURA_URL, 'sem o banco do TRF1, fica no principal');
+  process.env.JURIS_LEITURA_URL_TRF1 = URL_TRF1;
+  try {
+    assert.strictEqual(interno.urlDoTribunal('TRPAAP'), URL_TRF1);
+    interno.limparCache();
+    const linha = {
+      tribunal: 'TRPAAP', id_fonte: 'e200cf413d4ea662dde90838aae6f2ef70fd97f8f5a2449977845a20016ce835',
+      classe: 'RECURSO CONTRA SENTENÇA DO JUIZADO CÍVEL', numero_processo: '0007019-14.2009.4.01.3901', numero_registro: null,
+      orgao_julgador: '2ª Turma Recursal PA/AP', relator: 'JOSÉ AIRTON DE AGUIAR PORTELA', data_julgamento: '2018-04-25',
+      data_publicacao: '2018-04-25', ementa: 'PREVIDENCIÁRIO. ADICIONAL DE 25%. RECURSO PROVIDO.', tese_juridica: null, tema: null,
+      informacoes_complementares: 'A Turma, por unanimidade, DEU PROVIMENTO.', url_inteiro_teor: 'https://pje2g.trf1.jus.br/x',
+      resultado: 'provido', total: '1',
+    };
+    const c = falsoFetch({ sessao: 400, linhas: [linha] });
+    const r = res();
+    await handler(req({ base: 'acordaos', tribunal: 'TRPAAP', q: 'adicional', orgao: '2ª Turma Recursal PA/AP', de: '2018-01-01' }), r);
+    assert.strictEqual(r.codigo, 200, JSON.stringify(r.corpo));
+    assert.strictEqual(banco(c.neon[0]), URL_TRF1);
+    const { query, params } = c.neon[0].corpo;
+    assert.ok(params.indexOf('TRPAAP') !== -1 && params.indexOf('2ª Turma Recursal PA/AP') !== -1);
+    assert.ok(query.indexOf('a.data_julgamento >=') !== -1, 'periodo pela data do julgamento');
+    const a = r.corpo.resultados[0];
+    assert.strictEqual(a.sigla, 'TR PA/AP');
+    assert.strictEqual(a.id, 'TRPAAP:' + linha.id_fonte);
+    assert.strictEqual(a.relator, 'José Airton de Aguiar Portela');
+    assert.strictEqual(a.link, null, 'o link do CJF e so a pagina geral do PJe');
+
+    interno.limparCache();
+    const c2 = falsoFetch({ sessao: 400, linhas: [] });
+    await handler(req({ base: 'acordaos', tribunal: 'TRPAAP', q: 'x', orgao: 'TERCEIRA TURMA' }), res());
+    assert.ok(c2.neon[0].corpo.params.indexOf('TERCEIRA TURMA') === -1, 'orgao fora da lista e ignorado');
+
+    interno.limparCache();
+    const c3 = falsoFetch({ sessao: 400 });
+    const r3 = res();
+    await handler(req({ acao: 'opcoes' }), r3);
+    const daOpcao = c3.neon.find((n) => n.corpo.query.includes("tribunal = 'TRPAAP' GROUP BY 1"));
+    assert.strictEqual(banco(daOpcao), URL_TRF1);
+    assert.ok('acordaos_trpaap' in r3.corpo);
+  } finally {
     delete process.env.JURIS_LEITURA_URL_TRF1;
     interno.limparCache();
   }

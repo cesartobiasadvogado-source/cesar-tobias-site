@@ -130,6 +130,7 @@
               '<label class="juris-check"><input type="radio" name="juris-base" value="tnu"> Acórdãos da TNU (desde 2017)</label>' +
               '<label class="juris-check"><input type="radio" name="juris-base" value="trt8"> <span id="juris-rotulo-trt8">Acórdãos do TRT8 (desde jan/2025)</span></label>' +
               '<label class="juris-check"><input type="radio" name="juris-base" value="trf1"> <span id="juris-rotulo-trf1">Acórdãos previdenciários do TRF1 (últimos 6 meses)</span></label>' +
+              '<label class="juris-check"><input type="radio" name="juris-base" value="trpaap"> Acórdãos das Turmas Recursais do JEF PA/AP (até jul/2025)</label>' +
             '</div>' +
             '<div class="juris-filtros" id="juris-filtros-precedentes">' +
               '<label>Tribunal <select id="juris-tribunal"><option value="">Todos</option></select></label>' +
@@ -201,6 +202,7 @@
     tnu: { tribunal: 'TNU', opcoes: 'acordaos_tnu', nome: 'acórdãos da TNU' },
     trt8: { tribunal: 'TRT8', opcoes: 'acordaos_trt8', nome: 'acórdãos do TRT8' },
     trf1: { tribunal: 'TRF1', opcoes: 'acordaos_trf1', nome: 'acórdãos previdenciários do TRF1' },
+    trpaap: { tribunal: 'TRPAAP', opcoes: 'acordaos_trpaap', nome: 'acórdãos das Turmas Recursais PA/AP' },
   };
   function trt8Completo() { return !!(estado.opcoes && estado.opcoes.acordaos_trt8 && estado.opcoes.acordaos_trt8.completo); }
   function trf1Completo() { return !!(estado.opcoes && estado.opcoes.acordaos_trf1 && estado.opcoes.acordaos_trf1.completo); }
@@ -266,7 +268,7 @@
     var aviso = '';
     if (ehTodas()) {
       aviso = 'A pesquisa procura em todas as bases ao mesmo tempo e mostra quantos julgados cada uma tem; clique numa delas para ver os julgados. ' +
-        'O período vale para os acórdãos (STJ e TNU pela data do julgamento; TJAP e TRF1 pela publicação no DJEN; TRT8 pela assinatura do acórdão). Órgão julgador, relator e tipo ficam dentro de cada base.';
+        'O período vale para os acórdãos (STJ, TNU e Turmas Recursais PA/AP pela data do julgamento; TJAP e TRF1 pela publicação no DJEN; TRT8 pela assinatura do acórdão). Órgão julgador, relator e tipo ficam dentro de cada base.';
     } else if (!ehAcordaos()) {
       aviso = 'Período e relator ficam nas bases de acórdãos: nos precedentes, a fonte quase nunca informa a data do julgamento e o relator. "Mais recentes" usa a data do julgamento quando existe e, se não, a da última atualização.';
     } else if (estado.base === 'tjap') {
@@ -275,6 +277,8 @@
     } else if (estado.base === 'trf1') {
       aviso = 'No TRF1, o período conta pela data de publicação no DJEN (a fonte não traz a data da sessão). ' +
         (trf1Completo() ? 'Só o 2º grau: o diário passou a trazer a ementa entre abril e junho de 2026, conforme o gabinete.' : 'Só entram acórdãos previdenciários do 2º grau dos últimos 6 meses.');
+    } else if (estado.base === 'trpaap') {
+      aviso = 'Nas Turmas Recursais PA/AP, o período conta pela data do julgamento. A base é o arquivo aberto do CJF, que vai só até jul/2025.';
     } else if (estado.base === 'trt8') {
       aviso = 'No TRT8, o período conta pela data de assinatura do acórdão (a fonte não traz a data da sessão).';
     } else if (estado.base === 'tnu') {
@@ -295,9 +299,20 @@
     if (!dados) return;
     var info;
     if (ehTodas()) {
-      var nAc = ['acordaos', 'acordaos_tjap', 'acordaos_tnu', 'acordaos_trt8', 'acordaos_trf1'].reduce(function (s, k) { return s + ((dados[k] && dados[k].total) || 0); }, 0);
+      var nAc = ['acordaos', 'acordaos_tjap', 'acordaos_tnu', 'acordaos_trt8', 'acordaos_trf1', 'acordaos_trpaap'].reduce(function (s, k) { return s + ((dados[k] && dados[k].total) || 0); }, 0);
       info = 'Pesquisa ao mesmo tempo em ' + fmtNumero(dados.total || 0) + ' precedentes, súmulas e OJs e em ' + fmtNumero(nAc) +
-        ' acórdãos do STJ, do TJAP (2º grau e Turmas Recursais), da TNU, do TRT8 e do TRF1' + (trf1Completo() ? '' : ' (previdenciário)') + '.';
+        ' acórdãos do STJ, do TJAP (2º grau e Turmas Recursais), da TNU, do TRT8, do TRF1' + (trf1Completo() ? '' : ' (previdenciário)') +
+        ' e das Turmas Recursais do JEF PA/AP.';
+      alvo.textContent = info;
+      return;
+    }
+    if (estado.base === 'trpaap') {
+      var tr = dados.acordaos_trpaap;
+      if (!tr || !tr.total) { alvo.textContent = 'Os acórdãos das Turmas Recursais PA/AP ainda estão sendo carregados.'; return; }
+      info = fmtNumero(tr.total) + ' acórdãos das Turmas Recursais dos Juizados Especiais Federais do Pará e do Amapá';
+      if (tr.de && tr.ate) info += ' julgados de ' + fmtData(tr.de) + ' a ' + fmtData(tr.ate);
+      info += '. Fonte: arquivo de dados abertos do CJF (carga única de dez/2026; o CJF parou de atualizar em jul/2025, e quase tudo é de 2017 a 2024). ' +
+        'Guardamos a ementa e a decisão da Turma; o inteiro teor fica no processo, na consulta pública do PJe do TRF1.';
       alvo.textContent = info;
       return;
     }
@@ -368,7 +383,7 @@
   }
 
   function cartaoAcordao(a) {
-    var titulo = esc(a.tribunal) + ' · ' + esc((a.classe + ' ' + a.numero).trim());
+    var titulo = esc(a.sigla || a.tribunal) + ' · ' + esc((a.classe + ' ' + a.numero).trim());
     var meta = [];
     if (a.orgao_julgador) meta.push(esc(a.orgao_julgador));
     if (a.relator) meta.push((a.tribunal === 'STJ' ? 'Rel. Min. ' : 'Rel. ') + esc(a.relator));
@@ -377,7 +392,7 @@
     var corpo = '';
     if (a.tese) corpo += '<div class="juris-bloco"><span class="juris-bloco-rotulo">Tese' + (a.tema ? ' (Tema ' + esc(a.tema) + ')' : '') + '</span><p>' + destacar(a.tese) + '</p></div>';
     if (a.ementa) corpo += '<div class="juris-bloco"><span class="juris-bloco-rotulo">Ementa</span><p>' + destacar(a.ementa) + '</p></div>';
-    if (a.informacoes_complementares) corpo += '<details class="juris-bloco"><summary>Informações complementares</summary><p>' + destacar(a.informacoes_complementares) + '</p></details>';
+    if (a.informacoes_complementares) corpo += '<details class="juris-bloco"><summary>' + (a.tribunal === 'TRPAAP' ? 'Decisão da Turma' : 'Informações complementares') + '</summary><p>' + destacar(a.informacoes_complementares) + '</p></details>';
     if (!corpo) corpo = '<p class="juris-vazio-texto">Sem ementa nesta fonte. Abra a fonte para ler.</p>';
     return '' +
       '<article class="panel juris-item">' +
@@ -398,7 +413,7 @@
   // STJ, AgInt no AREsp 123, Rel. Min. X, Terceira Turma, julgado em 01/09/2026, publicado em 05/09/2026.
   // Ementa: "...". Disponível em: <link>. Acesso em: 06/12/2026.
   function citacaoAcordao(a, hoje) {
-    var cab = a.tribunal + ', ' + (a.classe + ' ' + a.numero).trim();
+    var cab = (a.sigla || a.tribunal) + ', ' + (a.classe + ' ' + a.numero).trim();
     if (a.relator) cab += (a.tribunal === 'STJ' ? ', Rel. Min. ' : ', Rel. ') + a.relator;
     if (a.orgao_julgador) cab += ', ' + a.orgao_julgador;
     if (a.data_julgamento) cab += ', julgado em ' + fmtData(a.data_julgamento);
@@ -889,8 +904,8 @@
       (ampliada ? ' title="Busca ampliada: sem julgados com todas as palavras, conta os que têm quase todas"' : '') + '>' +
       esc(rotulo) + ' <strong>' + fmtNumero(total) + (ampliada ? '*' : '') + '</strong></button>';
   }
-  var BASE_DO_TRIBUNAL = { STJ: 'acordaos', TJAP: 'tjap', TNU: 'tnu', TRT8: 'trt8', TRF1: 'trf1' };
-  var NOME_ACORDAOS = { STJ: 'STJ', TJAP: 'TJAP', TNU: 'TNU', TRT8: 'TRT8', TRF1: 'TRF1 (previdenciário)' };
+  var BASE_DO_TRIBUNAL = { STJ: 'acordaos', TJAP: 'tjap', TNU: 'tnu', TRT8: 'trt8', TRF1: 'trf1', TRPAAP: 'trpaap' };
+  var NOME_ACORDAOS = { STJ: 'STJ', TJAP: 'TJAP', TNU: 'TNU', TRT8: 'TRT8', TRF1: 'TRF1 (previdenciário)', TRPAAP: 'Turmas Recursais PA/AP' };
   function mostrarContagem(dados) {
     var alvo = raiz.querySelector('#juris-todas');
     var periodo = (dados.de || dados.ate) ? ' (acórdãos ' + (dados.de && dados.ate ? 'de ' + fmtData(dados.de) + ' a ' + fmtData(dados.ate) : dados.de ? 'desde ' + fmtData(dados.de) : 'até ' + fmtData(dados.ate)) + ')' : '';
