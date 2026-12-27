@@ -225,10 +225,12 @@ t('acordaos: SQL fixo na tabela acordao, termo como parametro, mais recentes pri
   assert.strictEqual(r.codigo, 200, JSON.stringify(r.corpo));
   const { query, params } = c.neon[0].corpo;
   assert(/FROM acordao a WHERE a\.tribunal = \$1/.test(query), query);
-  assert(query.includes("public.acordao_busca(a.ementa, a.tese_juridica, a.informacoes_complementares) @@ websearch_to_tsquery('portuguese', public.f_unaccent($2))"), query);
+  // Cada palavra vira parametro (com a outra forma, singular ou plural): nada do termo entra no texto do SQL.
+  assert(query.includes("public.acordao_busca(a.ementa, a.tese_juridica, a.informacoes_complementares) @@ ((plainto_tsquery("), query);
+  assert(query.includes("plainto_tsquery('portuguese', public.f_unaccent($2))"), query);
   assert(query.includes('a.data_julgamento AS d') && query.includes('ORDER BY d DESC'), query);
   assert(!query.includes('DROP'));
-  assert.deepStrictEqual(params.slice(0, 3), ['STJ', 'consignado; DROP TABLE x', 'TERCEIRA TURMA']);
+  assert.deepStrictEqual(params, ['STJ', 'consignado', 'consignados', 'DROP', 'TABLE', 'x', 'TERCEIRA TURMA', '20', '0']);
   const a = r.corpo.resultados[0];
   assert.strictEqual(r.corpo.base, 'acordaos');
   assert.strictEqual(a.ementa, 'CONSUMIDOR. EMPRÉSTIMO CONSIGNADO.');
@@ -303,7 +305,7 @@ t('TJAP: base de acordaos do TJAP, orgao da lista do TJAP, mais recentes pela pu
   const { query, params } = c.neon[0].corpo;
   assert(query.includes('a.url_inteiro_teor'), query);
   assert(query.includes('a.data_publicacao AS d') && query.includes('ORDER BY d DESC'), query);
-  assert.deepStrictEqual(params.slice(0, 3), ['TJAP', 'consignado', 'Câmara Única']);
+  assert.deepStrictEqual(params.slice(0, 4), ['TJAP', 'consignado', 'consignados', 'Câmara Única']);
   const a = r.corpo.resultados[0];
   assert.strictEqual(r.corpo.tribunal, 'TJAP');
   assert.strictEqual(a.orgao_julgador, 'Câmara Única');
@@ -528,8 +530,8 @@ t('filtros: periodo so com data valida, destroca se invertido, e vira parametro 
   await handler(req({ base: 'acordaos', tribunal: 'STJ', q: 'juros', de: '2026-06-30', ate: '2026-01-01' }), r);
   assert.strictEqual(r.codigo, 200, JSON.stringify(r.corpo));
   const { query, params } = c.neon[0].corpo;
-  assert(query.includes('a.data_julgamento >= $3::date') && query.includes('a.data_julgamento <= $4::date'), query);
-  assert.deepStrictEqual(params.slice(0, 4), ['STJ', 'juros', '2026-01-01', '2026-06-30']);
+  assert(query.includes('a.data_julgamento >= $4::date') && query.includes('a.data_julgamento <= $5::date'), query);
+  assert.deepStrictEqual(params.slice(0, 5), ['STJ', 'juros', 'juro', '2026-01-01', '2026-06-30']);
   assert.strictEqual(r.corpo.de, '2026-01-01');
 });
 
@@ -568,7 +570,7 @@ t('ordem: acordaos por relevancia so com palavras, entre os 2.000 mais recentes;
   let r = res();
   await handler(req({ base: 'acordaos', tribunal: 'STJ', q: 'recurso especial', ordem: 'relevancia', orgao: 'TERCEIRA TURMA' }), r);
   let q = c.neon[0].corpo.query;
-  assert(q.includes('LIMIT 2000') && q.includes('ORDER BY ts_rank_cd(') && q.includes('public.f_unaccent($2)))'), q);
+  assert(q.includes('LIMIT 2000') && q.includes('ORDER BY ts_rank_cd(') && q.includes('public.f_unaccent($2))'), q);
   assert.strictEqual(r.corpo.ordem, 'relevancia');
   assert.strictEqual(r.corpo.relevancia_parcial, true);
   c = falsoFetch({ linhas: [ACORDAO] });
@@ -589,7 +591,7 @@ t('ordem: precedentes por relevancia (padrao), mais recentes ou mais antigos pel
   interno.limparCache();
   let c = falsoFetch();
   await handler(req({ q: 'juros' }), res());
-  assert(c.neon[0].corpo.query.includes('ORDER BY ts_rank_cd(p.busca, q) DESC'), c.neon[0].corpo.query);
+  assert(c.neon[0].corpo.query.includes('ORDER BY ts_rank_cd(p.busca, bq.q) DESC'), c.neon[0].corpo.query);
   c = falsoFetch();
   const r = res();
   await handler(req({ q: 'juros', ordem: 'recentes' }), r);

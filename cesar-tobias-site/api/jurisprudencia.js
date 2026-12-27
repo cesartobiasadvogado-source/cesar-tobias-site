@@ -8,6 +8,8 @@
 // Conversa com o Neon pelo mesmo protocolo HTTP do driver oficial @neondatabase/serverless (POST
 // https://api.<regiao>/sql com o cabecalho Neon-Connection-String), sem dependencia nova no projeto.
 
+const buscaJuris = require('./_busca-juris.js');
+
 const BASE_LAMBDA = 'https://63quf5pqd4t5hgjuvi67r3juzq0mawnb.lambda-url.us-east-1.on.aws/';
 const POR_PAGINA = 20;
 const MAX_PAGINA = 50;
@@ -254,9 +256,30 @@ function numeroPesquisado(termo) {
   return { numero: String(parseInt(m[2], 10)), especie: ESPECIE_POR_PALAVRA[palavra] || null };
 }
 
+// Plano da pesquisa por palavras (sinonimos, singular/plural: api/_busca-juris.js), ou null quando o termo e um
+// numero (tema, sumula, processo) ou esta vazio. exata=1 (uso interno da busca pela peca, que tem as suas siglas e
+// a sua propria reducao de palavras) fica com a pesquisa de antes: websearch puro, sem sinonimos e sem 2a tentativa.
+function planoDoTermo(termo, numerico, query) {
+  if (!termo || numerico) return null;
+  return query && query.exata === '1' ? { websearch: true } : buscaJuris.planoDaBusca(termo);
+}
+function podeAmpliar(query, plano) {
+  return !!plano && !plano.websearch && query.exata !== '1' && buscaJuris.niveis(plano).length > 0;
+}
+// O que vai junto da resposta para a tela e o conector: os sinonimos usados, as palavras a destacar e, se a
+// pesquisa foi ampliada, quantas palavras (unidades) foram exigidas de quantas.
+function infoDaBusca(plano, ampliada) {
+  return {
+    sinonimos: buscaJuris.sinonimosUsados(plano),
+    destacar: buscaJuris.palavrasParaDestacar(plano),
+    ampliada: ampliada || null,
+  };
+}
+
 // Condicoes da pesquisa nos precedentes (a lista e a contagem da busca unica usam exatamente as mesmas).
 // semFiltroTribunal: na busca unica, o tribunal e o tipo nao valem (a contagem ja vem separada por tribunal).
-function condicoesPrecedentes(query, params, semFiltroTribunal) {
+// nivel: na segunda tentativa, quantas unidades da pesquisa o precedente precisa ter (null = todas).
+function condicoesPrecedentes(query, params, semFiltroTribunal, nivel) {
   const termo = String(query.q || '').trim().slice(0, MAX_TERMO);
   const tribunal = !semFiltroTribunal && Object.prototype.hasOwnProperty.call(TRIBUNAIS, query.tribunal) ? query.tribunal : null;
   let especie = !semFiltroTribunal && Object.prototype.hasOwnProperty.call(ESPECIES, query.especie) ? query.especie : null;
@@ -269,21 +292,65 @@ function condicoesPrecedentes(query, params, semFiltroTribunal) {
   const condicoes = [];
   let rank = '';
   let consulta = '';
+  let achadas = '';
+  const plano = planoDoTermo(termo, !!numero, query);
   if (numero) {
     params.push(numero);
     condicoes.push('p.numero = $' + params.length);
-  } else if (termo) {
+  } else if (plano && plano.websearch) {
     params.push(termo);
     consulta = ", websearch_to_tsquery('portuguese', public.f_unaccent($" + params.length + ')) q';
     condicoes.push('p.busca @@ q');
     rank = 'ts_rank_cd(p.busca, q)';
+  } else if (plano) {
+    // bq: as unidades da pesquisa (u1...un) e a pesquisa em si (q: todas, ou pelo menos "nivel" delas).
+    consulta = ', ' + buscaJuris.sqlUnidadesNoFrom(plano, params, nivel) + ' bq';
+    condicoes.push('p.busca @@ bq.q');
+    rank = 'ts_rank_cd(p.busca, bq.q)';
+    achadas = buscaJuris.sqlAchadas(plano, 'p.busca', 'bq');
   }
   if (tribunal) { params.push(tribunal); condicoes.push('p.tribunal = $' + params.length); }
   if (especie === 'OJ*') condicoes.push("p.especie LIKE 'OJ-%'");
   else if (especie) { params.push(especie); condicoes.push('p.especie = $' + params.length); }
   if (comTese) condicoes.push("coalesce(p.tese, '') <> ''");
   if (soVigentes) condicoes.push("coalesce(p.situacao, '') !~* '^cancelad'");
-  return { condicoes, consulta, rank };
+  return { condicoes, consulta, rank, achadas, plano };
+}
+
+// Segunda tentativa nos precedentes. A tabela e pequena e o vetor e gravado, entao uma consulta so diz, por
+// tribunal, quantos precedentes tem cada quantidade de unidades da pesquisa (do minimo da ultima tentativa ate
+// todas). Com POUCOS_PRECEDENTES ou mais com todas as palavras, fica como esta. Com alguns, mas menos que isso,
+// completa com os que tem uma palavra a menos. Com nenhum, desce um nivel por vez (uma palavra a menos) ate juntar
+// POUCOS_PRECEDENTES ou chegar ao minimo. Os que tem todas (ou mais palavras) aparecem primeiro.
+// Conferido em 27/12/2026: o BPC por extenso passou a trazer o STF Tema 27 e o STJ Tema 185; a isencao de IR com
+// "aposentado", a Sumula 598 e o Tema 1037; "horas extras cartao de ponto", a Sumula 338 do TST.
+// A decisao ignora o filtro de tribunal e de tipo: assim o numero da busca unica bate com a lista de cada tribunal.
+// Devolve { nivel (null = todas), n, comTodas, porTribunal: { STJ: total no nivel escolhido } }.
+const POUCOS_PRECEDENTES = 5;
+async function decidirPrecedentes(query, plano) {
+  const lista = buscaJuris.niveis(plano);
+  const n = plano.unidades.length;
+  const minimo = lista[lista.length - 1];
+  const params = [];
+  const c = condicoesPrecedentes(query, params, true, minimo);
+  const linhas = await consultar(
+    'SELECT p.tribunal, ' + c.achadas + ' AS m, count(*) AS n FROM precedente p' + c.consulta +
+    ' WHERE ' + c.condicoes.join(' AND ') + ' GROUP BY 1, 2', params);
+  const ate = (k) => linhas.filter((l) => parseInt(l.m, 10) >= k).reduce((s, l) => s + (parseInt(l.n, 10) || 0), 0);
+  const comTodas = ate(n);
+  let nivel = null;
+  if (comTodas < POUCOS_PRECEDENTES) {
+    for (const k of lista) {
+      if (ate(k) > comTodas) nivel = k;
+      // Se ja ha algum com todas as palavras, completa so com os de uma palavra a menos (mais que isso e ruido).
+      if (ate(k) >= POUCOS_PRECEDENTES || comTodas > 0) break;
+    }
+  }
+  const porTribunal = {};
+  linhas.forEach((l) => {
+    if (parseInt(l.m, 10) >= (nivel || n)) porTribunal[l.tribunal] = (porTribunal[l.tribunal] || 0) + (parseInt(l.n, 10) || 0);
+  });
+  return { nivel, n, comTodas, porTribunal };
 }
 
 async function buscar(query) {
@@ -293,8 +360,14 @@ async function buscar(query) {
   if (!isFinite(pagina) || pagina < 1) pagina = 1;
   if (pagina > MAX_PAGINA) pagina = MAX_PAGINA;
 
+  const termo = String(query.q || '').trim().slice(0, MAX_TERMO);
+  const plano = planoDoTermo(termo, !!(termo && numeroPesquisado(termo)), query);
+  let decisao = null;
+  if (podeAmpliar(query, plano)) decisao = await decidirPrecedentes(query, plano);
+  const nivel = decisao ? decisao.nivel : null;
+
   const params = [];
-  const { condicoes, consulta, rank } = condicoesPrecedentes(query, params, false);
+  const { condicoes, consulta, rank, achadas } = condicoesPrecedentes(query, params, false, nivel);
   params.push(String(POR_PAGINA));
   const limite = '$' + params.length;
   params.push(String((pagina - 1) * POR_PAGINA));
@@ -302,10 +375,12 @@ async function buscar(query) {
 
   const sql =
     'SELECT p.id, p.tribunal, p.especie, p.numero, p.questao, p.tese, p.situacao, p.orgao_julgador, ' +
-    'p.data_julgamento, p.atualizado_em, p.url_fonte, p.extras, count(*) OVER () AS total ' +
+    'p.data_julgamento, p.atualizado_em, p.url_fonte, p.extras, count(*) OVER () AS total' +
+    (nivel ? ', ' + achadas + ' AS achadas' : '') + ' ' +
     'FROM precedente p' + consulta +
     (condicoes.length ? ' WHERE ' + condicoes.join(' AND ') : '') +
-    ' ORDER BY ' + (ordem === 'recentes' ? 'coalesce(p.data_julgamento, p.atualizado_em) DESC NULLS LAST, ' :
+    // Na segunda tentativa, os que tem todas as palavras primeiro, depois os que tem uma a menos, e assim por diante.
+    ' ORDER BY ' + (nivel ? 'achadas DESC, ' : '') + (ordem === 'recentes' ? 'coalesce(p.data_julgamento, p.atualizado_em) DESC NULLS LAST, ' :
       ordem === 'antigos' ? 'coalesce(p.data_julgamento, p.atualizado_em) ASC NULLS LAST, ' :
       (rank ? rank + ' DESC, ' : '') + '(p.tese IS NOT NULL AND p.tese <> \'\') DESC, ') +
     'p.atualizado_em DESC NULLS LAST, p.id DESC' +
@@ -313,7 +388,14 @@ async function buscar(query) {
 
   const linhas = await consultar(sql, params);
   const total = linhas.length ? parseInt(linhas[0].total, 10) : 0;
-  return { total, pagina, por_pagina: POR_PAGINA, ordem, resultados: linhas.map(montarPrecedente) };
+  const n = plano && !plano.websearch ? plano.unidades.length : 0;
+  const resultados = linhas.map((l) => {
+    const p = montarPrecedente(l);
+    if (nivel) p.todas_as_palavras = parseInt(l.achadas, 10) >= n;
+    return p;
+  });
+  const ampliada = nivel ? { exigidas: nivel, de: n, com_todas: decisao.comTodas } : null;
+  return Object.assign({ total, pagina, por_pagina: POR_PAGINA, ordem, resultados }, plano ? infoDaBusca(plano, ampliada) : {});
 }
 
 // ---------- Acordaos (base=acordaos): STJ (ultimos 12 meses), TJAP (DJEN, desde mar/2025), TNU (desde 2017) e TRT8 (desde jan/2025) ----------
@@ -431,7 +513,8 @@ function processoPesquisado(termo) {
 
 // Condicoes da pesquisa nos acordaos de um tribunal (a lista e a contagem da busca unica usam exatamente as mesmas).
 // Na busca unica (semOrgaoRelator), orgao e relator nao valem: cada tribunal tem os seus.
-function condicoesAcordaos(query, tribunal, params, semOrgaoRelator) {
+// nivel: na segunda tentativa, quantas unidades da pesquisa o acordao precisa ter (null = todas).
+function condicoesAcordaos(query, tribunal, params, semOrgaoRelator, nivel) {
   const termo = String(query.q || '').trim().slice(0, MAX_TERMO);
   // A TNU e um orgao so: nao tem filtro de orgao julgador.
   const listaOrgaos = tribunal === 'TJAP' ? ORGAOS_TJAP : tribunal === 'TRT8' ? ORGAOS_TRT8 : tribunal === 'TRF1' ? ORGAOS_TRF1 :
@@ -444,6 +527,8 @@ function condicoesAcordaos(query, tribunal, params, semOrgaoRelator) {
   params.push(tribunal);
   const condicoes = ['a.tribunal = $' + params.length];
   let indiceTermo = 0;
+  let tsquery = '';
+  let plano = null;
   if (cnj) {
     params.push(cnj);
     condicoes.push('a.numero_processo = $' + params.length);
@@ -454,9 +539,10 @@ function condicoesAcordaos(query, tribunal, params, semOrgaoRelator) {
     params.push(numero);
     condicoes.push('(a.numero_processo = $' + params.length + ' OR a.numero_registro = $' + params.length + ')');
   } else if (termo) {
-    params.push(termo);
+    plano = planoDoTermo(termo, false, query);
+    tsquery = buscaJuris.sqlTsquery(termo, params, nivel, plano);
     indiceTermo = params.length;
-    condicoes.push(BUSCA_ACORDAO + " @@ websearch_to_tsquery('portuguese', public.f_unaccent($" + params.length + '))');
+    condicoes.push(BUSCA_ACORDAO + ' @@ ' + tsquery);
   }
   if (orgao) { params.push(orgao); condicoes.push('a.orgao_julgador = $' + params.length); }
   // Data de cada base: STJ e TNU, a do julgamento; TJAP, a da publicacao no DJEN; TRT8, a da assinatura (as duas
@@ -481,7 +567,30 @@ function condicoesAcordaos(query, tribunal, params, semOrgaoRelator) {
   const resultado = semOrgaoRelator ? null : resultadoPedido(query.resultado);
   if (resultado === 'nao_identificado') condicoes.push('a.resultado IS NULL');
   else if (resultado) { params.push(resultado); condicoes.push('a.resultado = $' + params.length); }
-  return { condicoes, indiceTermo, colunaData, de, ate, relator, resultado };
+  return { condicoes, indiceTermo, tsquery, plano, colunaData, de, ate, relator, resultado };
+}
+
+// Segunda tentativa nos acordaos: so quando a pesquisa nao acha nada com todas as palavras. Conta, em cada nivel
+// (todas, uma palavra a menos, duas...), quantos acordaos ha, com as mesmas condicoes da busca unica (sem orgao,
+// relator e resultado), para o numero da contagem bater com a lista. Uma ida ao banco. count(*) e nao EXISTS de
+// proposito: com EXISTS o Postgres preferiu ler a tabela em ordem esperando achar logo um, e numa base sem nenhum
+// (TRT8) estourou o tempo; a contagem usa o indice de busca (milissegundos, conferido em 27/12/2026).
+// Devolve { nivel, total } (o nivel mais alto com algum acordao) ou null.
+async function decidirAcordaos(query, tribunal, plano) {
+  const lista = buscaJuris.niveis(plano);
+  if (!lista.length) return null;
+  const params = [];
+  const n = plano.unidades.length;
+  const partes = [n].concat(lista).map((k) => {
+    const c = condicoesAcordaos(query, tribunal, params, true, k === n ? null : k);
+    return 'SELECT ' + k + ' AS nivel, count(*) AS n FROM acordao a WHERE ' + c.condicoes.join(' AND ');
+  });
+  const linhas = await consultar(partes.join(' UNION ALL '), params, urlDoTribunal(tribunal));
+  const com = linhas.map((l) => ({ nivel: parseInt(l.nivel, 10), n: parseInt(l.n, 10) || 0 })).filter((l) => l.n > 0)
+    .sort((x, y) => y.nivel - x.nivel);
+  // Com todas as palavras ha acordaos (so nao com os filtros de orgao, relator ou resultado): nao amplia.
+  if (!com.length || com[0].nivel === n) return null;
+  return { nivel: com[0].nivel, total: com[0].n };
 }
 
 const COLUNAS_ACORDAO =
@@ -490,11 +599,22 @@ const COLUNAS_ACORDAO =
 
 async function buscarAcordaos(query) {
   const tribunal = TRIBUNAIS_ACORDAO.indexOf(String(query.tribunal || '')) !== -1 ? String(query.tribunal) : 'STJ';
+  const r = await listarAcordaos(query, tribunal, null);
+  if (r.total || !podeAmpliar(query, r.plano)) return r.resposta;
+  // A busca unica nao usa orgao, relator e resultado; a lista usa. Se com eles nao achou nada, nao amplia: o numero
+  // da busca unica ja disse que ha acordaos com todas as palavras (so nao com esses filtros).
+  const decisao = await decidirAcordaos(query, tribunal, r.plano);
+  if (!decisao) return r.resposta;
+  const r2 = await listarAcordaos(query, tribunal, decisao.nivel);
+  return Object.assign(r2.resposta, { ampliada: { exigidas: decisao.nivel, de: r.plano.unidades.length, com_todas: 0 } });
+}
+
+async function listarAcordaos(query, tribunal, nivel) {
   let pagina = parseInt(query.pagina, 10);
   if (!isFinite(pagina) || pagina < 1) pagina = 1;
   if (pagina > MAX_PAGINA) pagina = MAX_PAGINA;
   const params = [];
-  const { condicoes, indiceTermo, colunaData, de, ate, relator, resultado } = condicoesAcordaos(query, tribunal, params, false);
+  const { condicoes, indiceTermo, tsquery, plano, colunaData, de, ate, relator, resultado } = condicoesAcordaos(query, tribunal, params, false, nivel);
   const termoTexto = indiceTermo > 0;
   let ordem = ordemPedida(query) || 'recentes';
   if (ordem === 'relevancia' && !termoTexto) ordem = 'recentes'; // sem palavras nao ha o que pesar
@@ -516,7 +636,7 @@ async function buscarAcordaos(query) {
     sql =
       'WITH m AS (' + filtrados + ' LIMIT ' + LIMITE_RELEVANCIA + ') SELECT ' + colunas + ', m.total FROM m ' +
       'JOIN acordao a ON a.tribunal = m.tribunal AND a.id_fonte = m.id_fonte' +
-      ' ORDER BY ts_rank_cd(' + BUSCA_ACORDAO + ", websearch_to_tsquery('portuguese', public.f_unaccent($" + indiceTermo + '))) DESC, ' +
+      ' ORDER BY ts_rank_cd(' + BUSCA_ACORDAO + ', ' + tsquery + ') DESC, ' +
       'm.d DESC NULLS LAST, m.id_fonte DESC LIMIT ' + limite + ' OFFSET ' + deslocamento;
   } else {
     sql =
@@ -526,11 +646,12 @@ async function buscarAcordaos(query) {
 
   const linhas = await consultar(sql, params, urlDoTribunal(tribunal));
   const total = linhas.length ? parseInt(linhas[0].total, 10) : 0;
-  return {
+  const resposta = Object.assign({
     base: 'acordaos', tribunal, total, pagina, por_pagina: POR_PAGINA, ordem, de, ate, relator, resultado,
     relevancia_parcial: ordem === 'relevancia' && total > LIMITE_RELEVANCIA, limite_relevancia: LIMITE_RELEVANCIA,
     resultados: linhas.map(montarAcordao),
-  };
+  }, plano && !plano.websearch ? infoDaBusca(plano, null) : {});
+  return { total, plano: plano && !plano.websearch ? plano : null, resposta };
 }
 
 // ---------- Busca unica (acao=contagem): quantos resultados a pesquisa acha em cada base ----------
@@ -546,6 +667,10 @@ async function contarTodas(query) {
     acordaos: TRIBUNAIS_ACORDAO.map((t) => ({ tribunal: t, total: 0 })),
   };
   if (!termo) return vazio;
+  // Segunda tentativa nos precedentes: a propria decisao ja traz a contagem por tribunal (ver decidirPrecedentes).
+  const planoPrec = planoDoTermo(termo, !!numeroPesquisado(termo), query);
+  const decisaoPrec = podeAmpliar(query, planoPrec) ? decidirPrecedentes(query, planoPrec) : null;
+  const planoAc = planoDoTermo(termo, false, query);
   // Uma consulta (UNION ALL) por banco: o principal leva os precedentes e os tribunais que moram nele; cada banco
   // proprio de tribunal (JURIS_LEITURA_URL_<TRIBUNAL>) leva os seus. Os bancos respondem em paralelo.
   const grupos = gruposPorBanco(TRIBUNAIS_ACORDAO);
@@ -554,7 +679,7 @@ async function contarTodas(query) {
   const consultas = grupos.map((g) => {
     const params = [];
     const partes = [];
-    if (g.url === principal) {
+    if (g.url === principal && !decisaoPrec) {
       const p = condicoesPrecedentes(query, params, true);
       partes.push("SELECT 'precedente' AS base, p.tribunal, count(*) AS n FROM precedente p" + p.consulta +
         (p.condicoes.length ? ' WHERE ' + p.condicoes.join(' AND ') : '') + ' GROUP BY p.tribunal');
@@ -570,8 +695,7 @@ async function contarTodas(query) {
     if (porPalavras.length) {
       params.push('{' + porPalavras.join(',') + '}');
       const cond = ['a.tribunal = ANY($' + params.length + '::text[])'];
-      params.push(termo);
-      cond.push(BUSCA_ACORDAO + " @@ websearch_to_tsquery('portuguese', public.f_unaccent($" + params.length + '))');
+      cond.push(BUSCA_ACORDAO + ' @@ ' + buscaJuris.sqlTsquery(termo, params, null, planoAc));
       // Mesma data de cada base que a lista usa: TJAP pela publicacao no DJEN, TRT8 pela assinatura; STJ e TNU pelo julgamento.
       const data = "(CASE WHEN a.tribunal IN ('" + DATA_PUBLICACAO.join("', '") + "') THEN a.data_publicacao ELSE a.data_julgamento END)";
       if (de) { params.push(de); cond.push(data + ' >= $' + params.length + '::date'); }
@@ -580,24 +704,38 @@ async function contarTodas(query) {
     }
     return partes.length ? consultar(partes.join(' UNION ALL '), params, g.url) : Promise.resolve([]);
   });
-  const linhas = [].concat(...(await Promise.all(consultas)));
-  const porTribunal = {};
+  const [decPrec, ...partes] = await Promise.all([decisaoPrec].concat(consultas));
+  const linhas = [].concat(...partes);
+  const porTribunal = decPrec ? Object.assign({}, decPrec.porTribunal) : {};
   const acordaos = {};
   linhas.forEach((l) => {
     const n = parseInt(l.n, 10) || 0;
     if (l.base === 'precedente') porTribunal[l.tribunal] = (porTribunal[l.tribunal] || 0) + n;
     else if (l.base === 'acordao') acordaos[l.tribunal] = (acordaos[l.tribunal] || 0) + n;
   });
+  // Segunda tentativa nos acordaos: cada tribunal que nao achou nada com todas as palavras procura o seu nivel
+  // (igual a lista daquele tribunal faz), em paralelo.
+  const ampliadas = {};
+  if (!planoAc.websearch && query.exata !== '1' && buscaJuris.niveis(planoAc).length) {
+    const zerados = TRIBUNAIS_ACORDAO.filter((t) => !acordaos[t] && condicoesAcordaos(query, t, [], true).indiceTermo > 0);
+    await Promise.all(zerados.map(async (t) => {
+      const d = await decidirAcordaos(query, t, planoAc);
+      if (d) { acordaos[t] = d.total; ampliadas[t] = { exigidas: d.nivel, de: planoAc.unidades.length, com_todas: 0 }; }
+    }));
+  }
   // Tribunais na ordem do painel (STF, STJ, TST...), so os que acharam algo.
   const tribunais = Object.keys(TRIBUNAIS).filter((c) => porTribunal[c]).map((c) => ({ codigo: c, nome: TRIBUNAIS[c], total: porTribunal[c] }));
   const totalPrecedentes = tribunais.reduce((s, x) => s + x.total, 0);
-  const listaAcordaos = TRIBUNAIS_ACORDAO.map((t) => ({ tribunal: t, total: acordaos[t] || 0 }));
-  return {
+  const listaAcordaos = TRIBUNAIS_ACORDAO.map((t) => (ampliadas[t]
+    ? { tribunal: t, total: acordaos[t] || 0, ampliada: ampliadas[t] } : { tribunal: t, total: acordaos[t] || 0 }));
+  const precedentes = { total: totalPrecedentes, tribunais };
+  if (decPrec && decPrec.nivel) precedentes.ampliada = { exigidas: decPrec.nivel, de: decPrec.n, com_todas: decPrec.comTodas };
+  return Object.assign({
     base: 'todas', q: termo, de, ate,
     total: totalPrecedentes + listaAcordaos.reduce((s, x) => s + x.total, 0),
-    precedentes: { total: totalPrecedentes, tribunais },
+    precedentes,
     acordaos: listaAcordaos,
-  };
+  }, planoAc.websearch ? {} : infoDaBusca(planoAc, null));
 }
 
 async function opcoesAcordaos() {
@@ -914,8 +1052,8 @@ async function buscarTesePorPalavras(palavras, area) {
     // procurando com menos palavras ate achar um, porque um tema ou sumula vale mais que varios acordaos.
     const querAcordaos = totalAcordaos() < MIN_PECA;
     if (!querAcordaos && precedentes.length) break;
-    const respostas = await Promise.all([buscar({ q, ordem: 'relevancia', vigentes: '1' })]
-      .concat(cfg.acordaos.map((t) => (querAcordaos ? buscarAcordaos({ q, tribunal: t, ordem: 'relevancia' }) : { resultados: [] }))));
+    const respostas = await Promise.all([buscar({ q, ordem: 'relevancia', vigentes: '1', exata: '1' })]
+      .concat(cfg.acordaos.map((t) => (querAcordaos ? buscarAcordaos({ q, tribunal: t, ordem: 'relevancia', exata: '1' }) : { resultados: [] }))));
     respostas[0].resultados.filter((p) => rotulosPrec.indexOf(p.tribunal) !== -1).forEach((p) => {
       const chave = 'PREC:' + p.id;
       if (vistos[chave] || precedentes.length >= MAX_PRECEDENTES_PECA) return;
