@@ -1,0 +1,79 @@
+/* Aba Jurimetria: mesmas cores do painel (variaveis de painel.css), claro e escuro. Uma cor so nas barras (a de
+   destaque); a margem de 95% aparece como faixa clara atras da barra. */
+.jm { display: flex; flex-direction: column; gap: 14px; max-width: 1080px; }
+.jm-filtros { padding: 18px 20px; }
+.jm-campos { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; }
+.jm-campo-rotulo { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink-soft); }
+.jm-campo-tema { flex: 1; min-width: 240px; }
+.jm-select, .jm-data { font: inherit; font-size: 15px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); max-width: 320px; }
+.jm-calcular { padding: 11px 20px; }
+.jm-vara-escolhida { margin-top: 12px; font-size: 14px; color: var(--ink); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.jm-vara-escolhida[hidden] { display: none; }
+.jm-nota { margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: var(--ink-faint); }
+
+.jm-resumo { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.jm-card { padding: 16px 18px; }
+.jm-card-rotulo { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: var(--ink-faint); }
+.jm-numero { font-size: 32px; font-weight: 700; color: var(--ink); margin: 6px 0 4px; font-variant-numeric: tabular-nums; }
+.jm-card-destaque .jm-numero { color: var(--accent); font-size: 40px; }
+.jm-sub { font-size: 13px; color: var(--ink-soft); line-height: 1.4; }
+
+.jm-bloco { padding: 16px 20px; }
+.jm-titulo { margin: 0 0 12px; font-size: 16px; color: var(--ink); }
+.jm-rodape { margin: 10px 0 0; font-size: 13px; color: var(--ink-faint); }
+.jm-vazio { margin: 0; color: var(--ink-soft); font-size: 14px; }
+
+.jm-tabela-rolagem { overflow-x: auto; }
+.jm-tabela { width: 100%; border-collapse: collapse; font-size: 14px; }
+.jm-tabela th, .jm-tabela td { padding: 9px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; color: var(--ink); }
+.jm-tabela thead th { font-size: 12px; font-weight: 600; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .03em; }
+.jm-tabela tbody th { font-weight: 500; }
+.jm-num { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.jm-col-marcar { width: 28px; }
+.jm-col-marcar input { width: 16px; height: 16px; cursor: pointer; }
+.jm-col-nome { min-width: 200px; }
+.jm-col-taxa { min-width: 190px; }
+.jm-varas { display: block; font-size: 12px; color: var(--ink-faint); margin-top: 2px; font-weight: 400; }
+.jm-link { font: inherit; font-weight: 500; padding: 0; border: 0; background: none; color: var(--accent); cursor: pointer; text-align: left; }
+.jm-link:hover, .jm-ver:hover { text-decoration: underline; }
+.jm-ver { color: var(--accent); white-space: nowrap; font-size: 13px; text-decoration: none; }
+.jm-so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.jm-taxa { display: flex; align-items: center; gap: 8px; }
+.jm-barra { position: relative; flex: 1; height: 10px; border-radius: 5px; background: var(--surface-sunken); overflow: hidden; }
+.jm-barra-ic { position: absolute; top: 0; bottom: 0; background: var(--accent-soft); }
+.jm-barra-valor { position: absolute; left: 0; top: 2px; bottom: 2px; border-radius: 0 4px 4px 0; background: var(--accent); }
+.jm-pct { min-width: 38px; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
+.jm-poucos { font-size: 13px; color: var(--ink-faint); }
+.jm-ic-texto { font-size: 12px; color: var(--ink-faint); }
+
+.jm-meses { display: flex; gap: 6px; align-items: stretch; overflow-x: auto; padding-bottom: 4px; }
+.jm-mes { flex: 1; min-width: 42px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.jm-mes-valor { font-size: 12px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.jm-mes-area { width: 100%; height: 140px; display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid var(--line); }
+.jm-mes-coluna { width: 70%; max-width: 34px; background: var(--accent); border-radius: 4px 4px 0 0; }
+.jm-mes-nome { font-size: 12px; color: var(--ink-soft); }
+.jm-mes-n { font-size: 11px; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+
+.jm-dist { list-style: none; margin: 0; padding: 0; }
+.jm-dist-linha { display: grid; grid-template-columns: minmax(180px, 280px) 1fr auto; gap: 12px; align-items: center; padding: 6px 0; }
+.jm-dist-nome { color: var(--accent); text-decoration: none; font-size: 14px; }
+.jm-dist-nome:hover { text-decoration: underline; }
+.jm-dist-barra { height: 8px; border-radius: 4px; background: var(--surface-sunken); overflow: hidden; }
+.jm-dist-barra span { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--accent); }
+.jm-dist-n { font-size: 14px; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.jm-dist-pct { color: var(--ink-faint); }
+.jm-comparar { border: 1px solid var(--accent); }
+.jm-comparar .juris-limpar { margin-top: 10px; }
+
+@media (max-width: 860px) { .jm-resumo { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .jm-filtros, .jm-bloco { padding: 14px; }
+  .jm-campos { flex-direction: column; align-items: stretch; }
+  .jm-select, .jm-data { max-width: none; }
+  .jm-numero { font-size: 26px; }
+  .jm-card-destaque .jm-numero { font-size: 32px; }
+  .jm-dist-linha { grid-template-columns: 1fr auto; }
+  .jm-dist-barra { display: none; }
+}
+@media (forced-colors: active) { .jm-barra-valor, .jm-mes-coluna, .jm-dist-barra span { background: CanvasText; } }

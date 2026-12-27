@@ -805,7 +805,8 @@
     // Sem "base" = todas as bases; "precedentes" = so os precedentes obrigatorios.
     var b = p.get('base');
     estado.base = Object.prototype.hasOwnProperty.call(BASES_ACORDAOS, b) ? b : b === 'precedentes' ? '' : 'todas';
-    estado.orgao = (p.get('orgao') || '').slice(0, 40);
+    // Varas do 1o grau tem nomes longos ("Juizado Especial Cível e Criminal Adjunto à Vara Federal da SSJ de ..."): ate 120.
+    estado.orgao = (p.get('orgao') || '').slice(0, 120);
     estado.relator = (p.get('relator') || '').slice(0, 120);
     estado.resultado = Object.prototype.hasOwnProperty.call(NOMES_RESULTADO, p.get('resultado')) ? p.get('resultado') : '';
     estado.de = dataOk(p.get('de'));

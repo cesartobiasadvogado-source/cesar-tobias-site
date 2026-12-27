@@ -5664,12 +5664,15 @@
       '<p class="aviso-so-celular" role="note">No celular, dá para pesquisar e ler os julgados. Para buscar pela peça (.docx), use o tablet ou o computador.</p>' +
       '<div id="jurisprudencia-raiz"></div></section>';
 
+    var htmlJurimetria = '<section id="sec-jurimetria"><p class="section-label">Jurimetria</p>' +
+      '<div id="jurimetria-raiz"></div></section>';
     var htmlNoticias = '<section id="sec-noticias"><p class="section-label">Notícias do direito</p><div id="noticias-raiz"></div></section>';
 
     var MAPA_CONTEUDO_POR_PAGINA = {
       inicio: htmlInicio,
       calculos: htmlCalculos,
       jurisprudencia: htmlJurisprudencia,
+      jurimetria: htmlJurimetria,
       noticias: htmlNoticias, // qualquer usuario logado, como o Inicio: de proposito fora do mapa de permissoes
       // O Financeiro antigo (dashboard/fluxo de caixa) foi descontinuado -- ja existe uma
       // versao melhor em painel.html (financeiro_novo, com Painel Executivo). Notificacao
@@ -5711,6 +5714,7 @@
       conteudo: 'marketing',
       calculos: 'processos',
       jurisprudencia: 'processos',
+      jurimetria: 'processos',
     };
     var permissaoNecessaria = MAPA_PERMISSAO_POR_PAGINA[PAGINA_ATUAL];
     var paginaIndisponivel = outroEscritorio && PAGINAS_SO_ESCRITORIO_PRINCIPAL.indexOf(PAGINA_ATUAL) !== -1;
@@ -5816,6 +5820,7 @@
     }
     if (PAGINA_ATUAL === 'calculos' && window.CalculosUI) window.CalculosUI.montar(document.getElementById('calculos-raiz'));
     if (PAGINA_ATUAL === 'jurisprudencia' && window.JurisprudenciaUI) window.JurisprudenciaUI.montar(document.getElementById('jurisprudencia-raiz'));
+    if (PAGINA_ATUAL === 'jurimetria' && window.JurimetriaUI) window.JurimetriaUI.montar(document.getElementById('jurimetria-raiz'));
     if (PAGINA_ATUAL === 'conversas' && window.ConversasUI) window.ConversasUI.montarPagina(document.getElementById('conversas-raiz'));
     if (PAGINA_ATUAL === 'noticias' && window.NoticiasUI) {
       window.NoticiasUI.montar(document.getElementById('noticias-raiz'), {

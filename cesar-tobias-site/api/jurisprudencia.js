@@ -1057,6 +1057,146 @@ async function opcoes() {
   return dados;
 }
 
+// ---------- Jurimetria (acao=jurimetria): como cada vara e cada juiz decide, nas sentencas do 1o grau ----------
+// Le so as sentencas (TJAPS, TRT8S, TRF1S), com um usuario so de leitura. Uma ida ao banco por pedido: GROUPING SETS
+// devolve as contagens por vara + juiz + resultado e por mes + resultado; o resto (taxas, rankings) e conta feita aqui.
+// O tema e a mesma pesquisa por palavras da aba Jurisprudencia (sinonimos, singular/plural), no texto inteiro da
+// sentenca: e aproximado (a palavra pode estar so citada). Medido em 27/12/2026: "dano moral" no TJAP (19,5 mil
+// sentencas) ~60 ms; sem tema, o tribunal inteiro (67 mil) le so colunas curtas.
+// Procedencia = (procedente + parcialmente procedente) / (procedente + parcial + improcedente): so as de merito.
+// Com menos de MIN_CASOS_JURIMETRIA sentencas de merito, a taxa nao e mostrada (amostra pequena demais).
+const MIN_CASOS_JURIMETRIA = 20;
+const RESULTADOS_JURIMETRIA = ['procedente', 'parcialmente_procedente', 'improcedente', 'homologado', 'extinto', 'nao_identificado'];
+const NOMES_SENTENCAS = { TJAPS: 'TJAP (1º grau)', TRF1S: 'Justiça Federal no Amapá (varas e JEFs)', TRT8S: 'Justiça do Trabalho no Amapá' };
+const CACHE_JURIMETRIA_MS = 10 * 60 * 1000;
+const cacheJurimetria = new Map();
+
+// O coletor as vezes grava como juiz um pedaco do cargo ("Titular da", "Substituto Intimado"): isso nao e nome.
+// Nome valido: pelo menos duas palavras de 3 letras ou mais, sem comecar por cargo.
+function juizValido(nome) {
+  const t = String(nome || '').replace(/^\s*(pje|ap)\.\s*/i, '').replace(/^\s*convocad[oa]\s+/i, '').trim();
+  if (!t || /^(titular|substitut|convocad|coordenador|subscritor|assinad|ju[ií]z)/i.test(t)) return null;
+  const longas = t.split(/\s+/).filter((w) => w.replace(/[^A-Za-zÀ-ÿ]/g, '').length >= 3);
+  return longas.length >= 2 && t.length <= 120 ? t : null;
+}
+
+// Intervalo de confianca de 95% (Wilson) para a taxa: diz quanto o numero pode variar so pelo tamanho da amostra.
+function intervaloWilson(sucessos, n) {
+  if (!n) return null;
+  const z = 1.96;
+  const p = sucessos / n;
+  const den = 1 + (z * z) / n;
+  const centro = (p + (z * z) / (2 * n)) / den;
+  const margem = (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / den;
+  return [Math.max(0, Math.round((centro - margem) * 100)), Math.min(100, Math.round((centro + margem) * 100))];
+}
+function contagemVazia() { const c = { total: 0 }; RESULTADOS_JURIMETRIA.forEach((r) => { c[r] = 0; }); return c; }
+function somar(c, resultado, n) {
+  const r = RESULTADOS_JURIMETRIA.indexOf(resultado) !== -1 ? resultado : 'nao_identificado';
+  c[r] += n;
+  c.total += n;
+}
+function metricas(c) {
+  const ganho = c.procedente + c.parcialmente_procedente;
+  const merito = ganho + c.improcedente;
+  const suficiente = merito >= MIN_CASOS_JURIMETRIA;
+  return Object.assign({}, c, {
+    merito, ganho,
+    acordo: c.homologado,
+    pct: suficiente ? Math.round((100 * ganho) / merito) : null,
+    ic: suficiente ? intervaloWilson(ganho, merito) : null,
+    pct_procedente: suficiente ? Math.round((100 * c.procedente) / merito) : null,
+    pct_acordo: c.total ? Math.round((100 * c.homologado) / c.total) : null,
+    pct_extinto: c.total ? Math.round((100 * c.extinto) / c.total) : null,
+  });
+}
+// Ranking: com taxa primeiro (maior procedencia no topo; empate, mais casos), depois os de poucos casos.
+function ordenarRanking(lista) {
+  return lista.sort((a, b) => {
+    if ((a.pct == null) !== (b.pct == null)) return a.pct == null ? 1 : -1;
+    if (a.pct != null && a.pct !== b.pct) return b.pct - a.pct;
+    return b.merito - a.merito || b.total - a.total || String(a.nome).localeCompare(String(b.nome), 'pt-BR');
+  });
+}
+
+async function jurimetria(query) {
+  const disponiveis = SENTENCAS.filter(sentencasLigadas).map((t) => ({ codigo: t, nome: NOMES_SENTENCAS[t] || t }));
+  const tribunal = disponiveis.some((d) => d.codigo === query.tribunal) ? String(query.tribunal) : null;
+  if (!tribunal) return { tribunal: null, disponiveis, min_casos: MIN_CASOS_JURIMETRIA };
+  const termo = String(query.q || '').trim().slice(0, MAX_TERMO);
+  const { de, ate } = periodo(query);
+  const orgao = /^[^\u0000-\u001f]{3,120}$/.test(String(query.orgao || '')) ? String(query.orgao) : null;
+  const chave = JSON.stringify([tribunal, termo, de, ate, orgao]);
+  const guardado = cacheJurimetria.get(chave);
+  if (guardado && guardado.validade > Date.now()) return guardado.dados;
+
+  const params = [tribunal];
+  const condicoes = ['a.tribunal = $1'];
+  const plano = termo ? planoDoTermo(termo, false, query) : null;
+  if (termo) condicoes.push(BUSCA_ACORDAO + ' @@ ' + buscaJuris.sqlTsquery(termo, params, null, plano));
+  if (orgao) { params.push(orgao); condicoes.push('a.orgao_julgador = $' + params.length); }
+  if (de) { params.push(de); condicoes.push('a.data_publicacao >= $' + params.length + '::date'); }
+  if (ate) { params.push(ate); condicoes.push('a.data_publicacao <= $' + params.length + '::date'); }
+  const linhas = await consultar(
+    'SELECT grouping(f.mes) AS sem_mes, f.orgao, f.juiz, f.mes, f.resultado, count(*) AS n FROM (' +
+      "SELECT coalesce(a.orgao_julgador, '') AS orgao, a.relator AS juiz, to_char(a.data_publicacao, 'YYYY-MM') AS mes, " +
+      "coalesce(a.resultado, 'nao_identificado') AS resultado FROM acordao a WHERE " + condicoes.join(' AND ') +
+    ') f GROUP BY GROUPING SETS ((f.orgao, f.juiz, f.resultado), (f.mes, f.resultado))',
+    params, urlDoTribunal(tribunal)
+  );
+
+  const resumo = contagemVazia();
+  const varas = {};
+  const juizes = {};
+  const meses = {};
+  const semJuiz = contagemVazia();
+  linhas.forEach((l) => {
+    const n = parseInt(l.n, 10) || 0;
+    if (String(l.sem_mes) === '1') {
+      // conjunto (vara, juiz, resultado)
+      const nomeVara = l.orgao || 'Vara não informada';
+      const v = varas[nomeVara] || (varas[nomeVara] = Object.assign(contagemVazia(), { nome: nomeVara }));
+      somar(v, l.resultado, n);
+      const nomeJuiz = juizValido(l.juiz);
+      if (!nomeJuiz) { somar(semJuiz, l.resultado, n); return; }
+      // Mesmo juiz escrito de jeitos diferentes ("Câmara Attiê" / "Camara Attie", com ou sem "de"): uma linha so.
+      const k = chaveRelator(nomeJuiz).replace(/\b(DE|DA|DO|DOS|DAS|E)\b/g, ' ').replace(/\s+/g, ' ').trim();
+      const j = juizes[k] || (juizes[k] = Object.assign(contagemVazia(), { grafias: {}, varas: {} }));
+      somar(j, l.resultado, n);
+      j.grafias[nomeJuiz] = (j.grafias[nomeJuiz] || 0) + n;
+      j.varas[nomeVara] = (j.varas[nomeVara] || 0) + n;
+    } else {
+      // conjunto (mes, resultado): soma tambem o resumo (cada sentenca entra uma vez aqui)
+      somar(resumo, l.resultado, n);
+      if (!l.mes) return;
+      const m = meses[l.mes] || (meses[l.mes] = Object.assign(contagemVazia(), { mes: l.mes }));
+      somar(m, l.resultado, n);
+    }
+  });
+  const porVara = ordenarRanking(Object.keys(varas).map((k) => Object.assign(metricas(varas[k]), { nome: varas[k].nome })));
+  const porJuiz = ordenarRanking(Object.keys(juizes).map((k) => {
+    const j = juizes[k];
+    const nome = Object.keys(j.grafias).sort((a, b) => j.grafias[b] - j.grafias[a])[0];
+    const listaVaras = Object.keys(j.varas).sort((a, b) => j.varas[b] - j.varas[a]);
+    // codigo = chave do filtro de juiz da aba Jurisprudencia (a grafia mais comum), para o clique abrir as sentencas.
+    return Object.assign(metricas(j), { codigo: chaveRelatorUnica(nome), nome: nomeLegivel(nome), varas: listaVaras.slice(0, 3), outras_varas: Math.max(0, listaVaras.length - 3) });
+  }));
+  const porMes = Object.keys(meses).sort().map((k) => Object.assign(metricas(meses[k]), { mes: k }));
+  const dados = Object.assign({
+    tribunal, nome: NOMES_SENTENCAS[tribunal] || tribunal, disponiveis, q: termo, de, ate, orgao,
+    min_casos: MIN_CASOS_JURIMETRIA,
+    periodo: porMes.length ? { de: porMes[0].mes, ate: porMes[porMes.length - 1].mes } : null,
+    resumo: metricas(resumo),
+    por_vara: porVara,
+    por_juiz: porJuiz,
+    sem_juiz: semJuiz.total,
+    por_mes: porMes,
+  }, plano && !plano.websearch ? { sinonimos: buscaJuris.sinonimosUsados(plano) } : {});
+  if (cacheJurimetria.size > 200) cacheJurimetria.clear();
+  cacheJurimetria.set(chave, { dados, validade: Date.now() + CACHE_JURIMETRIA_MS });
+  return dados;
+}
+
 // ---------- Busca pela peca (acao=peca, POST): julgados para UMA tese de cada vez ----------
 // A peca e lida no navegador do advogado (jurisprudencia-peca.js); aqui chegam so a area e as palavras da tese, ja sem
 // nomes, CPF e numeros (e de novo limpas abaixo, por garantia). Reaproveita as mesmas pesquisas da aba (buscar e
@@ -1209,6 +1349,7 @@ const handler = async (req, res) => {
     }
     if (query.acao === 'opcoes') { res.status(200).json(await opcoes()); return; }
     if (query.acao === 'contagem') { res.status(200).json(await contarTodas(query)); return; }
+    if (query.acao === 'jurimetria') { res.status(200).json(await jurimetria(query)); return; }
     res.status(200).json(query.base === 'acordaos' ? await buscarAcordaos(query) : await buscar(query));
   } catch (e) {
     res.status(502).json({ erro: 'Não foi possível consultar a jurisprudência agora. Tente de novo.' });
@@ -1237,4 +1378,4 @@ async function lerJulgado(id) {
 module.exports = handler;
 // Pesquisa sem a conferencia da sessao do painel: so para quem ja conferiu o acesso de outro jeito (api/mcp.js, pela chave).
 module.exports.pesquisa = { buscar, buscarAcordaos, contarTodas, lerJulgado, TRIBUNAIS, ESPECIES, TRIBUNAIS_ACORDAO, RESULTADOS, ORGAOS_TJAP, ORGAOS_TRT8, ORGAOS_TRF1, ORGAOS_TRPAAP, ORGAOS_ACORDAO };
-module.exports._interno = { consultar, urlDoTribunal, gruposPorBanco, buscarPeca, termosDaPeca, variantesDaTese, consultaDaTese, frequenciaDasPalavras, AREAS_PECA, resultadoPedido, RESULTADOS, contarTodas, dataValida, periodo, chaveRelator, relatoresDoTexto, relatorPedido, agruparRelatores, nomeLegivel, formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, classeCurta, linkAcordaoStj, linkProcessoTrt8, ementaTrt8, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };
+module.exports._interno = { jurimetria, juizValido, intervaloWilson, metricas, MIN_CASOS_JURIMETRIA, limparJurimetria: () => cacheJurimetria.clear(), consultar, urlDoTribunal, gruposPorBanco, buscarPeca, termosDaPeca, variantesDaTese, consultaDaTese, frequenciaDasPalavras, AREAS_PECA, resultadoPedido, RESULTADOS, contarTodas, dataValida, periodo, chaveRelator, relatoresDoTexto, relatorPedido, agruparRelatores, nomeLegivel, formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, classeCurta, linkAcordaoStj, linkProcessoTrt8, ementaTrt8, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };
