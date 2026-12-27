@@ -312,7 +312,7 @@
       info = fmtNumero(tr.total) + ' acórdãos das Turmas Recursais dos Juizados Especiais Federais do Pará e do Amapá';
       if (tr.de && tr.ate) info += ' julgados de ' + fmtData(tr.de) + ' a ' + fmtData(tr.ate);
       info += '. Fonte: arquivo de dados abertos do CJF (carga única de dez/2026; o CJF parou de atualizar em jul/2025, e quase tudo é de 2017 a 2024). ' +
-        'Guardamos a ementa e a decisão da Turma; o inteiro teor fica no processo, na consulta pública do PJe do TRF1.';
+        'Guardamos a ementa e a decisão da Turma; o acórdão abre no site do CJF em "Abrir inteiro teor no CJF".';
       alvo.textContent = info;
       return;
     }

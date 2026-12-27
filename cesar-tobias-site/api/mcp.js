@@ -33,7 +33,7 @@ const INSTRUCOES =
   'por dados do caso. Bases: precedentes qualificados (STF, STJ, TST, TNU, TRF1, TRT8, TJAP; súmulas, OJs e PNs do ' +
   'TST); acórdãos do STJ (últimos 12 meses), TJAP (desde mar/2025, inclui Turmas Recursais), TNU (desde 2017), ' +
   'TRT8 (' + RECORTE_TRT8 + '), TRF1 (' + RECORTE_TRF1 + ') e TRPAAP (Turmas Recursais dos JEFs do Pará e do Amapá, ' +
-  'carga única do CJF, até jul/2025, quase tudo de 2017 a 2024; sem link do inteiro teor). Fluxo sugerido: contar_por_tribunal para ver onde há resultado; pesquisar_acordaos ou ' +
+  'carga única do CJF, até jul/2025, quase tudo de 2017 a 2024; o link abre o acórdão no site do CJF). Fluxo sugerido: contar_por_tribunal para ver onde há resultado; pesquisar_acordaos ou ' +
   'pesquisar_precedentes no tribunal que interessa; ler_julgado para a ementa inteira antes de citar. Só cite o que ' +
   'veio do banco, com o link da fonte. O campo "resultado" é estimativa por regra de texto: confira no inteiro teor. ' +
   'A pesquisa já procura sinônimos jurídicos (ex.: BPC = benefício assistencial = LOAS) e singular/plural. Quando ' +
@@ -70,7 +70,7 @@ const FERRAMENTAS = [
     description: 'Lista acórdãos de um tribunal (20 por página), com ementa resumida, órgão, relator, data, resultado ' +
       'estimado e link. STJ: últimos 12 meses. TJAP: desde mar/2025, data da publicação no DJEN; inclui Turmas ' +
       'Recursais do JEC. TNU: desde 2017. TRT8: ' + RECORTE_TRT8 + ', data de assinatura. TRF1: ' + RECORTE_TRF1 + ', data da publicação no DJEN. ' +
-      'TRPAAP: Turmas Recursais dos JEFs do Pará e do Amapá, até jul/2025, data do julgamento, sem link do inteiro teor.',
+      'TRPAAP: Turmas Recursais dos JEFs do Pará e do Amapá, até jul/2025, data do julgamento, link para o acórdão no CJF.',
     inputSchema: {
       type: 'object',
       properties: {

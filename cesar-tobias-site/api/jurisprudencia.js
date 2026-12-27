@@ -414,9 +414,14 @@ async function buscar(query) {
 // inteiro teor); ementa + link; a data e a da disponibilizacao no DJEN (coletor acordaos_trf1.py, dez/2026).
 // TRPAAP: Turmas Recursais dos JEFs do Para e do Amapa, carga unica do arquivo aberto do CJF (jurisprudencia_jef1,
 // baixado em 26/12/2026; acordaos_tr_cjf.py), de 2002 a jul/2025. Ementa, a "decisao" da Turma (em
-// informacoes_complementares) e a data do julgamento; sem link do inteiro teor (o do CJF e so a pagina geral do PJe).
+// informacoes_complementares) e a data do julgamento; o botao abre o acordao na pesquisa do CJF pelo id do documento
+// (o link de inteiro teor do arquivo e so a pagina geral do PJe e nao e usado).
 const TRIBUNAIS_ACORDAO = ['STJ', 'TJAP', 'TNU', 'TRT8', 'TRF1', 'TRPAAP'];
 const SIGLA_ACORDAO = { TRPAAP: 'TR PA/AP' };
+// Pagina do acordao na pesquisa do CJF: o id do documento e o mesmo do arquivo aberto (64 letras e numeros), conferido
+// pela Claude do Chrome em 27/12/2026 em dois processos (Compartilhar > Copiar link abre direto o acordao).
+const CJF_DOCUMENTO = 'https://jurisprudencia.cjf.jus.br/?documento=';
+function linkAcordaoCjf(id) { return /^[0-9a-f]{64}$/.test(String(id || '')) ? CJF_DOCUMENTO + id : null; }
 const ORGAOS_TRPAAP = ['1ª Turma Recursal PA/AP', '2ª Turma Recursal PA/AP', '1ª Turma Recursal PA', '1ª Turma Recursal AP'];
 const ORGAOS_TJAP = ['Câmara Única', 'Turma Recursal', 'Secção Única', 'Tribunal Pleno'];
 const ORGAOS_TRF1 = ['1ª Turma', '2ª Turma', '3ª Turma', '4ª Turma', '5ª Turma', '6ª Turma', '7ª Turma', '8ª Turma',
@@ -505,8 +510,8 @@ function montarAcordao(a) {
     tese: semConteudo(textoPuro(a.tese_juridica)),
     tema: a.tema || null,
     informacoes_complementares: textoPuro(a.informacoes_complementares),
-    link: trpaap ? null : teor ? linkSeguro(a.url_inteiro_teor) : trt8 ? linkProcessoTrt8(a.numero_processo) : linkAcordaoStj(a.numero_registro),
-    link_nome: teor ? 'Abrir inteiro teor' : trt8 ? 'Abrir o processo no PJe do TRT8' : 'Abrir no STJ',
+    link: trpaap ? linkAcordaoCjf(a.id_fonte) : teor ? linkSeguro(a.url_inteiro_teor) : trt8 ? linkProcessoTrt8(a.numero_processo) : linkAcordaoStj(a.numero_registro),
+    link_nome: trpaap ? 'Abrir inteiro teor no CJF' : teor ? 'Abrir inteiro teor' : trt8 ? 'Abrir o processo no PJe do TRT8' : 'Abrir no STJ',
     fonte_data: tjap || trf1 ? 'DJEN' : null,
     // Na pesquisa do TRT8 a data e a da assinatura do acordao (a tela deles chama assim).
     data_assinatura: trt8,
