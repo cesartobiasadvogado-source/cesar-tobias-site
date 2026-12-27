@@ -211,9 +211,13 @@ button.conv-citacao { cursor: pointer; }
   .page:has(#sec-conversas) { padding: 0 0 calc(70px + env(safe-area-inset-bottom, 0px)); }
   .conversas-pagina { display: block; height: auto; min-height: 0; border: 0; border-radius: 0; background: none; overflow: visible; }
   .conversas-lista { border: 0; overflow: visible; }
+  html:has(#sec-conversas) body { min-height: calc(100dvh + 1px); }      /* sempre rola um pouco: ver realinharTela */
   .conversas-lado { display: none; }
   .conversas-pagina.tem-conversa .conversas-lado { display: flex; position: fixed; z-index: 32; left: 0; right: 0; top: var(--conv-topo, 0px); height: var(--conv-altura, 100dvh); }
-  html.conversa-tela-cheia, html.conversa-tela-cheia body { overflow: hidden; }
+  /* Com a conversa aberta, o que ficaria embaixo dela sai da tela de verdade, em vez de so ficar coberto com a rolagem
+     travada: no iPhone, coberto, o topo continuava sem receber toque depois de voltar para a lista. */
+  html.conversa-tela-cheia :is(.hdr-topo, .barra-inferior, .conversas-lista) { display: none; }
+  html.conversa-tela-cheia:has(#sec-conversas) body { min-height: 0; }
   .conversas-pagina .conv-voltar { display: flex; }
   .conversas-pagina .conv-topo { padding: calc(6px + env(safe-area-inset-top, 0px)) 14px 6px 4px; }
   .conv-rolagem { padding: 8px 12px; }
