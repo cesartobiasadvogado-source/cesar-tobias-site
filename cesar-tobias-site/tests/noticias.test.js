@@ -218,12 +218,12 @@ test('fontes com falha: so o administrador ve', () => {
   assert.strictEqual(ui.htmlSituacao(), '');
 });
 
-test('menu: Noticias logo abaixo de Jurisprudencia em todas as paginas, sem exigir permissao', () => {
+test('menu: Noticias logo abaixo de Jurisprudencia (e da Jurimetria) em todas as paginas, sem exigir permissao', () => {
   const paginas = fs.readdirSync(raiz).filter((f) => /^painel.*\.html$/.test(f));
-  assert.strictEqual(paginas.length, 28);
+  assert.strictEqual(paginas.length, 29);
   paginas.forEach((f) => {
     const h = fs.readFileSync(path.join(raiz, f), 'utf8');
-    assert(/Jurisprudência\s*<\/a>\s*<a class="nav-item" href="painel-noticias\.html#sec-noticias">/.test(h), f);
+    assert(/Jurisprudência\s*<\/a>\s*<a class="nav-item" data-secao="processos" href="painel-jurimetria\.html#sec-jurimetria">[\s\S]*?Jurimetria\s*<\/a>\s*<a class="nav-item" href="painel-noticias\.html#sec-noticias">/.test(h), f);
   });
   const app = fs.readFileSync(path.join(raiz, 'painel-app.js'), 'utf8');
   const mapa = app.slice(app.indexOf('var MAPA_PERMISSAO_POR_PAGINA'), app.indexOf('var permissaoNecessaria'));
