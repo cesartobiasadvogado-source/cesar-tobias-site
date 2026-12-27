@@ -26,7 +26,7 @@ test('o aviso diz que contratos, processos e backups sao apagados e que nao ha v
   assert.strictEqual(apagado.titulo, 'Será apagado');
   const textoApagado = apagado.itens.join(' ');
   for (const item of ['clientes', 'processos', 'prazos', 'contratos', 'financeiro', 'triagens', 'conversas internas', 'auditoria',
-    'cópias de segurança', 'Google', 'Asaas', 'WhatsApp', 'cadastro']) {
+    'arquivos enviados nas conversas', 'cópias de segurança', 'Google', 'Asaas', 'WhatsApp', 'cadastro']) {
     assert(textoApagado.includes(item), 'falta em "Será apagado": ' + item);
   }
   assert.strictEqual(mantido.titulo, 'Não será apagado');
@@ -62,10 +62,10 @@ test('alerta do prazo de 30 dias so aparece dentro do prazo ou sem data', () => 
 });
 
 test('falha parcial: mostra o que falhou e avisa que restaurar nao traz o banco de volta', () => {
-  const passos = [['google', false], ['asaas', false], ['whatsapp', true], ['banco', true], ['backups', false], ['cadastro', false]]
+  const passos = [['google', false], ['asaas', false], ['whatsapp', true], ['banco', true], ['arquivos do chat', false], ['backups', false], ['cadastro', false]]
     .map(([passo, ok]) => ({ passo, ok, detalhe: 'AccessDenied' }));
   const m = T.textoFalhaApagarEscritorio({ status: 502, message: 'x', dados: { passos } });
-  assert(m.includes('Falhou: acesso ao Google, chave do Asaas, cópias de segurança.'), m);
+  assert(m.includes('Falhou: acesso ao Google, chave do Asaas, arquivos das conversas internas, cópias de segurança.'), m);
   assert(m.includes('Já concluído: conexão do WhatsApp, dados do banco.'), m);
   assert(m.includes('"Restaurar" não os traz de volta'), m);
   assert(!m.includes('AccessDenied'));

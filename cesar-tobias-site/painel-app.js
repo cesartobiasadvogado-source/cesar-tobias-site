@@ -6179,7 +6179,7 @@
       secoes: [
         { titulo: 'Será apagado', itens: [
           'Os dados do escritório no banco: clientes, processos, prazos, agenda, tarefas, contratos, financeiro, cálculos, triagens, conversas internas e auditoria.',
-          'As cópias de segurança do banco desse escritório.',
+          'Os arquivos enviados nas conversas internas e as cópias de segurança do banco desse escritório.',
           'O acesso ao Google, a chave do Asaas guardada aqui e a conexão do WhatsApp.',
           'O cadastro do escritório, por último e só se todo o resto der certo.',
         ] },
@@ -6196,7 +6196,7 @@
 
   var NOMES_PASSOS_EXCLUSAO = {
     google: 'acesso ao Google', asaas: 'chave do Asaas', whatsapp: 'conexão do WhatsApp',
-    banco: 'dados do banco', backups: 'cópias de segurança', cadastro: 'cadastro',
+    banco: 'dados do banco', 'arquivos do chat': 'arquivos das conversas internas', backups: 'cópias de segurança', cadastro: 'cadastro',
   };
 
   // Mensagem de erro do "Apagar definitivamente". A Lambda responde 502 com `passos` quando so parte foi apagada.

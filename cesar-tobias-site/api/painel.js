@@ -372,7 +372,7 @@ module.exports = async (req, res) => {
   // Conversas da equipe. So passam a operacao e os campos conhecidos, sempre no corpo. O texto nao e registrado aqui.
   // 'marcador' (a consulta repetida) leva so o passe: a sessao nem segue para a Lambda.
   if (acao === 'chat') {
-    const OPERACOES_CHAT = ['marcador', 'entrar', 'conversas', 'mensagens', 'abrir_direta', 'abrir_processo', 'enviar', 'editar', 'apagar', 'lida', 'criar_tarefa', 'avisar', 'buscar', 'reagir', 'ajustar'];
+    const OPERACOES_CHAT = ['marcador', 'entrar', 'conversas', 'mensagens', 'abrir_direta', 'abrir_processo', 'enviar', 'editar', 'apagar', 'lida', 'criar_tarefa', 'avisar', 'buscar', 'reagir', 'ajustar', 'preparar_arquivo', 'arquivo'];
     if (req.method !== 'POST' || OPERACOES_CHAT.indexOf(corpo.op) === -1) {
       res.status(400).json({ erro: 'Operacao invalida.' });
       return;
@@ -388,6 +388,12 @@ module.exports = async (req, res) => {
         if (typeof corpo[par[0]] === 'string') envioChat[par[0]] = corpo[par[0]].slice(0, par[1]);
       });
       ['fixada', 'silenciada'].forEach(function (c) { if (typeof corpo[c] === 'boolean') envioChat[c] = corpo[c]; });
+      // o arquivo em si nunca passa por aqui: vai do aparelho direto para o armazenamento, com um link assinado pela Lambda
+      if (corpo.arquivo && typeof corpo.arquivo === 'object') {
+        envioChat.arquivo = {};
+        ['nome', 'envio'].forEach(function (c) { if (typeof corpo.arquivo[c] === 'string') envioChat.arquivo[c] = corpo.arquivo[c].slice(0, 300); });
+        ['tamanho', 'tamanho_mini', 'duracao', 'largura', 'altura'].forEach(function (c) { if (Number.isSafeInteger(corpo.arquivo[c])) envioChat.arquivo[c] = corpo.arquivo[c]; });
+      }
       if (Array.isArray(corpo.mencoes)) envioChat.mencoes = corpo.mencoes.filter(Number.isSafeInteger).slice(0, 20);
     }
     res.setHeader('Cache-Control', 'no-store');
