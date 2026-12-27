@@ -272,6 +272,21 @@
     if (est && est.conversa) est.conversa.manterNoFim();
   }
 
+  // iPhone: quando o teclado fecha, o topo e a barra de baixo podem ficar com a area de toque deslocada ate a pagina
+  // rolar. A lista e curta e nao rola sozinha: um passo de 1 ponto, que volta em seguida, poe tudo no lugar.
+  function realinharTela() {
+    [0, 350, 800].forEach(function (ms) {
+      setTimeout(function () {
+        var html = document.documentElement;
+        if (!window.matchMedia('(max-width: 1024px)').matches || !document.getElementById('sec-conversas')) return;
+        if (html.classList.contains('conversa-tela-cheia') || /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
+        var y = window.scrollY;
+        window.scrollTo({ top: y > 0 ? y - 1 : 1, behavior: 'instant' });
+        window.scrollTo({ top: y, behavior: 'instant' });
+      }, ms);
+    });
+  }
+
   // ---------------------------------------------------------------- notificacoes no aparelho
 
   // Pedido a parte, depois de a mensagem estar salva: se falhar, a mensagem ja foi e so a notificacao nao sai.
@@ -1350,9 +1365,10 @@
       seguirEndereco: function () {
         var id = idDoEndereco();
         if (!caixa.isConnected) return;
+        if (!id && lado.contains(document.activeElement)) document.activeElement.blur();      // fecha o teclado antes de a conversa sumir
         caixa.classList.toggle('tem-conversa', !!id);
         document.documentElement.classList.toggle('conversa-tela-cheia', !!id);
-        if (!id) { fecharConversa(); lado.innerHTML = '<p class="conv-vazio conversas-escolha">Escolha uma conversa ao lado.</p>'; }
+        if (!id) { fecharConversa(); lado.innerHTML = '<p class="conv-vazio conversas-escolha">Escolha uma conversa ao lado.</p>'; realinharTela(); }
         else if (!est.conversa || est.conversa.id !== id) {
           abrirConversa(lado, { id: id, mensagem: abrirEm, aoVoltar: function () { if (veioDaLista) history.back(); else location.hash = ''; veioDaLista = false; }, aoMudar: aoMudar }).focarTitulo();
         } else if (abrirEm) est.conversa.irPara(abrirEm);
@@ -1369,6 +1385,7 @@
       d.conversas.sort(function (a, b) { return !!b.fixada - !!a.fixada || (a.fixada ? 0 : (b.tipo === 'geral') - (a.tipo === 'geral') || (b.ultima ? b.ultima.id : 0) - (a.ultima ? a.ultima.id : 0)); });
       pagina.pintarLista();
     }
+    caixa.addEventListener('focusout', realinharTela);
     itens.addEventListener('click', function (ev) {
       var a = ev.target.closest('a');
       if (a) {
