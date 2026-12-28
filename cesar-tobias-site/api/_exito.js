@@ -24,7 +24,7 @@ const JUSTICAS = {
     nome: 'TJAP', sentencas: 'TJAPS', acordaos: ['TJAP'], area: 'civel',
     rotas: {
       juizado: { base: 'TJAP', nome: 'Turma Recursal do TJAP', desde: null, classe: "a.classe = 'Recurso Inominado Cível'" },
-      comum: { base: 'TJAP', nome: 'TJAP (Câmara Única e Pleno)', desde: null, classe: "a.classe IN ('Apelação Cível', 'Apelação / Remessa Necessária', 'Remessa Necessária Cível') AND coalesce(a.orgao_julgador, '') <> 'Turma Recursal'" },
+      comum: { base: 'TJAP', nome: 'Câmara Única e Pleno do TJAP', desde: null, classe: "a.classe IN ('Apelação Cível', 'Apelação / Remessa Necessária', 'Remessa Necessária Cível') AND coalesce(a.orgao_julgador, '') <> 'Turma Recursal'" },
     },
   },
   '4.01': {
