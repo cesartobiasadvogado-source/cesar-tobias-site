@@ -12,6 +12,8 @@
 .jm-nota { margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: var(--ink-faint); }
 
 .jm-resumo { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.jm-resumo.jm-com-tempo { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.jm-campo-rotulo[hidden] { display: none; }
 .jm-card { padding: 16px 18px; }
 .jm-card-rotulo { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: var(--ink-faint); }
 .jm-numero { font-size: 32px; font-weight: 700; color: var(--ink); margin: 6px 0 4px; font-variant-numeric: tabular-nums; }
@@ -66,7 +68,8 @@
 .jm-comparar { border: 1px solid var(--accent); }
 .jm-comparar .juris-limpar { margin-top: 10px; }
 
-@media (max-width: 860px) { .jm-resumo { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1100px) { .jm-resumo.jm-com-tempo { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 860px) { .jm-resumo, .jm-resumo.jm-com-tempo { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) {
   .jm-filtros, .jm-bloco { padding: 14px; }
   .jm-campos { flex-direction: column; align-items: stretch; }

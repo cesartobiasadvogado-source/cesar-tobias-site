@@ -1119,6 +1119,101 @@ function ordenarRanking(lista) {
   });
 }
 
+// ---------- Jurimetria, 2a etapa: dados do DataJud do CNJ por processo (tabela processo_datajud) ----------
+// Preenchida pela funcao de SP (jurisprudencia/datajud_sentencas.py). Enquanto a tabela nao existe, a aba funciona
+// como na 1a etapa (sem tempo e sem assunto). Tempo ate a sentenca = data da publicacao da sentenca no DJEN menos a
+// data de ajuizamento no DataJud; fica de fora o que for negativo ou passar de 15 anos (numero trocado/processo antigo).
+const DIAS_MAX_TEMPO = 15 * 365;
+const tabelaDatajud = new Map();
+async function datajudLigado(url) {
+  const guardado = tabelaDatajud.get(url || '');
+  if (guardado && guardado.validade > Date.now()) return guardado.ok;
+  let ok = false;
+  try {
+    const l = await consultar("SELECT to_regclass('public.processo_datajud') IS NOT NULL AS ok", [], url);
+    ok = !!(l[0] && (l[0].ok === true || l[0].ok === 't'));
+  } catch (e) { ok = false; }
+  tabelaDatajud.set(url || '', { ok, validade: Date.now() + CACHE_JURIMETRIA_MS });
+  return ok;
+}
+function numeroOuNull(v) { const n = parseFloat(v); return isFinite(n) ? n : null; }
+function tempoDaLinha(l) {
+  const n = parseInt(l.n_tempo, 10) || 0;
+  if (!n) return { n: 0, mediana: null, p25: null, p75: null };
+  return { n, mediana: Math.round(numeroOuNull(l.mediana)), p25: Math.round(numeroOuNull(l.p25)), p75: Math.round(numeroOuNull(l.p75)) };
+}
+// Tempo (mediana e quartis) no total, por vara e por juiz, e a conferencia do resultado lido no texto com o andamento
+// de julgamento que o tribunal mandou ao CNJ (so sentencas de merito dos dois lados).
+async function tempoEConferencia(condicoes, params, url) {
+  const linhas = await consultar(
+    'SELECT grouping(f.orgao) AS g_orgao, grouping(f.juiz) AS g_juiz, f.orgao, f.juiz, count(f.dias) AS n_tempo, ' +
+      'percentile_cont(0.5) WITHIN GROUP (ORDER BY f.dias) AS mediana, ' +
+      'percentile_cont(0.25) WITHIN GROUP (ORDER BY f.dias) AS p25, percentile_cont(0.75) WITHIN GROUP (ORDER BY f.dias) AS p75, ' +
+      'count(*) FILTER (WHERE f.achado) AS n_datajud, count(*) AS n, ' +
+      'count(*) FILTER (WHERE f.ganho_texto IS NOT NULL AND f.ganho_cnj IS NOT NULL) AS n_conf, ' +
+      'count(*) FILTER (WHERE f.ganho_texto = f.ganho_cnj) AS n_iguais, ' +
+      'count(*) FILTER (WHERE f.corrigido) AS n_corrigidas ' +
+    'FROM (' +
+      "SELECT coalesce(a.orgao_julgador, '') AS orgao, a.relator AS juiz, d.achado, " +
+      'CASE WHEN d.data_ajuizamento IS NOT NULL AND a.data_publicacao >= d.data_ajuizamento ' +
+        'AND a.data_publicacao - d.data_ajuizamento <= ' + DIAS_MAX_TEMPO + ' THEN a.data_publicacao - d.data_ajuizamento END AS dias, ' +
+      "CASE WHEN a.resultado IN ('procedente', 'parcialmente_procedente') THEN 1 WHEN a.resultado = 'improcedente' THEN 0 END AS ganho_texto, " +
+      "CASE WHEN NOT (" + JANELA_CNJ + ") THEN NULL WHEN d.resultado_datajud IN ('procedente', 'parcialmente_procedente') THEN 1 WHEN d.resultado_datajud = 'improcedente' THEN 0 END AS ganho_cnj, " +
+      "coalesce(" + JANELA_CNJ + " AND d.resultado_datajud IS DISTINCT FROM a.resultado, false) AS corrigido " +
+      'FROM acordao a LEFT JOIN processo_datajud d ON d.numero_processo = a.numero_processo WHERE ' + condicoes.join(' AND ') +
+    ') f GROUP BY GROUPING SETS ((), (f.orgao), (f.juiz))',
+    params, url
+  );
+  const out = { resumo: null, varas: {}, juizes: {} };
+  linhas.forEach((l) => {
+    const tempo = tempoDaLinha(l);
+    if (String(l.g_orgao) === '1' && String(l.g_juiz) === '1') {
+      const nConf = parseInt(l.n_conf, 10) || 0;
+      out.resumo = Object.assign(tempo, {
+        com_datajud: parseInt(l.n_datajud, 10) || 0,
+        total: parseInt(l.n, 10) || 0,
+        conferidas: nConf,
+        pct_confere: nConf >= MIN_CASOS_JURIMETRIA ? Math.round((100 * (parseInt(l.n_iguais, 10) || 0)) / nConf) : null,
+        corrigidas: parseInt(l.n_corrigidas, 10) || 0,
+      });
+    } else if (String(l.g_juiz) === '1') {
+      out.varas[l.orgao || 'Vara não informada'] = tempo;
+    } else {
+      out.juizes[l.juiz == null ? '' : l.juiz] = tempo;
+    }
+  });
+  return out;
+}
+// Assuntos do CNJ que aparecem nas sentencas do filtro atual (sem o filtro de assunto), os mais comuns primeiro.
+async function assuntosDatajud(condicoes, params, url) {
+  const linhas = await consultar(
+    'SELECT d.assunto_codigo AS codigo, max(d.assunto_nome) AS nome, count(*) AS n FROM acordao a ' +
+    'JOIN processo_datajud d ON d.numero_processo = a.numero_processo WHERE d.assunto_codigo IS NOT NULL AND ' +
+    condicoes.join(' AND ') + ' GROUP BY 1 ORDER BY 3 DESC, 2 LIMIT 60',
+    params, url
+  );
+  return linhas.map((l) => ({ codigo: parseInt(l.codigo, 10), nome: l.nome, total: parseInt(l.n, 10) || 0 }));
+}
+
+// Tipo de processo pela classe (analise de 28/12/2026: no TJAP, de 67 mil registros, 10 mil eram decisoes de turma
+// recursal e de gabinetes do 2o grau e 18,6 mil eram da fase de execucao, o que inflava "acordo" e "extinto").
+// Recurso nunca entra (nao e sentenca de 1o grau). Padrao: so a fase de conhecimento (civel, fazenda, trabalho).
+const TIPOS_JURIMETRIA = {
+  conhecimento: 'Sentenças (fase de conhecimento)',
+  criminal: 'Criminal',
+  execucao: 'Execução e cumprimento de sentença',
+  todos: 'Todos (sem recursos)',
+};
+const TIPO_SQL = "(CASE WHEN a.classe ~* '^(recurso|agravo|apela|embargos de declara|remessa|conflito de compet|revis[aã]o criminal|a[cç][aã]o rescis|pedido de efeito suspensivo)' " +
+  "OR coalesce(a.orgao_julgador, '') ~* '^gabinete' THEN 'recurso' " +
+  "WHEN a.classe ~* '(penal|crim|antit[oó]x|inqu[eé]rito|termo circunstanciado|flagrante|investiga|insanidade|infracional|coisas apreendidas|reabilita|abuso de autoridade)' THEN 'criminal' " +
+  "WHEN a.classe ~* '^(cumprimento|execu|liquida|embargos [àa] execu)' THEN 'execucao' ELSE 'conhecimento' END)";
+// Resultado: quando o tribunal mandou ao CNJ o julgamento desta mesma sentenca (data do andamento ate 20 dias antes da
+// publicacao no DJEN), vale o do CNJ; senao, o lido no texto. Na analise de 28/12/2026, 46% das "extintas" pelo texto
+// estavam julgadas no merito segundo o CNJ.
+const JANELA_CNJ = "d.resultado_datajud IS NOT NULL AND d.julgamento_data BETWEEN a.data_publicacao - 20 AND a.data_publicacao";
+const RESULTADO_COM_CNJ = "(CASE WHEN " + JANELA_CNJ + " THEN d.resultado_datajud ELSE coalesce(a.resultado, 'nao_identificado') END)";
+
 async function jurimetria(query) {
   const disponiveis = SENTENCAS.filter(sentencasLigadas).map((t) => ({ codigo: t, nome: NOMES_SENTENCAS[t] || t }));
   const tribunal = disponiveis.some((d) => d.codigo === query.tribunal) ? String(query.tribunal) : null;
@@ -1126,7 +1221,9 @@ async function jurimetria(query) {
   const termo = String(query.q || '').trim().slice(0, MAX_TERMO);
   const { de, ate } = periodo(query);
   const orgao = /^[^\u0000-\u001f]{3,120}$/.test(String(query.orgao || '')) ? String(query.orgao) : null;
-  const chave = JSON.stringify([tribunal, termo, de, ate, orgao]);
+  const assuntoPedido = /^\d{1,6}$/.test(String(query.assunto || '')) ? parseInt(query.assunto, 10) : null;
+  const tipo = Object.prototype.hasOwnProperty.call(TIPOS_JURIMETRIA, query.tipo) ? String(query.tipo) : 'conhecimento';
+  const chave = JSON.stringify([tribunal, termo, de, ate, orgao, assuntoPedido, tipo]);
   const guardado = cacheJurimetria.get(chave);
   if (guardado && guardado.validade > Date.now()) return guardado.dados;
 
@@ -1137,13 +1234,31 @@ async function jurimetria(query) {
   if (orgao) { params.push(orgao); condicoes.push('a.orgao_julgador = $' + params.length); }
   if (de) { params.push(de); condicoes.push('a.data_publicacao >= $' + params.length + '::date'); }
   if (ate) { params.push(ate); condicoes.push('a.data_publicacao <= $' + params.length + '::date'); }
+  if (tipo === 'todos') condicoes.push(TIPO_SQL + " <> 'recurso'");
+  else { params.push(tipo); condicoes.push(TIPO_SQL + ' = $' + params.length); }
+  const url = urlDoTribunal(tribunal);
+  const comDatajud = await datajudLigado(url);
+  // Assunto do CNJ: so com a tabela do DataJud no banco; sem ela o pedido e ignorado (a aba diz que nao ha assunto).
+  const assunto = comDatajud ? assuntoPedido : null;
+  const condicoesSemAssunto = condicoes.slice();
+  const paramsSemAssunto = params.slice();
+  if (assunto != null) {
+    params.push(assunto);
+    condicoes.push('EXISTS (SELECT 1 FROM processo_datajud d2 WHERE d2.numero_processo = a.numero_processo AND d2.assunto_codigo = $' + params.length + ')');
+  }
+  const extras = comDatajud ? Promise.all([
+    tempoEConferencia(condicoes, params, url).catch(() => null),
+    assuntosDatajud(condicoesSemAssunto, paramsSemAssunto, url).catch(() => null),
+  ]) : Promise.resolve([null, null]);
   const linhas = await consultar(
     'SELECT grouping(f.mes) AS sem_mes, f.orgao, f.juiz, f.mes, f.resultado, count(*) AS n FROM (' +
       "SELECT coalesce(a.orgao_julgador, '') AS orgao, a.relator AS juiz, to_char(a.data_publicacao, 'YYYY-MM') AS mes, " +
-      "coalesce(a.resultado, 'nao_identificado') AS resultado FROM acordao a WHERE " + condicoes.join(' AND ') +
+      (comDatajud ? RESULTADO_COM_CNJ : "coalesce(a.resultado, 'nao_identificado')") + ' AS resultado FROM acordao a ' +
+      (comDatajud ? 'LEFT JOIN processo_datajud d ON d.numero_processo = a.numero_processo ' : '') + 'WHERE ' + condicoes.join(' AND ') +
     ') f GROUP BY GROUPING SETS ((f.orgao, f.juiz, f.resultado), (f.mes, f.resultado))',
-    params, urlDoTribunal(tribunal)
+    params, url
   );
+  const [tempo, assuntos] = await extras;
 
   const resumo = contagemVazia();
   const varas = {};
@@ -1164,6 +1279,7 @@ async function jurimetria(query) {
       const j = juizes[k] || (juizes[k] = Object.assign(contagemVazia(), { grafias: {}, varas: {} }));
       somar(j, l.resultado, n);
       j.grafias[nomeJuiz] = (j.grafias[nomeJuiz] || 0) + n;
+      (j.cru || (j.cru = {}))[nomeJuiz] = l.juiz;
       j.varas[nomeVara] = (j.varas[nomeVara] || 0) + n;
     } else {
       // conjunto (mes, resultado): soma tambem o resumo (cada sentenca entra uma vez aqui)
@@ -1173,18 +1289,34 @@ async function jurimetria(query) {
       somar(m, l.resultado, n);
     }
   });
-  const porVara = ordenarRanking(Object.keys(varas).map((k) => Object.assign(metricas(varas[k]), { nome: varas[k].nome })));
+  const porVara = ordenarRanking(Object.keys(varas).map((k) => Object.assign(metricas(varas[k]), { nome: varas[k].nome },
+    tempo ? { tempo: tempo.varas[varas[k].nome] || null } : {})));
   const porJuiz = ordenarRanking(Object.keys(juizes).map((k) => {
     const j = juizes[k];
     const nome = Object.keys(j.grafias).sort((a, b) => j.grafias[b] - j.grafias[a])[0];
     const listaVaras = Object.keys(j.varas).sort((a, b) => j.varas[b] - j.varas[a]);
     // codigo = chave do filtro de juiz da aba Jurisprudencia (a grafia mais comum), para o clique abrir as sentencas.
-    return Object.assign(metricas(j), { codigo: chaveRelatorUnica(nome), nome: nomeLegivel(nome), varas: listaVaras.slice(0, 3), outras_varas: Math.max(0, listaVaras.length - 3) });
+    // Tempo do juiz: a grafia com mais sentencas medidas (a mediana nao se soma entre grafias diferentes).
+    let tempoJuiz = null;
+    if (tempo) {
+      Object.keys(j.grafias).forEach((g) => {
+        const t = tempo.juizes[g] || tempo.juizes[j.cru && j.cru[g]];
+        if (t && (!tempoJuiz || t.n > tempoJuiz.n)) tempoJuiz = t;
+      });
+    }
+    return Object.assign(metricas(j), { codigo: chaveRelatorUnica(nome), nome: nomeLegivel(nome), varas: listaVaras.slice(0, 3), outras_varas: Math.max(0, listaVaras.length - 3) },
+      tempo ? { tempo: tempoJuiz } : {});
   }));
   const porMes = Object.keys(meses).sort().map((k) => Object.assign(metricas(meses[k]), { mes: k }));
   const dados = Object.assign({
     tribunal, nome: NOMES_SENTENCAS[tribunal] || tribunal, disponiveis, q: termo, de, ate, orgao,
     min_casos: MIN_CASOS_JURIMETRIA,
+    tipo,
+    tipos: Object.keys(TIPOS_JURIMETRIA).map((k) => ({ codigo: k, nome: TIPOS_JURIMETRIA[k] })),
+    datajud: comDatajud,
+    assunto,
+    assuntos: assuntos || [],
+    tempo: tempo ? tempo.resumo : null,
     periodo: porMes.length ? { de: porMes[0].mes, ate: porMes[porMes.length - 1].mes } : null,
     resumo: metricas(resumo),
     por_vara: porVara,
@@ -1378,4 +1510,4 @@ async function lerJulgado(id) {
 module.exports = handler;
 // Pesquisa sem a conferencia da sessao do painel: so para quem ja conferiu o acesso de outro jeito (api/mcp.js, pela chave).
 module.exports.pesquisa = { buscar, buscarAcordaos, contarTodas, lerJulgado, TRIBUNAIS, ESPECIES, TRIBUNAIS_ACORDAO, RESULTADOS, ORGAOS_TJAP, ORGAOS_TRT8, ORGAOS_TRF1, ORGAOS_TRPAAP, ORGAOS_ACORDAO };
-module.exports._interno = { jurimetria, juizValido, intervaloWilson, metricas, MIN_CASOS_JURIMETRIA, limparJurimetria: () => cacheJurimetria.clear(), consultar, urlDoTribunal, gruposPorBanco, buscarPeca, termosDaPeca, variantesDaTese, consultaDaTese, frequenciaDasPalavras, AREAS_PECA, resultadoPedido, RESULTADOS, contarTodas, dataValida, periodo, chaveRelator, relatoresDoTexto, relatorPedido, agruparRelatores, nomeLegivel, formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, classeCurta, linkAcordaoStj, linkProcessoTrt8, ementaTrt8, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };
+module.exports._interno = { jurimetria, juizValido, limparDatajud: () => tabelaDatajud.clear(), intervaloWilson, metricas, MIN_CASOS_JURIMETRIA, limparJurimetria: () => cacheJurimetria.clear(), consultar, urlDoTribunal, gruposPorBanco, buscarPeca, termosDaPeca, variantesDaTese, consultaDaTese, frequenciaDasPalavras, AREAS_PECA, resultadoPedido, RESULTADOS, contarTodas, dataValida, periodo, chaveRelator, relatoresDoTexto, relatorPedido, agruparRelatores, nomeLegivel, formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, classeCurta, linkAcordaoStj, linkProcessoTrt8, ementaTrt8, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };
