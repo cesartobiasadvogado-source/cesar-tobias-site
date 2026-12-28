@@ -7234,6 +7234,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         '<button type="button" class="btn-conexao-secundario" id="gastos-mes-prox" aria-label="Próximo mês">›</button></div>') +
         '<span style="flex:1;"></span>' +
         (pessoal ? '<button type="button" class="btn-conexao-secundario" id="gastos-btn-atalho">Lançar pelo iPhone</button>' : '') +
+        '<button type="button" class="btn-conexao-secundario" id="gastos-btn-fatura">Importar fatura</button>' +
         '<button type="button" class="btn-conexao" id="gastos-btn-novo">+ Novo gasto</button>' +
       '</div>' +
       (porDias ? gastosTotaisDiasHtml(d, pessoal) : gastosTotaisHtml(d, pessoal)) +
@@ -7279,6 +7280,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
       b.addEventListener('click', function () { gastosEstado.periodo = b.getAttribute('data-gper'); carregarGastos(); });
     });
     document.getElementById('gastos-btn-novo').addEventListener('click', function () { abrirModalGasto(d.categorias_sugeridas || []); });
+    document.getElementById('gastos-btn-fatura').addEventListener('click', abrirModalFatura);
     var btnAtalho = document.getElementById('gastos-btn-atalho');
     if (btnAtalho) btnAtalho.addEventListener('click', abrirModalAtalho);
     area.querySelectorAll('[data-gasto-excluir]').forEach(function (b) {
@@ -7470,6 +7472,146 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
       atualizarPreviaGasto();
     }).catch(function () { selectCartao.innerHTML = '<option value="">Não foi possível carregar os cartões</option>'; });
     overlay.classList.remove('hidden');
+  }
+
+  // FATURA:inicio -- cadastra de uma vez as compras de uma fatura de cartao, coladas uma por linha. Cada linha vira um
+  // gasto_criar normal; conferir de novo mostra o que ja entrou, entao repetir depois de uma falha nao duplica.
+  // Linha: data;descricao;valor da parcela;parcelas;categoria;pessoal ou escritorio
+  function _faturaLerLinhas(texto) {
+    return String(texto || '').split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean).map(function (linha) {
+      var c = linha.split(';').map(function (x) { return x.trim(); }), d = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(c[0] || '');
+      var valor = _gastoNumero(c[2]), n = /^\d+$/.test(c[3] || '') ? +c[3] : 0, tipo = String(c[5] || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      var erro = c.length !== 6 ? 'faltam ou sobram campos' : !d || +d[2] < 1 || +d[2] > 12 || +d[1] < 1 || +d[1] > _gastoUltimoDia(+d[3], +d[2]) ? 'data inválida' : !c[1] ? 'sem descrição' :
+        isNaN(valor) ? 'valor inválido' : n < 1 || n > 60 ? 'número de parcelas inválido' : tipo !== 'pessoal' && tipo !== 'escritorio' ? 'escreva pessoal ou escritório no fim' : '';
+      return erro ? { linha: linha, erro: erro } : { linha: linha, natureza: tipo, data: d[3] + '-' + d[2] + '-' + d[1], descricao: c[1], valor: valor, parcelas: n, categoria: c[4] };
+    });
+  }
+  function _faturaChave(natureza, data, descricao, valor) { return [natureza, String(data).slice(0, 10), String(descricao).trim().toLowerCase(), Number(valor).toFixed(2)].join('|'); }
+  // Marca o que ja esta no painel. Conta por quantidade: duas compras iguais no mesmo dia continuam sendo duas.
+  function _faturaMarcarExistentes(itens, existentes) {
+    var quantas = {};
+    existentes.forEach(function (k) { quantas[k] = (quantas[k] || 0) + 1; });
+    itens.forEach(function (i) {
+      var k = i.erro ? '' : _faturaChave(i.natureza, i.data, i.descricao, i.valor);
+      i.existe = !!quantas[k];
+      if (i.existe) quantas[k] -= 1;
+    });
+    return itens;
+  }
+  // FATURA:fim
+  var faturaEstado = { itens: [], cartoes: [], enviando: false };
+
+  function _faturaAviso(texto) { document.getElementById('fatura-aviso').innerHTML = texto ? '<div class="aviso-tenant" style="margin-bottom:12px;">' + esc(texto) + '</div>' : ''; }
+  function _faturaPendentes() { return faturaEstado.itens.filter(function (i) { return !i.erro && !i.existe; }); }
+
+  function _garantirModalFatura() {
+    var overlay = document.getElementById('modal-fatura');
+    if (overlay) return overlay;
+    var div = document.createElement('div');
+    div.innerHTML =
+      '<div id="modal-fatura" class="modal-overlay hidden"><div class="modal-drill-caixa" style="max-width:640px;">' +
+        '<div class="modal-drill-cabecalho"><span class="modal-drill-titulo">Importar fatura do cartão</span>' +
+          '<button type="button" class="modal-drill-fechar" id="fatura-fechar" aria-label="Fechar">✕</button></div>' +
+        '<div class="atalho-corpo">' +
+          '<label for="fatura-cartao">Cartão</label><select data-escolha="auto" id="fatura-cartao" style="' + _GASTO_ESTILO_CAMPO + '"></select>' +
+          '<label for="fatura-texto">Compras, uma por linha</label>' +
+          '<textarea id="fatura-texto" rows="8" spellcheck="false" placeholder="22/11/2026;Mercado;120,50;1;Alimentação;pessoal" style="' + _GASTO_ESTILO_CAMPO + 'font-family:inherit;resize:vertical;"></textarea>' +
+          '<p class="atalho-texto">Data; descrição; valor da parcela; quantas parcelas faltam; categoria; pessoal ou escritório.</p>' +
+          '<div id="fatura-aviso" role="status" aria-live="polite"></div><div id="fatura-previa"></div>' +
+          '<div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">' +
+            '<button type="button" class="btn-conexao-secundario" id="fatura-conferir">Conferir</button>' +
+            '<button type="button" class="btn-conexao" id="fatura-cadastrar" disabled>Cadastrar</button></div>' +
+        '</div></div></div>';
+    overlay = div.firstChild;
+    document.body.appendChild(overlay);
+    document.getElementById('fatura-fechar').addEventListener('click', function () { if (!faturaEstado.enviando) overlay.classList.add('hidden'); });
+    ['fatura-texto', 'fatura-cartao'].forEach(function (id) { document.getElementById(id).addEventListener('input', _faturaLimparPrevia); document.getElementById(id).addEventListener('change', _faturaLimparPrevia); });
+    document.getElementById('fatura-conferir').addEventListener('click', function () { _faturaAviso(''); _faturaConferir(); });
+    document.getElementById('fatura-cadastrar').addEventListener('click', _faturaCadastrar);
+    return overlay;
+  }
+
+  function _faturaLimparPrevia() {
+    if (faturaEstado.enviando) return;
+    faturaEstado.itens = [];
+    document.getElementById('fatura-previa').innerHTML = '';
+    var b = document.getElementById('fatura-cadastrar'); b.disabled = true; b.textContent = 'Cadastrar';
+  }
+
+  function abrirModalFatura() {
+    var overlay = _garantirModalFatura(), select = document.getElementById('fatura-cartao');
+    document.getElementById('fatura-texto').value = '';
+    _faturaLimparPrevia(); _faturaAviso('');
+    select.innerHTML = '<option value="">Carregando…</option>';
+    apiGetJson('/api/painel?acao=cartao_listar').then(function (d) {
+      faturaEstado.cartoes = (d.cartoes || []).filter(function (c) { return c.ativo; });
+      select.innerHTML = faturaEstado.cartoes.map(function (c) { return '<option value="' + c.id + '">' + esc(c.nome) + ' (fecha ' + c.dia_fechamento + ' · vence ' + c.dia_vencimento + ')</option>'; }).join('') || '<option value="">Nenhum cartão cadastrado</option>';
+    }).catch(function () { select.innerHTML = '<option value="">Não foi possível carregar os cartões</option>'; });
+    overlay.classList.remove('hidden');
+  }
+
+  function _faturaConferir() {
+    var cartao = faturaEstado.cartoes.filter(function (c) { return String(c.id) === document.getElementById('fatura-cartao').value; })[0];
+    var itens = _faturaLerLinhas(document.getElementById('fatura-texto').value), consultas = {};
+    if (!cartao) { _faturaAviso('Escolha o cartão (cadastre em Gastos › Cartões).'); return Promise.resolve(false); }
+    if (!itens.length || itens.length > 200) { _faturaAviso(itens.length ? 'São no máximo 200 compras por vez.' : 'Cole as compras da fatura.'); return Promise.resolve(false); }
+    itens.forEach(function (i) {
+      if (i.erro) return;
+      i.vencimento = _gastoVencimentoFatura(i.data, cartao.dia_fechamento, cartao.dia_vencimento);
+      consultas[i.natureza + '|' + i.vencimento.slice(0, 7)] = true;
+    });
+    var botao = document.getElementById('fatura-conferir');
+    botao.disabled = true; botao.textContent = 'Conferindo…';
+    return Promise.all(Object.keys(consultas).map(function (k) {
+      var p = k.split('|');
+      return apiGetJson('/api/painel?acao=gasto_listar&natureza=' + p[0] + '&mes=' + p[1]).then(function (d) {
+        return (d.itens || []).filter(function (g) { return String(g.cartao_id) === String(cartao.id) && !(g.parcela_numero > 1); }).map(function (g) { return _faturaChave(p[0], g.data_gasto, g.descricao, g.valor); });
+      });
+    })).then(function (listas) {
+      faturaEstado.itens = _faturaMarcarExistentes(itens, [].concat.apply([], listas));
+      _faturaDesenhar();
+      return true;
+    }).catch(function () { _faturaLimparPrevia(); _faturaAviso('Não foi possível conferir com o que já está lançado. Tente de novo antes de cadastrar.'); return false; })
+      .then(function (ok) { botao.disabled = false; botao.textContent = 'Conferir'; return ok; });
+  }
+
+  function _faturaDesenhar() {
+    var itens = faturaEstado.itens, pendentes = _faturaPendentes(), erros = itens.filter(function (i) { return i.erro; }).length, existem = itens.filter(function (i) { return i.existe; }).length;
+    var soma = pendentes.reduce(function (t, i) { return t + i.valor; }, 0), botao = document.getElementById('fatura-cadastrar');
+    document.getElementById('fatura-previa').innerHTML = '<p class="atalho-texto" id="fatura-resumo"><strong>' + pendentes.length + ' para cadastrar, R$ ' + fmtMoeda(soma) + ' nesta fatura.</strong>' +
+      (existem ? ' Já lançadas: ' + existem + '.' : '') + (erros ? ' Com erro: ' + erros + '. Corrija ou apague essas linhas.' : '') + '</p>' +
+      '<div class="fatura-lista">' + itens.map(function (i) {
+        return i.erro ? '<div class="fatura-item erro"><span>' + esc(i.linha) + '</span><small>' + esc(i.erro) + '</small></div>' :
+          '<div class="fatura-item' + (i.existe ? ' existe' : '') + '"><span>' + esc(i.descricao) + '<small>' + esc(fmtDataCurta(i.data)) + ' · ' + esc(i.categoria || 'Sem categoria') + ' · ' + (i.natureza === 'pessoal' ? 'Pessoal' : 'Escritório') +
+            (i.parcelas > 1 ? ' · ' + i.parcelas + ' parcelas' : '') + ' · vence ' + esc(fmtDataCurta(i.vencimento)) + '</small></span><b>' + (i.existe ? 'Já lançada' : 'R$ ' + fmtMoeda(i.valor)) + '</b></div>';
+      }).join('') + '</div>';
+    botao.disabled = !pendentes.length || erros > 0;
+    botao.textContent = pendentes.length ? 'Cadastrar ' + pendentes.length : 'Cadastrar';
+  }
+
+  function _faturaCadastrar() {
+    var fila = _faturaPendentes(), total = fila.length, feitas = 0, cartao = document.getElementById('fatura-cartao').value;
+    var travas = ['fatura-texto', 'fatura-cartao', 'fatura-conferir', 'fatura-cadastrar'].map(function (id) { return document.getElementById(id); });
+    if (!total || faturaEstado.enviando) return;
+    faturaEstado.enviando = true;
+    travas.forEach(function (e) { e.disabled = true; });
+    function proxima() {
+      if (feitas === total) return Promise.resolve();
+      var i = fila[feitas];
+      document.getElementById('fatura-cadastrar').textContent = 'Cadastrando ' + (feitas + 1) + ' de ' + total + '…';
+      return apiPostJson('/api/painel?acao=gasto_criar', { natureza: i.natureza, descricao: i.descricao, categoria: i.categoria, data_gasto: i.data, forma_pagamento: 'credito',
+        cartao_id: cartao, parcelas: String(i.parcelas), valor: '', valor_parcela: i.valor.toFixed(2).replace('.', ','), observacoes: '' }).then(function () { feitas += 1; return proxima(); });
+    }
+    var falha = '';
+    proxima().catch(function (e) { falha = (e && e.message) || 'a conexão falhou'; }).then(function () {
+      faturaEstado.enviando = false;
+      travas.forEach(function (e) { e.disabled = false; });
+      return _faturaConferir();       // relê o painel: mostra o que entrou de fato, mesmo se uma resposta se perdeu
+    }).then(function (ok) {
+      if (falha) _faturaAviso('Parou em ' + feitas + ' de ' + total + ' (' + falha + '). ' + (ok ? 'As que entraram estão como "Já lançada". Toque em Cadastrar para continuar.' : 'Toque em Conferir antes de continuar.'));
+      else _faturaAviso(feitas + (feitas === 1 ? ' compra cadastrada.' : ' compras cadastradas.'));
+      carregarGastos();
+    });
   }
 
   // ATALHO-IPHONE:inicio -- chave do Atalho que lanca gasto pessoal pela tela de inicio do iPhone (atalho.py).
