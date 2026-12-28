@@ -1483,7 +1483,8 @@ function coberturaCnj(digitos) {
   return { tipo: 'fora', texto: 'O banco não tem julgados deste tribunal. Confira no site oficial.' };
 }
 function coberturaPrecedente(tribunal, especie) {
-  if (especie === 'SUM' && ['TNU', 'TJAP', 'TRF1', 'TRT8'].indexOf(tribunal) !== -1) return { tipo: 'fora', texto: 'O banco não tem as súmulas ' + (tribunal === 'TNU' ? 'da ' : 'do ') + tribunal + '. Confira no site oficial.' };
+  if (especie === 'SUM' && ['TJAP', 'TRF1', 'TRT8'].indexOf(tribunal) !== -1) return { tipo: 'fora', texto: 'O banco não tem as súmulas do ' + tribunal + '. Confira no site oficial.' };
+  if (especie === 'SUM' && tribunal === 'TNU') return { tipo: 'total', texto: 'O banco tem as 89 súmulas da TNU (lista oficial do CJF, conferida em 28/12/2026). Se a súmula citada tem número maior, ela pode ser nova: confira no site oficial.' };
   if (tribunal && !CODIGO_DO_PRECEDENTE[tribunal]) return { tipo: 'fora', texto: 'O banco não tem os precedentes deste tribunal. Confira no site oficial.' };
   return { tipo: 'total', texto: 'O banco tem ' + (especie === 'SUM' || especie === 'SV' ? 'as súmulas' : 'os temas e precedentes qualificados') + ' deste tribunal (Banco Nacional de Precedentes e dados abertos dos tribunais), mas pode faltar algum: confira no site oficial.' };
 }

@@ -170,7 +170,7 @@ t('acao=conferir: busca pelo numero e classifica cada citacao da peca', async ()
   assert.strictEqual(de('6012345-67').situacao, 'nao_encontrada');
   assert.strictEqual(de('RE 567.985').situacao, 'confira'); // achado como paradigma do Tema 27
   assert.strictEqual(de('OJ 394').situacao, 'nao_encontrada'); // o banco tem todas as OJs
-  assert.strictEqual(de('Súmula 80 da TNU').situacao, 'fora');
+  assert.strictEqual(de('Súmula 80 da TNU').situacao, 'nao_encontrada'); // o banco tem todas as súmulas da TNU desde 28/12/2026
   assert.strictEqual(de('RR 0001234').situacao, 'fora');
 });
 
