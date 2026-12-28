@@ -1151,13 +1151,15 @@ async function tempoEConferencia(condicoes, params, url) {
       'percentile_cont(0.25) WITHIN GROUP (ORDER BY f.dias) AS p25, percentile_cont(0.75) WITHIN GROUP (ORDER BY f.dias) AS p75, ' +
       'count(*) FILTER (WHERE f.achado) AS n_datajud, count(*) AS n, ' +
       'count(*) FILTER (WHERE f.ganho_texto IS NOT NULL AND f.ganho_cnj IS NOT NULL) AS n_conf, ' +
-      'count(*) FILTER (WHERE f.ganho_texto = f.ganho_cnj) AS n_iguais ' +
+      'count(*) FILTER (WHERE f.ganho_texto = f.ganho_cnj) AS n_iguais, ' +
+      'count(*) FILTER (WHERE f.corrigido) AS n_corrigidas ' +
     'FROM (' +
       "SELECT coalesce(a.orgao_julgador, '') AS orgao, a.relator AS juiz, d.achado, " +
       'CASE WHEN d.data_ajuizamento IS NOT NULL AND a.data_publicacao >= d.data_ajuizamento ' +
         'AND a.data_publicacao - d.data_ajuizamento <= ' + DIAS_MAX_TEMPO + ' THEN a.data_publicacao - d.data_ajuizamento END AS dias, ' +
       "CASE WHEN a.resultado IN ('procedente', 'parcialmente_procedente') THEN 1 WHEN a.resultado = 'improcedente' THEN 0 END AS ganho_texto, " +
-      "CASE WHEN d.resultado_datajud IN ('procedente', 'parcialmente_procedente') THEN 1 WHEN d.resultado_datajud = 'improcedente' THEN 0 END AS ganho_cnj " +
+      "CASE WHEN NOT (" + JANELA_CNJ + ") THEN NULL WHEN d.resultado_datajud IN ('procedente', 'parcialmente_procedente') THEN 1 WHEN d.resultado_datajud = 'improcedente' THEN 0 END AS ganho_cnj, " +
+      "coalesce(" + JANELA_CNJ + " AND d.resultado_datajud IS DISTINCT FROM a.resultado, false) AS corrigido " +
       'FROM acordao a LEFT JOIN processo_datajud d ON d.numero_processo = a.numero_processo WHERE ' + condicoes.join(' AND ') +
     ') f GROUP BY GROUPING SETS ((), (f.orgao), (f.juiz))',
     params, url
@@ -1172,6 +1174,7 @@ async function tempoEConferencia(condicoes, params, url) {
         total: parseInt(l.n, 10) || 0,
         conferidas: nConf,
         pct_confere: nConf >= MIN_CASOS_JURIMETRIA ? Math.round((100 * (parseInt(l.n_iguais, 10) || 0)) / nConf) : null,
+        corrigidas: parseInt(l.n_corrigidas, 10) || 0,
       });
     } else if (String(l.g_juiz) === '1') {
       out.varas[l.orgao || 'Vara não informada'] = tempo;
@@ -1192,6 +1195,25 @@ async function assuntosDatajud(condicoes, params, url) {
   return linhas.map((l) => ({ codigo: parseInt(l.codigo, 10), nome: l.nome, total: parseInt(l.n, 10) || 0 }));
 }
 
+// Tipo de processo pela classe (analise de 28/12/2026: no TJAP, de 67 mil registros, 10 mil eram decisoes de turma
+// recursal e de gabinetes do 2o grau e 18,6 mil eram da fase de execucao, o que inflava "acordo" e "extinto").
+// Recurso nunca entra (nao e sentenca de 1o grau). Padrao: so a fase de conhecimento (civel, fazenda, trabalho).
+const TIPOS_JURIMETRIA = {
+  conhecimento: 'Sentenças (fase de conhecimento)',
+  criminal: 'Criminal',
+  execucao: 'Execução e cumprimento de sentença',
+  todos: 'Todos (sem recursos)',
+};
+const TIPO_SQL = "(CASE WHEN a.classe ~* '^(recurso|agravo|apela|embargos de declara|remessa|conflito de compet|revis[aã]o criminal|a[cç][aã]o rescis|pedido de efeito suspensivo)' " +
+  "OR coalesce(a.orgao_julgador, '') ~* '^gabinete' THEN 'recurso' " +
+  "WHEN a.classe ~* '(penal|crim|antit[oó]x|inqu[eé]rito|termo circunstanciado|flagrante|investiga|insanidade|infracional|coisas apreendidas|reabilita|abuso de autoridade)' THEN 'criminal' " +
+  "WHEN a.classe ~* '^(cumprimento|execu|liquida|embargos [àa] execu)' THEN 'execucao' ELSE 'conhecimento' END)";
+// Resultado: quando o tribunal mandou ao CNJ o julgamento desta mesma sentenca (data do andamento ate 20 dias antes da
+// publicacao no DJEN), vale o do CNJ; senao, o lido no texto. Na analise de 28/12/2026, 46% das "extintas" pelo texto
+// estavam julgadas no merito segundo o CNJ.
+const JANELA_CNJ = "d.resultado_datajud IS NOT NULL AND d.julgamento_data BETWEEN a.data_publicacao - 20 AND a.data_publicacao";
+const RESULTADO_COM_CNJ = "(CASE WHEN " + JANELA_CNJ + " THEN d.resultado_datajud ELSE coalesce(a.resultado, 'nao_identificado') END)";
+
 async function jurimetria(query) {
   const disponiveis = SENTENCAS.filter(sentencasLigadas).map((t) => ({ codigo: t, nome: NOMES_SENTENCAS[t] || t }));
   const tribunal = disponiveis.some((d) => d.codigo === query.tribunal) ? String(query.tribunal) : null;
@@ -1200,7 +1222,8 @@ async function jurimetria(query) {
   const { de, ate } = periodo(query);
   const orgao = /^[^\u0000-\u001f]{3,120}$/.test(String(query.orgao || '')) ? String(query.orgao) : null;
   const assuntoPedido = /^\d{1,6}$/.test(String(query.assunto || '')) ? parseInt(query.assunto, 10) : null;
-  const chave = JSON.stringify([tribunal, termo, de, ate, orgao, assuntoPedido]);
+  const tipo = Object.prototype.hasOwnProperty.call(TIPOS_JURIMETRIA, query.tipo) ? String(query.tipo) : 'conhecimento';
+  const chave = JSON.stringify([tribunal, termo, de, ate, orgao, assuntoPedido, tipo]);
   const guardado = cacheJurimetria.get(chave);
   if (guardado && guardado.validade > Date.now()) return guardado.dados;
 
@@ -1211,6 +1234,8 @@ async function jurimetria(query) {
   if (orgao) { params.push(orgao); condicoes.push('a.orgao_julgador = $' + params.length); }
   if (de) { params.push(de); condicoes.push('a.data_publicacao >= $' + params.length + '::date'); }
   if (ate) { params.push(ate); condicoes.push('a.data_publicacao <= $' + params.length + '::date'); }
+  if (tipo === 'todos') condicoes.push(TIPO_SQL + " <> 'recurso'");
+  else { params.push(tipo); condicoes.push(TIPO_SQL + ' = $' + params.length); }
   const url = urlDoTribunal(tribunal);
   const comDatajud = await datajudLigado(url);
   // Assunto do CNJ: so com a tabela do DataJud no banco; sem ela o pedido e ignorado (a aba diz que nao ha assunto).
@@ -1228,7 +1253,8 @@ async function jurimetria(query) {
   const linhas = await consultar(
     'SELECT grouping(f.mes) AS sem_mes, f.orgao, f.juiz, f.mes, f.resultado, count(*) AS n FROM (' +
       "SELECT coalesce(a.orgao_julgador, '') AS orgao, a.relator AS juiz, to_char(a.data_publicacao, 'YYYY-MM') AS mes, " +
-      "coalesce(a.resultado, 'nao_identificado') AS resultado FROM acordao a WHERE " + condicoes.join(' AND ') +
+      (comDatajud ? RESULTADO_COM_CNJ : "coalesce(a.resultado, 'nao_identificado')") + ' AS resultado FROM acordao a ' +
+      (comDatajud ? 'LEFT JOIN processo_datajud d ON d.numero_processo = a.numero_processo ' : '') + 'WHERE ' + condicoes.join(' AND ') +
     ') f GROUP BY GROUPING SETS ((f.orgao, f.juiz, f.resultado), (f.mes, f.resultado))',
     params, url
   );
@@ -1285,6 +1311,8 @@ async function jurimetria(query) {
   const dados = Object.assign({
     tribunal, nome: NOMES_SENTENCAS[tribunal] || tribunal, disponiveis, q: termo, de, ate, orgao,
     min_casos: MIN_CASOS_JURIMETRIA,
+    tipo,
+    tipos: Object.keys(TIPOS_JURIMETRIA).map((k) => ({ codigo: k, nome: TIPOS_JURIMETRIA[k] })),
     datajud: comDatajud,
     assunto,
     assuntos: assuntos || [],
