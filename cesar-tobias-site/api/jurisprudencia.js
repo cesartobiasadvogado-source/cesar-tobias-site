@@ -1330,6 +1330,15 @@ async function jurimetria(query) {
   return dados;
 }
 
+// ---------- Chance de exito do processo (acao=exito): ver api/_exito.js ----------
+// Criado na primeira chamada (depende de consultar, urlDoTribunal e TIPO_SQL, definidos acima).
+const exitoModulo = require('./_exito.js');
+let exitoPronto = null;
+function exito() {
+  if (!exitoPronto) exitoPronto = exitoModulo.criar({ consultar: (sql, params, url) => consultar(sql, params, url), urlDoTribunal, tipoSql: TIPO_SQL });
+  return exitoPronto;
+}
+
 // ---------- Busca pela peca (acao=peca, POST): julgados para UMA tese de cada vez ----------
 // A peca e lida no navegador do advogado (jurisprudencia-peca.js); aqui chegam so a area e as palavras da tese, ja sem
 // nomes, CPF e numeros (e de novo limpas abaixo, por garantia). Reaproveita as mesmas pesquisas da aba (buscar e
@@ -1714,6 +1723,7 @@ const handler = async (req, res) => {
     if (query.acao === 'opcoes') { res.status(200).json(await opcoes()); return; }
     if (query.acao === 'contagem') { res.status(200).json(await contarTodas(query)); return; }
     if (query.acao === 'jurimetria') { res.status(200).json(await jurimetria(query)); return; }
+    if (query.acao === 'exito') { res.status(200).json(await exito().chanceDeExito(query)); return; }
     res.status(200).json(query.base === 'acordaos' ? await buscarAcordaos(query) : await buscar(query));
   } catch (e) {
     res.status(502).json({ erro: 'Não foi possível consultar a jurisprudência agora. Tente de novo.' });
