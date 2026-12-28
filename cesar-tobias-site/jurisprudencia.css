@@ -52,8 +52,10 @@
 .juris-grupo { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 6px 12px; align-items: center; }
 .juris-grupo[hidden] { display: none; }
 .juris-grupo-nome { font-size: 13px; color: var(--ink-soft); }
-.juris-marcar { font: inherit; font-size: 12px; padding: 4px 8px; border: 0; background: none; color: var(--accent); cursor: pointer; text-decoration: underline; }
-.juris-marcar[hidden] { display: none; }
+.juris-grupo-caixa { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; min-height: 36px; }
+.juris-grupo-caixa input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent-fill); }
+.juris-marcar-tribs { font: inherit; font-size: 12px; padding: 4px 8px; border: 0; background: none; color: var(--accent); cursor: pointer; text-decoration: underline; }
+.juris-marcar-tribs[hidden] { display: none; }
 .juris-opcao input[type="checkbox"]:checked + span::before { content: "✓ "; }
 .juris-sent { font: inherit; font-size: 14px; min-height: 36px; padding: 6px 14px; border: 1px dashed var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); cursor: pointer; }
 .juris-sent[hidden] { display: none; }

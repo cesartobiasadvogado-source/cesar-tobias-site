@@ -32,4 +32,9 @@ assert.strictEqual(ui.estado.tribs, '');
 assert.ok(!/tribs=/.test(ui.paramsDaPesquisa()));
 ui.mostrarContagem(CONTAGEM);
 assert.ok(/1\.111 resultados/.test(alvo.innerHTML) && /em todas as bases/.test(alvo.innerHTML) && /data-base="trt8"/.test(alvo.innerHTML));
+// todos marcados a mao: continua sendo tudo (mesma contagem), mas as caixinhas ficam marcadas
+ui.aplicarParametros('q=dano+moral&tribs=STF,STJ,TST,TRF1,TRT8,TJAP,TNU,TRPAAP');
+assert.strictEqual(ui.estado.tribs.split(',').length, 8);
+ui.mostrarContagem(CONTAGEM);
+assert.ok(/1\.111 resultados/.test(alvo.innerHTML) && /em todas as bases/.test(alvo.innerHTML));
 console.log('tribunais ok');

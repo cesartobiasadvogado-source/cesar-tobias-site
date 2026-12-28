@@ -135,16 +135,21 @@
     for (var i = 0; i < TRIBUNAIS_TELA.length; i++) if (TRIBUNAIS_TELA[i].codigo === codigo) return TRIBUNAIS_TELA[i];
     return null;
   }
-  // Tribunais marcados (estado.tribs vazio = todos). Guardado em ordem fixa, para o endereco e as pesquisas salvas.
+  // Tribunais marcados nas caixinhas. A busca comeca livre (nenhum marcado = pesquisa em tudo); o advogado marca
+  // quantos quiser para restringir. Guardado em ordem fixa, para o endereco e as pesquisas salvas.
+  function caixinhasMarcadas() {
+    var l = String(estado.tribs || '').split(',');
+    return CODIGOS_TRIB.filter(function (c) { return l.indexOf(c) >= 0; });
+  }
+  // Onde a pesquisa procura: os marcados, ou todos quando nenhum esta marcado.
   function tribsMarcados() {
-    var l = String(estado.tribs || '').split(',').filter(function (c) { return CODIGOS_TRIB.indexOf(c) >= 0; });
-    return l.length ? CODIGOS_TRIB.filter(function (c) { return l.indexOf(c) >= 0; }) : CODIGOS_TRIB.slice();
+    var l = caixinhasMarcadas();
+    return l.length ? l : CODIGOS_TRIB.slice();
   }
   function definirMarcados(lista) {
-    var l = CODIGOS_TRIB.filter(function (c) { return lista.indexOf(c) >= 0; });
-    estado.tribs = (l.length && l.length < CODIGOS_TRIB.length) ? l.join(',') : '';
+    estado.tribs = CODIGOS_TRIB.filter(function (c) { return (lista || []).indexOf(c) >= 0; }).join(',');
   }
-  function todosMarcados() { return !estado.tribs; }
+  function todosMarcados() { return tribsMarcados().length === CODIGOS_TRIB.length; }
   // Base que um tribunal sozinho abre: os acordaos dele; sem acordaos (STF, TST), os precedentes dele.
   function baseDoTribunalSozinho(t) { return t.ac || ''; }
   // As sentencas de um ramo so entram na tela quando o servidor manda as opcoes delas (banco ligado e com sentencas).
@@ -168,19 +173,20 @@
               '<input id="juris-q" class="juris-campo" type="search" maxlength="200" placeholder="Ex.: adicional de periculosidade, juros capitalizados, Tema 1474, Súmula 331, OJ 394">' +
               '<button type="submit" class="juris-botao">Pesquisar</button>' +
             '</div>' +
-            // Onde pesquisar: tribunais em caixinhas, por grupo, cada grupo com "marcar todos"; as sentencas do 1o grau
+            // Onde pesquisar: tribunais em caixinhas, por grupo; a caixinha no nome do grupo marca ou desmarca o grupo inteiro
+            // (fica "meio marcada" quando so parte dele esta marcada). As sentencas do 1o grau
             // (fora da busca geral, porque nao sao precedente) ficam numa linha propria e abrem a lista direto.
             '<div class="juris-onde">' +
-              '<div class="juris-onde-topo"><span class="juris-onde-rotulo">Onde pesquisar</span>' +
-                '<button type="button" class="juris-marcar" id="juris-marcar-todos" hidden>Marcar todos</button></div>' +
+              '<div class="juris-onde-topo"><span class="juris-onde-rotulo" id="juris-onde-rotulo">Onde pesquisar: em todos os tribunais (marque para escolher)</span>' +
+                '<button type="button" class="juris-marcar-tribs" id="juris-marcar-todos" hidden>Limpar e pesquisar em todos</button></div>' +
               GRUPOS_TELA.map(function (g) {
                 return '<div class="juris-grupo" role="group" aria-labelledby="juris-grupo-' + g.chave + '">' +
-                  '<span class="juris-grupo-nome" id="juris-grupo-' + g.chave + '"' + (g.dica ? ' title="' + esc(g.dica) + '"' : '') + '>' + g.nome + '</span>' +
+                  '<label class="juris-grupo-nome juris-grupo-caixa" id="juris-grupo-' + g.chave + '"' + (g.dica ? ' title="' + esc(g.dica) + '"' : '') + '>' +
+                    '<input type="checkbox" name="juris-grupo" value="' + g.chave + '"> ' + g.nome + '</label>' +
                   '<div class="juris-bases">' +
                     TRIBUNAIS_TELA.filter(function (t) { return t.grupo === g.chave; }).map(function (t) {
-                      return '<label class="juris-opcao"><input type="checkbox" name="juris-trib" value="' + t.codigo + '" checked><span>' + esc(t.nome) + '</span></label>';
+                      return '<label class="juris-opcao"><input type="checkbox" name="juris-trib" value="' + t.codigo + '"><span>' + esc(t.nome) + '</span></label>';
                     }).join('') +
-                    '<button type="button" class="juris-marcar" data-grupo="' + g.chave + '" title="Marca só os tribunais deste grupo">só este grupo</button>' +
                   '</div></div>';
               }).join('') +
               '<div class="juris-grupo" id="juris-grupo-sent" role="group" aria-labelledby="juris-grupo-sent-nome" hidden>' +
@@ -493,7 +499,7 @@
 
   // Caixinhas dos tribunais marcados e botoes das sentencas (o da base aberta fica pressionado).
   function mostrarEscolhaBase() {
-    var marc = tribsMarcados();
+    var marc = caixinhasMarcadas();
     Array.prototype.forEach.call(raiz.querySelectorAll('input[name="juris-trib"]'), function (r) { r.checked = marc.indexOf(r.value) >= 0; });
     var algum = false;
     TRIBUNAIS_TELA.forEach(function (t) {
@@ -506,7 +512,16 @@
       b.setAttribute('aria-pressed', estado.base === t.sent ? 'true' : 'false');
     });
     raiz.querySelector('#juris-grupo-sent').hidden = !algum;
-    raiz.querySelector('#juris-marcar-todos').hidden = todosMarcados();
+    raiz.querySelector('#juris-marcar-todos').hidden = !marc.length;
+    raiz.querySelector('#juris-onde-rotulo').textContent = marc.length
+      ? 'Onde pesquisar: ' + (marc.length === 1 ? '1 tribunal marcado' : marc.length + ' tribunais marcados')
+      : 'Onde pesquisar: em todos os tribunais (marque para escolher)';
+    Array.prototype.forEach.call(raiz.querySelectorAll('input[name="juris-grupo"]'), function (c) {
+      var doGrupo = TRIBUNAIS_TELA.filter(function (t) { return t.grupo === c.value; }).map(function (t) { return t.codigo; });
+      var n = doGrupo.filter(function (x) { return marc.indexOf(x) >= 0; }).length;
+      c.checked = n === doGrupo.length;
+      c.indeterminate = n > 0 && n < doGrupo.length;
+    });
   }
 
   // Sentenca: o comeco do texto aparece; o resto abre em "Ler a sentença inteira" (sentenca tem paginas).
@@ -1136,8 +1151,8 @@
     // Caixinhas: um tribunal so abre a lista dele; mais de um volta para a contagem (busca geral) so com os marcados.
     function aplicarMarcados(lista) {
       definirMarcados(lista);
-      var marc = tribsMarcados();
-      if (lista.length === 1) {
+      var marc = caixinhasMarcadas();
+      if (marc.length === 1) {
         var t = tribunalTela(marc[0]);
         var base = baseDoTribunalSozinho(t);
         estado.tribunal = base === '' ? t.prec : '';
@@ -1156,16 +1171,16 @@
       r.addEventListener('change', function () {
         var lista = [];
         Array.prototype.forEach.call(raiz.querySelectorAll('input[name="juris-trib"]'), function (x) { if (x.checked) lista.push(x.value); });
-        if (!lista.length) { r.checked = true; return; } // pelo menos um tribunal
-        aplicarMarcados(lista);
+        aplicarMarcados(lista); // nenhum marcado = volta a pesquisar em todos
       });
     });
-    Array.prototype.forEach.call(raiz.querySelectorAll('.juris-marcar'), function (b) {
-      b.addEventListener('click', function () {
-        var g = b.getAttribute('data-grupo');
-        if (!g) { aplicarMarcados(CODIGOS_TRIB.slice()); return; }
-        // "só este grupo": marca os tribunais do grupo e desmarca os outros
-        aplicarMarcados(TRIBUNAIS_TELA.filter(function (t) { return t.grupo === g; }).map(function (t) { return t.codigo; }));
+    raiz.querySelector('#juris-marcar-todos').addEventListener('click', function () { aplicarMarcados([]); });
+    // Caixinha do grupo: marcada = soma o grupo inteiro aos marcados; desmarcada = tira o grupo (sem nenhum, volta a todos).
+    Array.prototype.forEach.call(raiz.querySelectorAll('input[name="juris-grupo"]'), function (c) {
+      c.addEventListener('change', function () {
+        var doGrupo = TRIBUNAIS_TELA.filter(function (t) { return t.grupo === c.value; }).map(function (t) { return t.codigo; });
+        var marc = caixinhasMarcadas();
+        aplicarMarcados(c.checked ? marc.concat(doGrupo) : marc.filter(function (x) { return doGrupo.indexOf(x) < 0; }));
       });
     });
     Array.prototype.forEach.call(raiz.querySelectorAll('.juris-sent'), function (b) {
