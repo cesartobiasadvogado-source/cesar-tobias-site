@@ -21,7 +21,7 @@ global.fetch = async (url, opcoes) => {
   const corpo = JSON.parse(opcoes.body);
   pedidosBanco.push({ url, conexao: opcoes.headers['Neon-Connection-String'], query: corpo.query, params: corpo.params });
   if (/to_regclass/.test(corpo.query)) return resposta(['ok'], [{ ok: datajudOk ? 't' : 'f' }]);
-  if (/percentile_cont/.test(corpo.query)) return resposta(['g_orgao', 'g_juiz', 'orgao', 'juiz', 'n_tempo', 'mediana', 'p25', 'p75', 'n_datajud', 'n', 'n_conf', 'n_iguais'], linhasTempo);
+  if (/percentile_cont/.test(corpo.query)) return resposta(['g_orgao', 'g_juiz', 'orgao', 'juiz', 'n_tempo', 'mediana', 'p25', 'p75', 'n_datajud', 'n', 'n_conf', 'n_iguais', 'n_corrigidas'], linhasTempo);
   if (/assunto_codigo AS codigo/.test(corpo.query)) return resposta(['codigo', 'nome', 'n'], linhasAssuntos);
   return resposta(CAMPOS, linhasBanco);
 };
@@ -58,6 +58,9 @@ function mes(m, resultado, n) { return { sem_mes: '0', orgao: null, juiz: null, 
   const d = await api.jurimetria({ tribunal: 'TRF1S', q: 'benefício assistencial', de: '2026-01-01', ate: 'xx' });
   const sql = principais()[0];
   assert.strictEqual(d.datajud, false, 'sem a tabela do DataJud');
+  assert.ok(!/processo_datajud/.test(sql.query), 'sem a tabela, sem juntar');
+  assert.strictEqual(d.tipo, 'conhecimento');
+  assert.strictEqual(d.tipos.length, 4);
   assert.strictEqual(d.tempo, null);
   assert.ok(/ep-sentencas/.test(sql.conexao), 'TRF1S le o banco das sentencas');
   assert.ok(/GROUPING SETS/.test(sql.query) && /a\.tribunal = \$1/.test(sql.query) && sql.params[0] === 'TRF1S');
@@ -94,7 +97,7 @@ function mes(m, resultado, n) { return { sem_mes: '0', orgao: null, juiz: null, 
   datajudOk = true;
   api.limparDatajud();
   linhasTempo = [
-    { g_orgao: '1', g_juiz: '1', orgao: null, juiz: null, n_tempo: '120', mediana: '210.5', p25: '120', p75: '400', n_datajud: '128', n: '135', n_conf: '100', n_iguais: '93' },
+    { g_orgao: '1', g_juiz: '1', orgao: null, juiz: null, n_tempo: '120', mediana: '210.5', p25: '120', p75: '400', n_datajud: '128', n: '135', n_conf: '100', n_iguais: '93', n_corrigidas: '12' },
     { g_orgao: '0', g_juiz: '1', orgao: '5ª JEF', juiz: null, n_tempo: '95', mediana: '180', p25: '100', p75: '300', n_datajud: '98', n: '100', n_conf: '0', n_iguais: '0' },
     { g_orgao: '1', g_juiz: '0', orgao: null, juiz: 'Alex Lamy de Gouvêa', n_tempo: '55', mediana: '175', p25: '90', p75: '280', n_datajud: '60', n: '60', n_conf: '0', n_iguais: '0' },
     { g_orgao: '1', g_juiz: '0', orgao: null, juiz: 'ALEX LAMY DE GOUVEA', n_tempo: '9', mediana: '500', p25: '1', p75: '900', n_datajud: '9', n: '10', n_conf: '0', n_iguais: '0' },
@@ -109,13 +112,21 @@ function mes(m, resultado, n) { return { sem_mes: '0', orgao: null, juiz: null, 
   assert.ok(pedAssuntos.params.indexOf(11946) === -1, 'a lista de assuntos nao usa o proprio filtro de assunto');
   assert.strictEqual(d2.datajud, true);
   assert.strictEqual(d2.assunto, 11946);
-  assert.deepStrictEqual(d2.tempo, { n: 120, mediana: 211, p25: 120, p75: 400, com_datajud: 128, total: 135, conferidas: 100, pct_confere: 93 });
+  assert.deepStrictEqual(d2.tempo, { n: 120, mediana: 211, p25: 120, p75: 400, com_datajud: 128, total: 135, conferidas: 100, pct_confere: 93, corrigidas: 12 });
+  // Com o DataJud, o resultado da sentenca usa o julgamento mandado ao CNJ quando e da mesma sentenca.
+  assert.ok(/LEFT JOIN processo_datajud d/.test(principal2.query) && /d\.julgamento_data BETWEEN a\.data_publicacao - 20/.test(principal2.query), 'resultado do CNJ');
+  assert.ok(principal2.params.indexOf('conhecimento') !== -1 && /THEN 'recurso'/.test(principal2.query), 'tipo padrao: conhecimento, sem recursos');
+  assert.strictEqual(d2.tipo, 'conhecimento');
   assert.strictEqual(d2.assuntos[0].codigo, 11946);
   assert.strictEqual(d2.por_vara.find((v) => v.nome === '5ª JEF').tempo.mediana, 180);
   assert.strictEqual(d2.por_juiz.find((j) => /Alex/.test(j.nome)).tempo.mediana, 175, 'grafia com mais medidas');
   // Assunto invalido e ignorado; sem a tabela, o assunto tambem e ignorado.
-  const d3 = await api.jurimetria({ tribunal: 'TRF1S', assunto: '1; drop' });
+  const d3 = await api.jurimetria({ tribunal: 'TRF1S', assunto: '1; drop', tipo: 'todos' });
   assert.strictEqual(d3.assunto, null);
+  assert.strictEqual(d3.tipo, 'todos');
+  assert.ok(/<> 'recurso'/.test(principais().slice(-1)[0].query), 'todos = tudo menos recurso');
+  const d5 = await api.jurimetria({ tribunal: 'TRF1S', tipo: 'xx' });
+  assert.strictEqual(d5.tipo, 'conhecimento', 'tipo invalido volta ao padrao');
   datajudOk = false;
   api.limparDatajud();
   api.limparJurimetria();
@@ -190,6 +201,14 @@ function mes(m, resultado, n) { return { sem_mes: '0', orgao: null, juiz: null, 
   assert.strictEqual(els['jm-assunto-rotulo'].hidden, false);
   assert.ok(/Benefício Assistencial \(Art\. 203,V CF\/88\) \(90\)/.test(els['jm-assunto'].innerHTML));
   assert.ok(/assunto=11946/.test(href), 'assunto vai para o endereco');
+  // Tipo de processo: vai no pedido e no endereco; padrao (conhecimento) nao aparece no endereco.
+  assert.ok(!/tipo=/.test(href));
+  els['jm-tipo'].value = 'criminal';
+  els['jm-form'].requestSubmit();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.strictEqual(pedidosTela[pedidosTela.length - 1].tipo, 'criminal');
+  assert.ok(/tipo=criminal/.test(href));
+  assert.ok(/12 sentenças tiveram o resultado corrigido/.test(els['jm-resultado'].innerHTML));
 
   // Pagina e menu.
   const pagina = fs.readFileSync(path.join(dir, 'painel-jurimetria.html'), 'utf8');
