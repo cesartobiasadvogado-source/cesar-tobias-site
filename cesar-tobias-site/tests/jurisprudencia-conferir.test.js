@@ -174,6 +174,16 @@ t('acao=conferir: busca pelo numero e classifica cada citacao da peca', async ()
   assert.strictEqual(de('RR 0001234').situacao, 'fora');
 });
 
+t('questao de ordem da TNU: acha, valida e trata a revogada como divergente', () => {
+  const l = C.acharCitacoes(['Nos termos da Questão de Ordem nº 13 da TNU, não se admite o pedido.', 'A questão de ordem levantada pela parte não procede.'].map((texto) => ({ texto })));
+  assert.deepStrictEqual(l.map((c) => c.rotulo), ['Questão de Ordem 13 da TNU']);
+  const v = handler._interno.citacoesDoPedido({ citacoes: C.pedidoDoServidor(l) });
+  assert.strictEqual(v[0].especie, 'QO');
+  assert.strictEqual(handler._interno.coberturaPrecedente('TNU', 'QO').tipo, 'total');
+  const a = C.avaliar(l[0], { encontrados: [{ tipo: 'precedente', via: 'numero', julgado: { tribunal: 'TNU', especie: 'QO', numero: '13', tese: 'x', situacao: 'Revogada em 22/02/2018' } }], cobertura: { tipo: 'total' } });
+  assert.strictEqual(a.situacao, 'divergente');
+});
+
 t('avaliar: data fora do periodo coberto vira "fora do banco"; ementa transcrita que nao bate vira divergente', () => {
   const c = { tipo: 'classe', tribunal: 'STJ', classe: 'REsp', numero: '1999999', datas: [{ data: '2019-03-12', tipo: 'julgamento' }] };
   const a = C.avaliar(c, { encontrados: [], cobertura: { tipo: 'periodo', desde: '2025-12-28', texto: 'O banco tem 12 meses.' } });
