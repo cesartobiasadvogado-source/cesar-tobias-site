@@ -237,6 +237,7 @@
           '<div class="juris-salvas" id="juris-salvas"></div>' +
         '</div>' +
         '<div id="juris-peca"></div>' +
+        '<div id="juris-conferir"></div>' +
         '<div id="juris-todas" aria-live="polite"></div>' +
         '<div id="juris-resultados" aria-live="polite"></div>' +
         '<div id="juris-selecao" class="panel juris-selecao" aria-live="polite" hidden></div>' +
@@ -1336,6 +1337,8 @@
     ligar();
     // Busca pela peca (jurisprudencia-peca.js): painel proprio, logo abaixo da pesquisa.
     if (window.JurisprudenciaPeca) window.JurisprudenciaPeca.montar(raiz.querySelector('#juris-peca'));
+    // Conferir as citacoes de uma peca antes de protocolar (jurisprudencia-conferir.js).
+    if (window.JurisprudenciaConferir) window.JurisprudenciaConferir.montar(raiz.querySelector('#juris-conferir'));
     mostrarBase();
     mostrarSelecao();
     apiGet({ acao: 'opcoes' }).then(preencherOpcoes).catch(function (e) {
