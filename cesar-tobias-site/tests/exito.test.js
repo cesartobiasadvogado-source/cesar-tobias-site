@@ -130,6 +130,68 @@ const SENTENCA = 'PODER JUDICIÁRIO JUSTIÇA DO TRABALHO 8ª VARA DO TRABALHO DE
   assert.strictEqual(sqlPrimeiro.url, 'url-TJAPS');
   assert.strictEqual(sqlPrimeiro.params[1], '1a vara civel de macapa');
 
+  // Civel (TJAP) e federal: temas e quem recorreu.
+  const SENT_JEC = 'PODER JUDICIÁRIO DO ESTADO DO AMAPÁ 3º JUIZADO ESPECIAL CÍVEL DE MACAPÁ Classe: PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL ' +
+    'Autor: ANA COSTA Réu: BANCO EXEMPLO S.A. SENTENÇA Trata-se de ação por negativação indevida do nome da autora. ' +
+    'Ante o exposto, JULGO PROCEDENTES os pedidos para declarar inexistente o débito e condenar o réu em danos morais de R$ 5.000,00.';
+  assert.deepStrictEqual(exito.temasDaSentenca(SENT_JEC, 'civel').map((x) => x.chave), ['negativacao', 'dano_moral']);
+  assert.deepStrictEqual(exito.temasDaSentenca('Benefício assistencial ao deficiente (LOAS). Ante o exposto, JULGO IMPROCEDENTE o pedido de benefício assistencial.', 'federal').map((x) => x.chave), ['bpc']);
+  assert.strictEqual(exito.recorrenteDaEmenta('Recurso inominado interposto pelo Banco X S.A. contra sentença', 'civel'), 'reu');
+  assert.strictEqual(exito.recorrenteDaEmenta('Apelação cível interposta contra sentença que julgou improcedentes os pedidos', 'civel'), 'autor');
+  assert.strictEqual(exito.recorrenteDaEmenta('Recurso interposto pelo INSS contra sentença que concedeu o benefício', 'federal'), 'reu');
+  assert.strictEqual(exito.recorrenteDaEmenta('Recurso interposto pela parte autora contra sentença', 'federal'), 'autor');
+  assert.deepStrictEqual(exito.partesDaSentenca('POLO ATIVO: R. C. G. C TUTOR: MARIA X POLO PASSIVO: INSTITUTO NACIONAL DO SEGURO SOCIAL - INSS S E N T E N Ç A'),
+    { ativo: 'R. C. G. C', passivo: 'INSTITUTO NACIONAL DO SEGURO SOCIAL - INSS' });
+
+  // Juizado do TJAP: rota da Turma Recursal; uma so turma, sem tabela por orgao.
+  pedidos.length = 0;
+  r = await servico({
+    sentenca: [{ orgao_julgador: '3º Juizado Especial Cível de Macapá', classe: 'PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL', relator: 'J', data_publicacao: '2026-12-01', resultado: 'procedente', ementa: SENT_JEC }],
+    segundo: [
+      { tema: 'negativacao', turma: 'Turma Recursal', resultado: 'nao_provido', n: '57' },
+      { tema: 'negativacao', turma: 'Turma Recursal', resultado: 'parcialmente_provido', n: '16' },
+      { tema: 'negativacao', turma: 'Turma Recursal', resultado: 'provido', n: '2' },
+    ],
+  }).chanceDeExito({ numero: '6000001-00.2026.8.03.0001' });
+  assert.strictEqual(r.area, 'civel');
+  assert.strictEqual(r.segundo_grau.orgao, 'Turma Recursal do TJAP');
+  assert.strictEqual(r.segundo_grau.desde, null);
+  assert.strictEqual(r.segundo_grau.principal.chave, 'negativacao');
+  assert.strictEqual(r.segundo_grau.temas[0].pct_mantida, 76);
+  assert.strictEqual(r.segundo_grau.por_turma.length, 0);
+  let sqlCivel = pedidos.find((p) => /WITH ids AS/.test(p.sql));
+  assert.strictEqual(sqlCivel.url, 'url-TJAP');
+  assert.ok(/Recurso Inominado Cível/.test(sqlCivel.sql));
+
+  // Vara comum do TJAP: apelacao na Camara Unica (sem a Turma Recursal).
+  pedidos.length = 0;
+  await servico({
+    sentenca: [{ orgao_julgador: '4ª Vara Cível de Macapá', classe: 'PROCEDIMENTO COMUM CÍVEL', relator: 'J', data_publicacao: '2026-12-01', resultado: 'procedente', ementa: SENT_JEC }],
+  }).chanceDeExito({ numero: '6000002-00.2026.8.03.0001' });
+  sqlCivel = pedidos.find((p) => /WITH ids AS/.test(p.sql));
+  assert.ok(/Apelação Cível/.test(sqlCivel.sql) && /<> 'Turma Recursal'/.test(sqlCivel.sql));
+
+  // JEF: Turmas Recursais PA/AP; vara federal: TRF1.
+  pedidos.length = 0;
+  const SENT_JEF = 'JUIZADO ESPECIAL FEDERAL POLO ATIVO: JOSE X POLO PASSIVO: INSTITUTO NACIONAL DO SEGURO SOCIAL - INSS S E N T E N Ç A Pedido de benefício assistencial (LOAS). JULGO IMPROCEDENTE o pedido de benefício assistencial.';
+  r = await servico({
+    sentenca: [{ orgao_julgador: '5ª Vara Federal de Juizado Especial Cível da SJAP', classe: 'PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL', relator: 'J', data_publicacao: '2026-12-01', resultado: 'improcedente', ementa: SENT_JEF }],
+  }).chanceDeExito({ numero: '1000001-00.2026.4.01.3100' });
+  assert.strictEqual(r.segundo_grau.recorrente, 'autor');
+  assert.strictEqual(pedidos.find((p) => /WITH ids AS/.test(p.sql)).url, 'url-TRPAAP');
+  pedidos.length = 0;
+  await servico({
+    sentenca: [{ orgao_julgador: '2ª Vara Federal Cível da SJAP', classe: 'PROCEDIMENTO COMUM CÍVEL', relator: 'J', data_publicacao: '2026-12-01', resultado: 'improcedente', ementa: SENT_JEF }],
+  }).chanceDeExito({ numero: '1000002-00.2026.4.01.3100' });
+  assert.strictEqual(pedidos.find((p) => /WITH ids AS/.test(p.sql)).url, 'url-TRF1');
+
+  // Sentenca sem tema conhecido: avisa em vez de calcular.
+  r = await servico({
+    sentenca: [{ orgao_julgador: '1ª Vara Cível', classe: 'PROCEDIMENTO COMUM CÍVEL', relator: 'J', data_publicacao: '2026-12-01', resultado: 'procedente', ementa: 'Usucapião. JULGO PROCEDENTE o pedido.' }],
+  }).chanceDeExito({ numero: '6000003-00.2026.8.03.0001' });
+  assert.ok(!r.segundo_grau);
+  assert.strictEqual(r.sem_temas, true);
+
   // Numero fora do TRT8, TJAP e TRF1, e numero invalido.
   assert.strictEqual((await servico({}).chanceDeExito({ numero: '1000001-00.2026.8.26.0100' })).motivo, 'tribunal');
   assert.strictEqual((await servico({}).chanceDeExito({ numero: 'abc' })).motivo, 'numero');
@@ -178,6 +240,20 @@ const SENTENCA = 'PODER JUDICIÁRIO JUSTIÇA DO TRABALHO 8ª VARA DO TRABALHO DE
   html = ui.montarQuadro(JSON.parse(JSON.stringify(dados)), { cliente_nome: 'Loja Exemplo Comércio', orgao_julgador: '' });
   assert.ok(html.includes('Chance de reformar a sentença'));
   assert.ok(html.includes('34%'));
+  // Juizado do TJAP: o texto fala da Turma Recursal, sem "reclamante" e sem ano de corte.
+  const dadosJec = await servico({
+    sentenca: [{ orgao_julgador: '3º Juizado Especial Cível de Macapá', classe: 'PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL', relator: 'J', data_publicacao: '2026-12-01', resultado: 'procedente', ementa: SENT_JEC }],
+    segundo: [
+      { tema: 'negativacao', turma: 'Turma Recursal', resultado: 'nao_provido', n: '57' },
+      { tema: 'negativacao', turma: 'Turma Recursal', resultado: 'parcialmente_provido', n: '16' },
+      { tema: 'negativacao', turma: 'Turma Recursal', resultado: 'provido', n: '2' },
+    ],
+  }).chanceDeExito({ numero: '6000009-00.2026.8.03.0001' });
+  html = ui.montarQuadro(JSON.parse(JSON.stringify(dadosJec)), { cliente_nome: 'Ana Costa' });
+  assert.ok(html.includes('julgados por Turma Recursal do TJAP, no tema'));
+  assert.ok(!html.includes('reclamante') && !html.includes('desde'));
+  assert.ok(html.includes('Chance de manter a sentença'));
+  assert.ok(!html.includes('por órgão julgador:'));
   html = ui.montarQuadro({ suportado: false, motivo: 'tribunal' }, {});
   assert.ok(html.includes('TRT8, do TJAP'));
   // Nome com tag nao vira HTML.
