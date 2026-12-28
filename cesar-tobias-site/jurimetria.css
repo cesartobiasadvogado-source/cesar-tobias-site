@@ -15,7 +15,7 @@
 #jm-resultado > * { min-width: 0; margin: 0; }
 .jm-resumo { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .jm-resumo.jm-com-tempo { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.jm-campo-rotulo[hidden] { display: none; } #jm-assunto { width: 140px; }
+.jm-campo-rotulo[hidden] { display: none; } #jm-assunto { width: 240px; }
 .jm-card { padding: 16px 18px; }
 .jm-card-rotulo { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: var(--ink-faint); }
 .jm-numero { font-family: var(--font-display); font-size: 32px; font-weight: 700; color: var(--ink); margin: 6px 0 4px; font-variant-numeric: tabular-nums; } .jm-com-tempo .jm-card:not(.jm-card-destaque) .jm-numero { font-size: 26px; }
