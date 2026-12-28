@@ -87,6 +87,7 @@
   var RE_TEMA = /\btema\s*(?:(repetitivo|de\s+repercuss[ãa]o\s+geral|da\s+repercuss[ãa]o\s+geral|n[º°o.]*)\s*)*(?:n[º°o.]*\s*)?(\d{1,2}\.\d{3}|\d{1,5})\b(?:\s*\/\s*(STF|STJ|TST|TNU))?/gi;
   var RE_OJ = /\b(?:OJ|orienta[çc][ãa]o\s+jurisprudencial)\s*(?:n[º°o.]*\s*)?(\d{1,4})\b(?:\s*(?:,|da|do|-)?\s*(SBDI-?\s?1\s*transit[óo]ria|SDI-?\s?1\s*transit[óo]ria|SBDI-?\s?(?:1|I)\b|SDI-?\s?(?:1|I)\b|SBDI-?\s?(?:2|II)\b|SDI-?\s?(?:2|II)\b|SDC\b|tribunal\s+pleno))?/gi;
   var RE_PN = /\b(?:PN|precedente\s+normativo)\s*(?:n[º°o.]*\s*)?(\d{1,4})\b/gi;
+  var RE_QO = /\bquest[ãa]o\s+de\s+ordem\s*(?:n[º°o.]*\s*)?(\d{1,3})\b/gi;
   var RE_IRDR = /\b(IRDR|IAC)\s*(?:n[º°o.]*\s*|tema\s*)?(\d{1,4})\b/gi;
 
   function especieOj(t) {
@@ -313,6 +314,13 @@
         if (!livre(m.index, m.index + m[0].length)) continue;
         if (/^PN$/.test(m[0].slice(0, 2)) && !/\btst\b|normativo/i.test(p.slice(Math.max(0, m.index - 60), m.index + 60))) continue;
         nova({ tipo: 'precedente', tribunal: 'TST', especie: 'PN', numero: String(parseInt(m[1], 10)), rotulo: 'Precedente Normativo ' + parseInt(m[1], 10) + ' do TST' }, m.index, m.index + m[0].length);
+      }
+      RE_QO.lastIndex = 0;
+      while ((m = RE_QO.exec(p))) {
+        if (!livre(m.index, m.index + m[0].length)) continue;
+        // Questao de ordem so a da TNU tem numeracao propria citada em pecas dos JEFs.
+        if (!/\btnu\b|turma\s+nacional/i.test(p.slice(Math.max(0, m.index - 80), m.index + m[0].length + 80))) continue;
+        nova({ tipo: 'precedente', tribunal: 'TNU', especie: 'QO', numero: String(parseInt(m[1], 10)), rotulo: 'Questão de Ordem ' + parseInt(m[1], 10) + ' da TNU' }, m.index, m.index + m[0].length);
       }
       RE_IRDR.lastIndex = 0;
       while ((m = RE_IRDR.exec(p))) {

@@ -66,6 +66,7 @@ const ESPECIES = {
   // Verbetes do TST (livro oficial de Sumulas, OJs e PNs)
   'OJ-TP': 'OJ do Tribunal Pleno/Órgão Especial', 'OJ-SDI1': 'OJ da SBDI-I', 'OJ-SDI1T': 'OJ transitória da SBDI-I',
   'OJ-SDI2': 'OJ da SBDI-II', 'OJ-SDC': 'OJ da SDC', PN: 'Precedente normativo',
+  QO: 'Questão de ordem',
 };
 // Especies que sao verbetes (sumula, OJ, PN do TST): o "questao" guarda o titulo do verbete e a "tese", o texto.
 const PAGINA_LIVRO_TST = 'https://www.tst.jus.br/livro-de-sumulas-ojs-e-pns';
@@ -1469,7 +1470,7 @@ const MAX_DATAJUD = 10;
 const BASES_DO_CNJ = { '8.03': ['TJAP', 'TJAPS'], '5.08': ['TRT8', 'TRT8S'], '4.01': ['TRF1', 'TRPAAP', 'TRF1S', 'TNU'] };
 const CODIGO_DO_PRECEDENTE = { STF: 'STF', STJ: 'STJ', TST: 'TST', TNU: 'TNU', TJAP: 'TJAP', TRF1: 'TRF01', TRT8: 'TRT08' };
 const ESPECIES_TEMA = ['RG', 'RR', 'IRR', 'PUIL'];
-const ESPECIES_CONFERIR = ['SUM', 'SV', 'RG', 'RR', 'IRR', 'PUIL', 'IRDR', 'IAC', 'PN', 'OJ-SDI1', 'OJ-SDI1T', 'OJ-SDI2', 'OJ-SDC', 'OJ-TP', 'OJ*', 'TEMA'];
+const ESPECIES_CONFERIR = ['QO', 'SUM', 'SV', 'RG', 'RR', 'IRR', 'PUIL', 'IRDR', 'IAC', 'PN', 'OJ-SDI1', 'OJ-SDI1T', 'OJ-SDI2', 'OJ-SDC', 'OJ-TP', 'OJ*', 'TEMA'];
 const CONTROLE_STF = ['ADI', 'ADC', 'ADO', 'ADPF'];
 function umAnoAtras() { return new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10); }
 // cobertura: total (o banco tem tudo: um numero que nao esta aqui e suspeito), periodo (so de "desde" ate "ate")
@@ -1483,7 +1484,9 @@ function coberturaCnj(digitos) {
   return { tipo: 'fora', texto: 'O banco não tem julgados deste tribunal. Confira no site oficial.' };
 }
 function coberturaPrecedente(tribunal, especie) {
-  if (especie === 'SUM' && ['TNU', 'TJAP', 'TRF1', 'TRT8'].indexOf(tribunal) !== -1) return { tipo: 'fora', texto: 'O banco não tem as súmulas ' + (tribunal === 'TNU' ? 'da ' : 'do ') + tribunal + '. Confira no site oficial.' };
+  if (especie === 'SUM' && ['TJAP', 'TRF1', 'TRT8'].indexOf(tribunal) !== -1) return { tipo: 'fora', texto: 'O banco não tem as súmulas do ' + tribunal + '. Confira no site oficial.' };
+  if (especie === 'QO') return tribunal === 'TNU' ? { tipo: 'total', texto: 'O banco tem as 59 questões de ordem da TNU (lista oficial do CJF, conferida em 28/12/2026). Se a citada tem número maior, ela pode ser nova: confira no site oficial.' } : { tipo: 'fora', texto: 'O banco só tem as questões de ordem da TNU. Confira no site oficial.' };
+  if (especie === 'SUM' && tribunal === 'TNU') return { tipo: 'total', texto: 'O banco tem as 89 súmulas da TNU (lista oficial do CJF, conferida em 28/12/2026). Se a súmula citada tem número maior, ela pode ser nova: confira no site oficial.' };
   if (tribunal && !CODIGO_DO_PRECEDENTE[tribunal]) return { tipo: 'fora', texto: 'O banco não tem os precedentes deste tribunal. Confira no site oficial.' };
   return { tipo: 'total', texto: 'O banco tem ' + (especie === 'SUM' || especie === 'SV' ? 'as súmulas' : 'os temas e precedentes qualificados') + ' deste tribunal (Banco Nacional de Precedentes e dados abertos dos tribunais), mas pode faltar algum: confira no site oficial.' };
 }
