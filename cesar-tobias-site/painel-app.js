@@ -12870,6 +12870,10 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
                 '⚠️ O DataJud registra este processo com nível de sigilo ' + esc(String(p.datajud_meta.nivel_sigilo)) + ' (não é totalmente público).' +
               '</div>'
             ) : '') +
+            (window.ExitoUI ? (
+              '<p class="procficha-painel-titulo" style="margin-top:18px;">Chance de êxito (estatística)</p>' +
+              '<div class="ex-quadro" id="procficha-exito"></div>'
+            ) : '') +
             '<p class="procficha-painel-titulo" style="margin-top:18px;">Últimas movimentações</p>' +
             '<p class="procficha-painel-sub">Movimentações do tribunal são sincronizadas automaticamente (DataJud/CNJ) quando o número do processo é reconhecido pela base pública — pode levar de algumas horas a alguns dias pra aparecer. Registre atos processuais pra completar com o histórico do escritório.</p>' +
             '<div id="procficha-geral-atos"><div class="empty-state"><div class="msg" style="color:var(--ink-faint);">Carregando…</div></div></div>' +
@@ -13032,6 +13036,8 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     }
 
     viewFicha.innerHTML = _htmlFichaProcesso(processo);
+    // Chance de exito (exito-ui.js, so na pagina de processos): refeita a cada abertura da ficha.
+    if (window.ExitoUI) window.ExitoUI.montar(document.getElementById('procficha-exito'), processo);
     viewLista.classList.add('hidden');
     viewFicha.classList.remove('hidden');
     viewFicha.scrollIntoView({ behavior: reduzMotion() ? 'instant' : 'smooth', block: 'start' });

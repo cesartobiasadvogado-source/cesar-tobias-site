@@ -1,0 +1,21 @@
+/* Quadro "Chance de êxito" da ficha do processo (exito-ui.js). Mesmas variaveis de cor do painel (claro e escuro). */
+.ex-quadro { margin-top: 6px; }
+.ex-texto { margin: 0 0 10px; font-size: 13.5px; line-height: 1.55; color: var(--ink); }
+.ex-nota { margin: 10px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-faint); }
+.ex-vazio { margin: 0; font-size: 13px; color: var(--ink-faint); }
+.ex-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin: 4px 0 8px; }
+.ex-card { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+.ex-card-rotulo { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: var(--ink-faint); }
+.ex-numero { font-size: 28px; font-weight: 700; color: var(--ink); margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+.ex-card-destaque .ex-numero { color: var(--accent); font-size: 34px; }
+.ex-sub { font-size: 12.5px; color: var(--ink-soft); line-height: 1.4; }
+.ex-ic { color: var(--ink-faint); white-space: nowrap; }
+.ex-detalhe { margin-top: 6px; font-size: 13px; }
+.ex-detalhe summary { cursor: pointer; color: var(--accent); font-weight: 500; }
+.ex-rolagem { overflow-x: auto; margin-top: 8px; }
+.ex-tabela { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ex-tabela th, .ex-tabela td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: left; color: var(--ink); }
+.ex-tabela thead th { font-size: 11.5px; font-weight: 600; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .03em; }
+.ex-tabela tbody th { font-weight: 500; }
+.ex-num { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ex-sua th, .ex-sua td { background: var(--accent-soft); }
