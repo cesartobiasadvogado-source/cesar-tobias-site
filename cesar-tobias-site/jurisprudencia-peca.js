@@ -459,11 +459,16 @@
   function token() { try { return sessionStorage.getItem('painel_token') || ''; } catch (e) { return ''; } }
   function ui() { return (raizGlobal.JurisprudenciaUI && raizGlobal.JurisprudenciaUI._interno) || {}; }
   function apiTese(area, tese) {
-    return fetch('/api/jurisprudencia?acao=peca', {
-      method: 'POST', cache: 'no-store',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token() },
-      body: JSON.stringify({ area: area, termos: tese.termos }),
-    }).then(function (r) {
+    var p = raizGlobal.PainelSessao;
+    var chamar = function () {
+      return fetch('/api/jurisprudencia?acao=peca', {
+        method: 'POST', cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token() },
+        body: JSON.stringify({ area: area, termos: tese.termos }),
+      });
+    };
+    // Mesma renovacao de sessao do painel (painel-app.js); a busca so le, entao repetir uma vez nao duplica nada.
+    return (p && p.comSessaoRenovada ? p.comSessaoRenovada(chamar) : chamar()).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (d) {
         if (!r.ok) { var e = new Error((d && d.erro) || ('Erro ' + r.status)); e.status = r.status; throw e; }
         return d;
