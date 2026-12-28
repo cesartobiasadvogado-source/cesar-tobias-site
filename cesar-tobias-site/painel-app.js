@@ -6356,8 +6356,7 @@
             confirmarDigitando(
               'Isso apaga "' + nome + '" pra sempre, sem volta: os dados no sistema (clientes, processos, contratos, financeiro e triagens), ' +
               'as cópias de segurança, o cadastro, a conexão do WhatsApp e as chaves do Google e do Asaas guardadas aqui. ' +
-              'Ficam de fora os arquivos no Google Drive do escritório (são dele), a chave na conta Asaas (quem revoga é o escritório) ' +
-              'e, por enquanto, registros de prazos que ainda podem permanecer no banco. ' +
+              'Ficam de fora os arquivos no Google Drive do escritório (são dele) e a chave na conta Asaas (quem revoga é o escritório). ' +
               'Digite o nome do escritório exatamente como mostrado (' + nome + ') pra confirmar.',
               nome,
               { titulo: 'Apagar definitivamente' }
