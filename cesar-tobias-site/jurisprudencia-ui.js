@@ -110,6 +110,35 @@
     { nome: 'TNU e TRF1', titulo: 'Jurisprudência unificada da Justiça Federal (CJF)', url: function () { return 'https://jurisprudencia.cjf.jus.br/'; }, colar: true },
     { nome: 'TJAP', titulo: 'Banco de decisões e sentenças do TJAP', url: function () { return 'https://bancosentencas.tjap.jus.br/'; }, colar: true },
   ];
+  // Escolha de onde pesquisar, por tribunal. bases[0] e a base que o botao abre; bases[1] (quando existe) sao as
+  // sentencas do 1o grau daquele ramo no Amapa, escolhidas na segunda linha e so quando o banco delas esta ligado.
+  var TRIBUNAIS_TELA = [
+    { chave: 'todas', nome: 'Busca geral', bases: ['todas'] },
+    { chave: 'precedentes', nome: 'Precedentes e súmulas', bases: [''] },
+    { chave: 'stj', nome: 'STJ', bases: ['acordaos'] },
+    { chave: 'tnu', nome: 'TNU', bases: ['tnu'] },
+    { chave: 'trf1', nome: 'TRF1', bases: ['trf1', 'sent_trf1'], sentencas: 'Sentenças (Justiça Federal no AP)' },
+    { chave: 'trt8', nome: 'TRT8', bases: ['trt8', 'sent_trt8'], sentencas: 'Sentenças (varas do trabalho do AP)' },
+    { chave: 'tjap', nome: 'TJAP', bases: ['tjap', 'sent_tjap'], sentencas: 'Sentenças (1º grau)' },
+    { chave: 'trpaap', nome: 'Turmas Recursais JEF PA/AP', bases: ['trpaap'] },
+  ];
+  function tribunalDaBase(base) {
+    for (var i = 0; i < TRIBUNAIS_TELA.length; i++) if (TRIBUNAIS_TELA[i].bases.indexOf(base) >= 0) return TRIBUNAIS_TELA[i];
+    return TRIBUNAIS_TELA[0];
+  }
+  function tribunalPorChave(chave) {
+    for (var i = 0; i < TRIBUNAIS_TELA.length; i++) if (TRIBUNAIS_TELA[i].chave === chave) return TRIBUNAIS_TELA[i];
+    return null;
+  }
+  // As sentencas de um ramo so entram na tela quando o servidor manda as opcoes delas (banco ligado e com sentencas).
+  function temSentencas(base) {
+    var d = estado.opcoes;
+    if (!d || !base) return false;
+    if (base === 'sent_tjap') return !!d.sentencas_tjap;
+    if (base === 'sent_trt8') return !!d.sentencas_trt8;
+    if (base === 'sent_trf1') return !!(d.sentencas_trf1 && d.sentencas_trf1.total);
+    return false;
+  }
   var raiz = null;
 
   function htmlBase() {
@@ -122,19 +151,22 @@
               '<input id="juris-q" class="juris-campo" type="search" maxlength="200" placeholder="Ex.: adicional de periculosidade, juros capitalizados, Tema 1474, Súmula 331, OJ 394">' +
               '<button type="submit" class="juris-botao">Pesquisar</button>' +
             '</div>' +
-            '<div class="juris-bases" role="radiogroup" aria-label="Onde pesquisar">' +
-              '<label class="juris-check"><input type="radio" name="juris-base" value="todas" checked> Todas as bases</label>' +
-              '<label class="juris-check"><input type="radio" name="juris-base" value=""> Precedentes obrigatórios</label>' +
-              '<label class="juris-check"><input type="radio" name="juris-base" value="acordaos"> Acórdãos do STJ (últimos 12 meses)</label>' +
-              '<label class="juris-check"><input type="radio" name="juris-base" value="tjap"> Acórdãos do TJAP (2º grau e Turmas Recursais)</label>' +
-              '<label class="juris-check"><input type="radio" name="juris-base" value="tnu"> Acórdãos da TNU (desde 2017)</label>' +
-              '<label class="juris-check"><input type="radio" name="juris-base" value="trt8"> <span id="juris-rotulo-trt8">Acórdãos do TRT8 (desde jan/2025)</span></label>' +
-              '<label class="juris-check"><input type="radio" name="juris-base" value="trf1"> <span id="juris-rotulo-trf1">Acórdãos previdenciários do TRF1 (últimos 6 meses)</span></label>' +
-              '<label class="juris-check"><input type="radio" name="juris-base" value="trpaap"> Acórdãos das Turmas Recursais do JEF PA/AP (até jul/2025)</label>' +
-              '<label class="juris-check" id="juris-base-sent-tjap" hidden><input type="radio" name="juris-base" value="sent_tjap"> Sentenças do TJAP (1º grau, desde jan/2026)</label>' +
-              '<label class="juris-check" id="juris-base-sent-trt8" hidden><input type="radio" name="juris-base" value="sent_trt8"> Sentenças das varas do trabalho do Amapá (desde jan/2026)</label>' +
-              '<label class="juris-check" id="juris-base-sent-trf1" hidden><input type="radio" name="juris-base" value="sent_trf1"> Sentenças da Justiça Federal no Amapá (varas e JEFs, desde jan/2026)</label>' +
+            // Onde pesquisar: primeiro o tribunal (ou a busca geral, ou os precedentes); nos tribunais que tem sentencas
+            // do 1o grau no banco, uma segunda linha escolhe entre acordaos e sentencas. A cobertura de cada base fica na
+            // linha de informacao logo abaixo, com os numeros do banco (os botoes so levam o nome).
+            '<div class="juris-onde">' +
+              '<span class="juris-onde-rotulo" id="juris-onde-rotulo">Onde pesquisar</span>' +
+              '<div class="juris-bases" role="radiogroup" aria-labelledby="juris-onde-rotulo">' +
+                TRIBUNAIS_TELA.map(function (t) {
+                  return '<label class="juris-opcao"><input type="radio" name="juris-trib" value="' + t.chave + '"' + (t.chave === 'todas' ? ' checked' : '') + '><span>' + t.nome + '</span></label>';
+                }).join('') +
+              '</div>' +
+              '<div class="juris-bases juris-grau" id="juris-grau" role="radiogroup" aria-label="Acórdãos ou sentenças" hidden>' +
+                '<label class="juris-opcao juris-opcao-grau"><input type="radio" name="juris-base" id="juris-grau-ac" value=""><span>Acórdãos (2º grau)</span></label>' +
+                '<label class="juris-opcao juris-opcao-grau"><input type="radio" name="juris-base" id="juris-grau-sent" value=""><span id="juris-grau-sent-nome">Sentenças (1º grau)</span></label>' +
+              '</div>' +
             '</div>' +
+            '<p class="juris-info juris-info-base" id="juris-info">Carregando a base…</p>' +
             '<div class="juris-filtros" id="juris-filtros-precedentes">' +
               '<label>Tribunal <select id="juris-tribunal"><option value="">Todos</option></select></label>' +
               '<label>Tipo <select id="juris-especie"><option value="">Todos</option></select></label>' +
@@ -157,7 +189,7 @@
                 '<option value="relevancia">Mais relevantes</option><option value="recentes">Mais recentes</option><option value="antigos">Mais antigos</option>' +
               '</select></label>' +
             '</div>' +
-            '<p class="juris-info" id="juris-aviso-filtros"></p>' +
+            '<details class="juris-como"><summary>Como a pesquisa funciona nesta base</summary><p class="juris-info" id="juris-aviso-filtros"></p></details>' +
             '<details class="juris-legenda" id="juris-legenda-resultado" hidden>' +
               '<summary>O que significam as etiquetas Provido, Não provido...?</summary>' +
               '<p>A etiqueta diz o que o tribunal decidiu sobre o <strong>recurso</strong>, e não quem ganhou a causa. Veja na ementa quem recorreu: se o recurso foi do INSS e saiu “Provido”, quem ganhou foi o INSS.</p>' +
@@ -171,7 +203,6 @@
               '<p>A etiqueta é lida por programa no fim da ementa (na TNU, na decisão). É uma estimativa: confira no inteiro teor antes de citar.</p>' +
             '</details>' +
           '</form>' +
-          '<p class="juris-info" id="juris-info">Carregando a base…</p>' +
           '<div class="juris-salvas" id="juris-salvas"></div>' +
         '</div>' +
         '<div id="juris-peca"></div>' +
@@ -197,18 +228,9 @@
     if (trf1Completo()) {
       BASES_ACORDAOS.trf1.nome = 'acórdãos do TRF1';
       NOME_ACORDAOS.TRF1 = 'TRF1';
-      var rotuloTrf1 = raiz.querySelector('#juris-rotulo-trf1');
-      if (rotuloTrf1) rotuloTrf1.textContent = 'Acórdãos do TRF1 (2º grau, desde 2026)';
     }
-    // Sentencas: o radio so aparece quando o banco delas esta ligado.
-    raiz.querySelector('#juris-base-sent-tjap').hidden = !dados.sentencas_tjap;
-    raiz.querySelector('#juris-base-sent-trt8').hidden = !dados.sentencas_trt8;
-    raiz.querySelector('#juris-base-sent-trf1').hidden = !dados.sentencas_trf1 || !dados.sentencas_trf1.total;
-    // TRT8: no banco próprio, o acervo inteiro da pesquisa do TRT8 (desde 2014).
-    if (trt8Completo()) {
-      var rotuloTrt8 = raiz.querySelector('#juris-rotulo-trt8');
-      if (rotuloTrt8) rotuloTrt8.textContent = 'Acórdãos do TRT8 (desde 2014)';
-    }
+    // Sentencas: a linha "Acórdãos / Sentenças" so aparece quando o banco delas esta ligado.
+    mostrarEscolhaBase();
     preencherOrgaos();
     atualizarAvisoFiltros();
     atualizarInfo();
@@ -345,7 +367,7 @@
       var nAc = ['acordaos', 'acordaos_tjap', 'acordaos_tnu', 'acordaos_trt8', 'acordaos_trf1', 'acordaos_trpaap'].reduce(function (s, k) { return s + ((dados[k] && dados[k].total) || 0); }, 0);
       info = 'Pesquisa ao mesmo tempo em ' + fmtNumero(dados.total || 0) + ' precedentes, súmulas e OJs e em ' + fmtNumero(nAc) +
         ' acórdãos do STJ, do TJAP (2º grau e Turmas Recursais), da TNU, do TRT8, do TRF1' + (trf1Completo() ? '' : ' (previdenciário)') +
-        ' e das Turmas Recursais do JEF PA/AP.';
+        ' e das Turmas Recursais do JEF PA/AP. As sentenças do 1º grau ficam fora: escolha TJAP, TRT8 ou TRF1 e depois "Sentenças".';
       alvo.textContent = info;
       return;
     }
@@ -434,8 +456,25 @@
     raiz.querySelector('#juris-limpar-periodo').hidden = !estado.de && !estado.ate;
     atualizarAvisoFiltros();
     if (estado.opcoes) preencherOrgaos();
-    Array.prototype.forEach.call(raiz.querySelectorAll('input[name="juris-base"]'), function (r) { r.checked = r.value === estado.base; });
+    mostrarEscolhaBase();
     atualizarInfo();
+  }
+
+  // Marca o tribunal da base atual e mostra (ou esconde) a linha que escolhe entre acordaos e sentencas.
+  function mostrarEscolhaBase() {
+    var trib = tribunalDaBase(estado.base);
+    Array.prototype.forEach.call(raiz.querySelectorAll('input[name="juris-trib"]'), function (r) { r.checked = r.value === trib.chave; });
+    var linha = raiz.querySelector('#juris-grau');
+    var sent = trib.bases[1];
+    var mostrar = !!sent && (temSentencas(sent) || estado.base === sent);
+    linha.hidden = !mostrar;
+    var ac = raiz.querySelector('#juris-grau-ac');
+    var se = raiz.querySelector('#juris-grau-sent');
+    ac.value = trib.bases[0];
+    se.value = sent || '';
+    ac.checked = mostrar && estado.base === trib.bases[0];
+    se.checked = mostrar && estado.base === sent;
+    raiz.querySelector('#juris-grau-sent-nome').textContent = trib.sentencas || 'Sentenças (1º grau)';
   }
 
   // Sentenca: o comeco do texto aparece; o resto abre em "Ler a sentença inteira" (sentenca tem paginas).
@@ -1040,14 +1079,26 @@
       raiz.querySelector('#juris-limpar-periodo').hidden = !estado.de && !estado.ate;
       pesquisar(1);
     });
-    Array.prototype.forEach.call(raiz.querySelectorAll('input[name="juris-base"]'), function (r) {
+    function trocarBase(base) {
+      if (base === estado.base) return;
+      estado.base = base;
+      estado.orgao = '';
+      estado.relator = ''; // cada tribunal tem os seus relatores
+      mostrarBase();
+      form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit'));
+    }
+    // Tribunal: abre a base principal dele (acordaos); as sentencas se escolhem na segunda linha.
+    Array.prototype.forEach.call(raiz.querySelectorAll('input[name="juris-trib"]'), function (r) {
       r.addEventListener('change', function () {
         if (!r.checked) return;
-        estado.base = r.value;
-        estado.orgao = '';
-        estado.relator = ''; // cada tribunal tem os seus relatores
-        mostrarBase();
-        form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit'));
+        var t = tribunalPorChave(r.value);
+        if (t) trocarBase(t.bases[0]);
+      });
+    });
+    Array.prototype.forEach.call(raiz.querySelectorAll('input[name="juris-base"]'), function (r) {
+      r.addEventListener('change', function () {
+        if (!r.checked || !r.value) return;
+        trocarBase(r.value);
       });
     });
     raiz.querySelector('#juris-oficiais').addEventListener('click', function (ev) {
