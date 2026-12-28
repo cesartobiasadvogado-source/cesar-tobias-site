@@ -351,8 +351,28 @@
     tenantIdInput.style.display = '';
     toggleEscritorioParceiro.style.display = 'none';
   }
+  // RECUPERAR-ACESSO:inicio -- so para escritorio parceiro (tem codigo). A prova e a conta Google do cadastro.
+  var URL_RECONECTAR_GOOGLE = 'https://63quf5pqd4t5hgjuvi67r3juzq0mawnb.lambda-url.us-east-1.on.aws/?action=oauth_google_reconectar&tenant_id=';
+  var btnRecuperar = document.createElement('button');
+  btnRecuperar.type = 'button';
+  btnRecuperar.className = 'gate-toggle-parceiro';
+  btnRecuperar.id = 'gate-recuperar';
+  btnRecuperar.textContent = 'Esqueci a senha ou o Google desconectou';
+  btnRecuperar.style.display = tenantIdSalvo ? '' : 'none';
+  toggleEscritorioParceiro.parentNode.insertBefore(btnRecuperar, toggleEscritorioParceiro.nextSibling);
+  btnRecuperar.addEventListener('click', function () {
+    var codigo = tenantIdInput.value.trim().toLowerCase();
+    if (!codigo) {
+      gateError.textContent = 'Preencha o código do escritório e toque de novo.';
+      tenantIdInput.focus();
+      return;
+    }
+    window.location.href = URL_RECONECTAR_GOOGLE + encodeURIComponent(codigo);
+  });
+  // RECUPERAR-ACESSO:fim
   toggleEscritorioParceiro.addEventListener('click', function () {
     toggleEscritorioParceiro.setAttribute('aria-expanded', 'true');
+    btnRecuperar.style.display = '';
     tenantIdInput.style.display = '';
     toggleEscritorioParceiro.style.display = 'none';
     tenantIdInput.focus();
@@ -4700,6 +4720,16 @@
         '</div>' +
 
         '<div id="config-painel-seguranca" class="config-painel hidden">' +
+          '<div class="panel" style="margin-bottom:14px;">' +
+            '<div class="panel-header"><span class="panel-title">Trocar minha senha</span></div>' +
+            '<div style="padding:16px 20px; display:flex; flex-direction:column; gap:10px; max-width:340px;">' +
+              '<label class="campo-label">Senha atual<input type="password" id="seg-senha-atual" autocomplete="current-password"></label>' +
+              '<label class="campo-label">Senha nova (mínimo 8 caracteres)<input type="password" id="seg-senha-nova" autocomplete="new-password"></label>' +
+              '<label class="campo-label">Repita a senha nova<input type="password" id="seg-senha-repetida" autocomplete="new-password"></label>' +
+              '<div><button type="button" class="btn-editar" id="seg-senha-salvar">Trocar senha</button></div>' +
+              '<div id="seg-senha-msg" aria-live="polite" style="font-size:13px;"></div>' +
+            '</div>' +
+          '</div>' +
           '<div class="panel">' +
             '<div class="panel-header"><span class="panel-title">Verificação em duas etapas</span></div>' +
             '<div style="padding:16px 20px;" id="seg-2fa-corpo">Carregando...</div>' +
@@ -5885,6 +5915,30 @@
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (c) { return { status: r.status, corpo: c }; }); });
   }
 
+  function wireTrocarSenha() {
+    var botao = document.getElementById('seg-senha-salvar');
+    if (!botao) return;
+    botao.addEventListener('click', function () {
+      var atual = document.getElementById('seg-senha-atual');
+      var nova = document.getElementById('seg-senha-nova');
+      var repetida = document.getElementById('seg-senha-repetida');
+      var msg = document.getElementById('seg-senha-msg');
+      if (!atual.value || !nova.value) { msg.textContent = 'Preencha a senha atual e a nova.'; return; }
+      if (nova.value !== repetida.value) { msg.textContent = 'As duas senhas novas estão diferentes.'; return; }
+      botao.disabled = true;
+      msg.textContent = 'Trocando...';
+      apiPost('/api/painel?acao=trocar_senha', { senha_atual: atual.value, senha_nova: nova.value })
+        .then(function (r) { return r.json().then(function (c) { return { status: r.status, corpo: c }; }); })
+        .then(function (res) {
+          botao.disabled = false;
+          if (res.status !== 200) { msg.textContent = res.corpo.erro || 'Não foi possível trocar agora.'; return; }
+          atual.value = nova.value = repetida.value = '';
+          msg.textContent = 'Senha trocada. Os outros aparelhos vão pedir a senha nova.';
+        })
+        .catch(function () { botao.disabled = false; msg.textContent = 'Não foi possível trocar agora.'; });
+    });
+  }
+
   function wireSeguranca2fa() {
     var corpo = document.getElementById('seg-2fa-corpo');
     if (!corpo) return;
@@ -5955,6 +6009,7 @@
 
     // aba Seguranca -- verificacao em duas etapas do proprio usuario. #seguranca abre direto nela.
     wireSeguranca2fa();
+    wireTrocarSenha();
     if (location.hash === '#seguranca') {
       var abaSeg = document.querySelector('[data-aba-config="seguranca"]');
       if (abaSeg) abaSeg.click();
@@ -18576,6 +18631,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
               (u.tem_2fa ? ' <span class="chip good" title="Verificação em duas etapas ligada">2 etapas</span>' : '') + '</td>' +
             '<td style="text-align:right">' +
               (u.tem_2fa ? '<button class="btn-editar" data-resetar-2fa="' + esc(u.usuario) + '">Desligar 2 etapas</button> ' : '') +
+              '<button class="btn-editar" data-nova-senha="' + esc(u.usuario) + '">Nova senha</button> ' +
               '<button class="btn-remover" data-login="' + esc(u.usuario) + '">Remover</button></td></tr>';
         }).join('');
         container.innerHTML =
@@ -18589,6 +18645,9 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
             removerUsuarioAdmin(e.target.getAttribute('data-login'));
           });
         }
+        container.querySelectorAll('[data-nova-senha]').forEach(function (btn) {
+          btn.addEventListener('click', function () { abrirNovaSenhaDeUsuario(container, btn.getAttribute('data-nova-senha')); });
+        });
         container.querySelectorAll('[data-resetar-2fa]').forEach(function (btn) {
           btn.addEventListener('click', function () {
             var login = btn.getAttribute('data-resetar-2fa');
@@ -18603,6 +18662,29 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
           });
         });
       });
+  }
+
+  function abrirNovaSenhaDeUsuario(container, login) {
+    var antiga = document.getElementById('admin-nova-senha');
+    if (antiga) antiga.remove();
+    var caixa = document.createElement('div');
+    caixa.id = 'admin-nova-senha';
+    caixa.style.cssText = 'display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; margin-top:10px;';
+    caixa.innerHTML = '<label class="campo-label">Senha nova de ' + esc(login) + ' (mínimo 8 caracteres)' +
+      '<input type="password" autocomplete="new-password"></label>' +
+      '<button type="button" class="btn-editar">Salvar senha</button>';
+    container.appendChild(caixa);
+    var campo = caixa.querySelector('input');
+    campo.focus();
+    caixa.querySelector('button').addEventListener('click', function () {
+      var msg = document.getElementById('admin-msg');
+      apiPost('/api/painel?acao=usuarios_redefinir_senha', { login: login, senha: campo.value })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (c) { return { status: r.status, corpo: c }; }); })
+        .then(function (res) {
+          if (msg) msg.textContent = res.status === 200 ? 'Senha de ' + login + ' trocada.' : (res.corpo.erro || 'Não foi possível trocar.');
+          if (res.status === 200) caixa.remove();
+        });
+    });
   }
 
   function criarUsuarioAdmin() {
@@ -18964,6 +19046,10 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
         }
         if (resultado.status === 403 && resultado.corpo && resultado.corpo.erro === 'aguardando_aprovacao') {
           gateError.textContent = 'Seu escritório ainda está aguardando aprovação. Você será avisado quando o acesso for liberado.';
+          return;
+        }
+        if (resultado.status === 409 && resultado.corpo && resultado.corpo.erro === 'google_desconectado') {
+          gateError.textContent = 'A conexão com o Google deste escritório caiu. Toque em “Esqueci a senha ou o Google desconectou” para reconectar.';
           return;
         }
         if (resultado.status === 403 && resultado.corpo && resultado.corpo.erro === 'escritorio_suspenso') {

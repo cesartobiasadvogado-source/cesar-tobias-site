@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Criar senha nova - Vero Jurídico</title>
+<link rel="icon" type="image/png" href="/favicon-32.png">
+<style>
+  /* Mesmas cores do painel (tema escuro de painel.css): a pessoa chega aqui vinda da tela de entrada. */
+  body { margin: 0; background: #0f131d; color: #dfe2f1; color-scheme: dark; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; }
+  main { max-width: 380px; margin: 0 auto; padding: 48px 20px; }
+  .card { background: #1c1f2a; border-radius: 8px; padding: 24px; }
+  h1 { font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; font-size: 20px; margin: 0 0 16px; color: #c9e6ff; }
+  label { display: block; font-size: 13px; margin-bottom: 12px; color: #bec8d2; }
+  input, select, button { display: block; width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 10px; border-radius: 4px; margin-top: 4px; }
+  input, select { border: 1px solid #2d323e; background: #0f131d; color: #dfe2f1; }
+  input:focus, select:focus { outline: 2px solid #89ceff; outline-offset: 1px; }
+  button { border: 0; background: #0ea5e9; color: #00283d; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .6; }
+  a { color: #89ceff; }
+  #msg { font-size: 14px; margin-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="card">
+    <h1>Criar senha nova</h1>
+    <form id="form" hidden>
+      <label>Usuário<select id="usuario"></select></label>
+      <label>Senha nova (mínimo 8 caracteres)<input type="password" id="senha" autocomplete="new-password"></label>
+      <label>Repita a senha nova<input type="password" id="repetida" autocomplete="new-password"></label>
+      <button type="submit" id="salvar">Salvar senha</button>
+    </form>
+    <div id="msg" role="status">Conferindo o link...</div>
+    <p><a href="/painel.html">Ir para o painel</a></p>
+  </div>
+</main>
+<script src="/nova-senha.js"></script>
+</body>
+</html>
