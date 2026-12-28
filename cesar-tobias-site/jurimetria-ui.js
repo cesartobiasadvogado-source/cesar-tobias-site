@@ -9,10 +9,12 @@
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function token() { try { return sessionStorage.getItem('painel_token') || ''; } catch (e) { return ''; } }
+  // Mesma renovacao de sessao do painel (painel-app.js): sessao de 8 h vencida com a aba aberta renova e repete UMA vez.
+  function comSessao(chamar) { var p = window.PainelSessao; return p && p.comSessaoRenovada ? p.comSessaoRenovada(chamar) : chamar(); }
   function apiGet(params) {
     var qs = Object.keys(params).filter(function (k) { return params[k] !== '' && params[k] != null; })
       .map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]); }).join('&');
-    return fetch('/api/jurisprudencia?' + qs, { cache: 'no-store', headers: { 'Authorization': 'Bearer ' + token() } })
+    return comSessao(function () { return fetch('/api/jurisprudencia?' + qs, { cache: 'no-store', headers: { 'Authorization': 'Bearer ' + token() } }); })
       .then(function (r) {
         return r.json().catch(function () { return {}; }).then(function (d) {
           if (!r.ok) { var e = new Error((d && d.erro) || ('Erro ' + r.status)); e.status = r.status; throw e; }

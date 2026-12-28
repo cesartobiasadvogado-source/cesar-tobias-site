@@ -1,5 +1,5 @@
 // Roda com: node tests/jurisprudencia-sentencas-tela.test.js
-// Base das sentencas do 1o grau na tela (DOM simulado): aparece so com as opcoes, pede TJAPS, chama a vara de Vara e o
+// Base das sentencas do 1o grau na tela (DOM simulado): a escolha Acórdãos/Sentenças aparece so com as opcoes, pede TJAPS, chama a vara de Vara e o
 // juiz de Juiz, e o cartao mostra o comeco da sentenca com o resto em "Ler a sentença inteira".
 const assert = require('assert'); const vm = require('vm'); const fs = require('fs'); const path = require('path');
 const dir = path.join(__dirname, '..');
@@ -14,7 +14,7 @@ const raiz = { set innerHTML(h) { (h.match(/id="([^"]+)"/g) || []).forEach((m) =
   querySelector: (s) => els[s.replace('#', '')] || null, querySelectorAll: () => [], scrollIntoView() {} };
 const guardado = {};
 const pedidos = [];
-let href = 'https://painel.exemplo/painel-jurisprudencia.html';
+let href = 'https://painel.exemplo/painel-jurisprudencia.html?base=tjap';
 const ctx = { window: { location: { get search() { return new URL(href).search; }, get href() { return href; } }, history: { replaceState: (a, b, u) => { href = u; } }, confirm: () => true },
   document: {}, URL, URLSearchParams, Event: function (t) { this.type = t; }, setTimeout, console,
   sessionStorage: { getItem: () => 'tok' }, localStorage: { getItem: (k) => guardado[k] || null, setItem: (k, v) => { guardado[k] = v; } },
@@ -33,8 +33,11 @@ const ui = ctx.window.JurisprudenciaUI;
 (async () => {
   ui.montar(raiz);
   await new Promise((r) => setTimeout(r, 10));
-  assert.strictEqual(els['juris-base-sent-tjap'].hidden, false, 'com as opcoes, o radio das sentencas do TJAP aparece');
-  assert.strictEqual(els['juris-base-sent-trt8'].hidden, true, 'sem as opcoes do trabalho, o radio fica escondido');
+  // Tela por tribunal: no TJAP, com as opcoes das sentencas, aparece a linha "Acórdãos / Sentenças".
+  assert.strictEqual(els['juris-grau'].hidden, false, 'com as opcoes, a escolha Acórdãos/Sentenças do TJAP aparece');
+  assert.strictEqual(els['juris-grau-ac'].value, 'tjap');
+  assert.strictEqual(els['juris-grau-sent'].value, 'sent_tjap');
+  assert.strictEqual(els['juris-grau-ac'].checked, true, 'abre nos acordaos do TJAP');
   ui._interno.estado.base = 'sent_tjap';
   els['juris-q'].value = 'consignado';
   els['juris-form'].requestSubmit();

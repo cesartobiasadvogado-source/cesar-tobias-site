@@ -1500,6 +1500,9 @@
       return retomarSessao().then(function (resultado) { return resultado === 'ok' ? chamar() : r; });
     });
   }
+  // As abas de modulo proprio (Jurisprudencia, Jurimetria) fazem o fetch delas: emprestam esta renovacao para nao
+  // mostrar "Sessao expirada" quando o resto do painel renovaria a sessao sozinho.
+  window.PainelSessao = { comSessaoRenovada: comSessaoRenovada };
 
   // fetch() so rejeita a Promise em falha de rede -- uma resposta HTTP de erro (500, 401 etc)
   // ainda cai no .then() de sucesso normalmente. Isso fazia telas de carregamento tratarem um
