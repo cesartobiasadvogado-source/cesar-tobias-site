@@ -25,13 +25,13 @@ test('o aviso diz que contratos, processos e backups sao apagados e que nao ha v
   const [apagado, mantido] = a.secoes;
   assert.strictEqual(apagado.titulo, 'Será apagado');
   const textoApagado = apagado.itens.join(' ');
-  for (const item of ['clientes', 'processos', 'prazos', 'contratos', 'financeiro', 'triagens', 'conversas internas', 'auditoria',
+  for (const item of ['clientes', 'processos', 'prazos (com cálculos, histórico e calendário próprio)', 'contratos', 'financeiro', 'triagens', 'conversas internas', 'auditoria',
     'arquivos enviados nas conversas', 'cópias de segurança', 'Google', 'Asaas', 'WhatsApp', 'cadastro']) {
     assert(textoApagado.includes(item), 'falta em "Será apagado": ' + item);
   }
   assert.strictEqual(mantido.titulo, 'Não será apagado');
   const textoMantido = mantido.itens.join(' ');
-  for (const item of ['Drive', 'Asaas', 'histórico e os cálculos de prazos', 'calendário', 'PJe Push', 'registros técnicos']) assert(textoMantido.includes(item), item);
+  for (const item of ['Drive', 'Asaas', 'PJe Push', 'registros técnicos']) assert(textoMantido.includes(item), item);
   assert(!/contratos|processos/.test(textoMantido));
 });
 

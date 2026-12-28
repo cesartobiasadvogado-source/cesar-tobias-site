@@ -6278,7 +6278,7 @@
       mensagem: mensagem,
       secoes: [
         { titulo: 'Será apagado', itens: [
-          'Os dados do escritório no banco: clientes, processos, prazos, agenda, tarefas, contratos, financeiro, cálculos, triagens, conversas internas e auditoria.',
+          'Os dados do escritório no banco: clientes, processos, prazos (com cálculos, histórico e calendário próprio), agenda, tarefas, contratos, financeiro, cálculos, triagens, conversas internas e auditoria.',
           'Os arquivos enviados nas conversas internas e as cópias de segurança do banco desse escritório.',
           'O acesso ao Google, a chave do Asaas guardada aqui e a conexão do WhatsApp.',
           'O cadastro do escritório, por último e só se todo o resto der certo.',
@@ -6286,7 +6286,6 @@
         { titulo: 'Não será apagado', itens: [
           'O que está na conta Google do advogado, como os arquivos no Drive.',
           'O que está na conta Asaas do cliente. A chave continua válida lá até ele revogar.',
-          'O histórico e os cálculos de prazos, que por enquanto permanecem no banco, inclusive uma cópia de cada prazo apagado, e o calendário próprio do escritório.',
           'E-mails do PJe Push já recebidos na caixa da plataforma e registros técnicos do sistema.',
         ] },
       ],

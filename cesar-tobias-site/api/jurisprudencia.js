@@ -66,6 +66,7 @@ const ESPECIES = {
   // Verbetes do TST (livro oficial de Sumulas, OJs e PNs)
   'OJ-TP': 'OJ do Tribunal Pleno/Órgão Especial', 'OJ-SDI1': 'OJ da SBDI-I', 'OJ-SDI1T': 'OJ transitória da SBDI-I',
   'OJ-SDI2': 'OJ da SBDI-II', 'OJ-SDC': 'OJ da SDC', PN: 'Precedente normativo',
+  QO: 'Questão de ordem',
 };
 // Especies que sao verbetes (sumula, OJ, PN do TST): o "questao" guarda o titulo do verbete e a "tese", o texto.
 const PAGINA_LIVRO_TST = 'https://www.tst.jus.br/livro-de-sumulas-ojs-e-pns';
@@ -1455,10 +1456,241 @@ async function buscarPeca(corpo) {
   return { area, termos: r.termos, itens: r.itens };
 }
 
+// ---------- Conferir as citacoes de uma peca (acao=conferir, POST) ----------
+// A tela (jurisprudencia-conferir.js) acha as citacoes na peca no navegador e manda SO os identificadores: tipo
+// (cnj | classe | precedente), tribunal, especie, numero e classe. Nada do texto da peca chega aqui. Para cada
+// citacao volta: os julgados do banco com aquele numero (no maximo MAX_ENCONTRADOS) e a cobertura do banco para
+// aquele tribunal (a tela decide entre "nao encontrada" e "fora do banco" com as datas que a peca traz).
+// Com DATAJUD_API_KEY na Vercel (opcional), numero CNJ que nao esta no banco e conferido no DataJud do CNJ (so diz
+// se o processo existe; o conteudo do julgado nao). Sem a variavel, nada sai para fora.
+const MAX_CITACOES = 60;
+const MAX_ENCONTRADOS = 5;
+const MAX_DATAJUD = 10;
+// Tribunais do banco para cada numero CNJ (segmento J.TR do numero).
+const BASES_DO_CNJ = { '8.03': ['TJAP', 'TJAPS'], '5.08': ['TRT8', 'TRT8S'], '4.01': ['TRF1', 'TRPAAP', 'TRF1S', 'TNU'] };
+const CODIGO_DO_PRECEDENTE = { STF: 'STF', STJ: 'STJ', TST: 'TST', TNU: 'TNU', TJAP: 'TJAP', TRF1: 'TRF01', TRT8: 'TRT08' };
+const ESPECIES_TEMA = ['RG', 'RR', 'IRR', 'PUIL'];
+const ESPECIES_CONFERIR = ['QO', 'SUM', 'SV', 'RG', 'RR', 'IRR', 'PUIL', 'IRDR', 'IAC', 'PN', 'OJ-SDI1', 'OJ-SDI1T', 'OJ-SDI2', 'OJ-SDC', 'OJ-TP', 'OJ*', 'TEMA'];
+const CONTROLE_STF = ['ADI', 'ADC', 'ADO', 'ADPF'];
+function umAnoAtras() { return new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10); }
+// cobertura: total (o banco tem tudo: um numero que nao esta aqui e suspeito), periodo (so de "desde" ate "ate")
+// ou fora (o banco nao cobre).
+function coberturaCnj(digitos) {
+  const seg = digitos.charAt(13) + '.' + digitos.slice(14, 16);
+  if (seg === '8.03') return { tipo: 'periodo', desde: '2025-03-10', texto: 'O banco tem os acórdãos do TJAP publicados no DJEN desde mar/2025 (e as sentenças de 2026); julgados mais antigos e decisões monocráticas podem não estar.' };
+  if (seg === '5.08') return { tipo: 'periodo', desde: '2014-01-01', texto: 'O banco tem os acórdãos do TRT8 desde 2014 (sem acórdão novo publicado pelo TRT8 depois de set/2026).' };
+  if (seg === '4.01') return { tipo: 'periodo', desde: '2026-07-08', texto: 'O banco tem os acórdãos do TRF1 (2º grau) desde jul/2026, as Turmas Recursais PA/AP até jul/2025 e a TNU desde 2017.' };
+  if (digitos.charAt(13) === '4') return { tipo: 'periodo', desde: '2017-01-01', texto: 'Deste tribunal o banco só tem os acórdãos da TNU (desde 2017) com o número do processo de origem.' };
+  return { tipo: 'fora', texto: 'O banco não tem julgados deste tribunal. Confira no site oficial.' };
+}
+function coberturaPrecedente(tribunal, especie) {
+  if (especie === 'SUM' && ['TJAP', 'TRF1', 'TRT8'].indexOf(tribunal) !== -1) return { tipo: 'fora', texto: 'O banco não tem as súmulas do ' + tribunal + '. Confira no site oficial.' };
+  if (especie === 'QO') return tribunal === 'TNU' ? { tipo: 'total', texto: 'O banco tem as 59 questões de ordem da TNU (lista oficial do CJF, conferida em 28/12/2026). Se a citada tem número maior, ela pode ser nova: confira no site oficial.' } : { tipo: 'fora', texto: 'O banco só tem as questões de ordem da TNU. Confira no site oficial.' };
+  if (especie === 'SUM' && tribunal === 'TNU') return { tipo: 'total', texto: 'O banco tem as 89 súmulas da TNU (lista oficial do CJF, conferida em 28/12/2026). Se a súmula citada tem número maior, ela pode ser nova: confira no site oficial.' };
+  if (tribunal && !CODIGO_DO_PRECEDENTE[tribunal]) return { tipo: 'fora', texto: 'O banco não tem os precedentes deste tribunal. Confira no site oficial.' };
+  return { tipo: 'total', texto: 'O banco tem ' + (especie === 'SUM' || especie === 'SV' ? 'as súmulas' : 'os temas e precedentes qualificados') + ' deste tribunal (Banco Nacional de Precedentes e dados abertos dos tribunais), mas pode faltar algum: confira no site oficial.' };
+}
+function textoCurto(v, max) { return String(v || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max); }
+// Corpo do pedido -> citacoes validadas (o que nao for reconhecido fica de fora).
+function citacoesDoPedido(corpo) {
+  const lista = Array.isArray(corpo && corpo.citacoes) ? corpo.citacoes.slice(0, MAX_CITACOES) : [];
+  const saida = [];
+  lista.forEach((c) => {
+    if (!c || typeof c !== 'object') return;
+    const id = textoCurto(c.id, 20);
+    if (!/^[A-Za-z0-9_-]{1,20}$/.test(id)) return;
+    const tribunal = textoCurto(c.tribunal, 8).toUpperCase();
+    if (tribunal && !/^[A-Z0-9]{2,8}$/.test(tribunal)) return;
+    if (c.tipo === 'cnj') {
+      const d = String(c.numero || '').replace(/\D/g, '');
+      if (d.length === 20) saida.push({ id, tipo: 'cnj', digitos: d, numero: processoCnj(d), tribunal });
+    } else if (c.tipo === 'classe') {
+      const n = String(c.numero || '').replace(/\D/g, '');
+      const classe = textoCurto(c.classe, 40);
+      if (/^\d{1,8}$/.test(n) && /^[A-Za-z ]{2,40}$/.test(classe) && (tribunal === 'STJ' || tribunal === 'STF')) {
+        saida.push({ id, tipo: 'classe', numero: String(parseInt(n, 10)), classe, base: classe.split(' ').filter((w) => !/^(AgR|ED|AgInt)$/.test(w) || classe.split(' ').length === 1).pop(), tribunal });
+      }
+    } else if (c.tipo === 'precedente') {
+      const n = String(c.numero || '').replace(/\D/g, '');
+      const especie = textoCurto(c.especie, 10).toUpperCase();
+      if (/^\d{1,6}$/.test(n) && ESPECIES_CONFERIR.indexOf(especie) !== -1) saida.push({ id, tipo: 'precedente', numero: String(parseInt(n, 10)), especie, tribunal });
+    }
+  });
+  return saida;
+}
+// Precedentes que tem um destes numeros de processo como paradigma (extras.processos), por digitos.
+async function precedentesPorParadigma(digitos) {
+  if (!digitos.length) return [];
+  return consultar(
+    'SELECT p.id, p.tribunal, p.especie, p.numero, p.questao, p.tese, p.situacao, p.orgao_julgador, p.data_julgamento, ' +
+    "p.atualizado_em, p.url_fonte, p.extras, regexp_replace(pr->>'processo', '\\D', '', 'g') AS proc FROM precedente p " +
+    "CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(p.extras->'processos') = 'array' THEN p.extras->'processos' ELSE '[]'::jsonb END) pr " +
+    "WHERE regexp_replace(pr->>'processo', '\\D', '', 'g') = ANY($1::text[]) LIMIT 200", ['{' + digitos.join(',') + '}']);
+}
+const ALIAS_DATAJUD = { TJDFT: 'tjdft' };
+function aliasDatajud(digitos) {
+  const j = digitos.charAt(13);
+  const tr = digitos.slice(14, 16);
+  const ufs = { '01': 'ac', '02': 'al', '03': 'ap', '04': 'am', '05': 'ba', '06': 'ce', '07': 'dft', '08': 'es', '09': 'go', '10': 'ma', '11': 'mt',
+    '12': 'ms', '13': 'mg', '14': 'pa', '15': 'pb', '16': 'pr', '17': 'pe', '18': 'pi', '19': 'rj', '20': 'rn', '21': 'rs', '22': 'ro', '23': 'rr',
+    '24': 'sc', '25': 'se', '26': 'sp', '27': 'to' };
+  if (j === '8' && ufs[tr]) return 'tj' + ufs[tr];
+  if (j === '5') return tr === '00' ? 'tst' : 'trt' + parseInt(tr, 10);
+  if (j === '4' && /^0[1-6]$/.test(tr)) return 'trf' + parseInt(tr, 10);
+  if (j === '3') return 'stj';
+  return null;
+}
+async function existeNoDatajud(digitos) {
+  const chave = String(process.env.DATAJUD_API_KEY || '').trim();
+  const alias = aliasDatajud(digitos);
+  if (!chave || !alias) return null;
+  try {
+    const r = await fetch('https://api-publica.datajud.cnj.jus.br/api_publica_' + (ALIAS_DATAJUD[alias.toUpperCase()] || alias) + '/_search', {
+      method: 'POST',
+      headers: { 'Authorization': /^apikey /i.test(chave) ? chave : 'APIKey ' + chave, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ size: 1, query: { match: { numeroProcesso: digitos } }, _source: ['classe', 'orgaoJulgador', 'tribunal'] }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!r.ok) return null;
+    const d = await r.json();
+    const hits = (d && d.hits && d.hits.hits) || [];
+    const fonte = hits.length ? hits[0]._source || {} : null;
+    return {
+      existe: hits.length > 0,
+      tribunal: fonte && fonte.tribunal ? textoCurto(fonte.tribunal, 10) : alias.toUpperCase(),
+      classe: fonte && fonte.classe && fonte.classe.nome ? textoCurto(fonte.classe.nome, 80) : null,
+      orgao: fonte && fonte.orgaoJulgador && fonte.orgaoJulgador.nome ? textoCurto(fonte.orgaoJulgador.nome, 120) : null,
+    };
+  } catch (e) {
+    return null;
+  }
+}
+async function conferirCitacoes(corpo) {
+  const citacoes = citacoesDoPedido(corpo);
+  const resultados = {};
+  citacoes.forEach((c) => { resultados[c.id] = { encontrados: [], cobertura: null }; });
+  const ligados = tribunaisComSentencas();
+  const tarefas = [];
+
+  // 1) Numeros CNJ: uma consulta por banco, com todos os numeros e tribunais daquele banco.
+  const cnjs = citacoes.filter((c) => c.tipo === 'cnj');
+  cnjs.forEach((c) => { resultados[c.id].cobertura = c.tribunal === 'TST' ? { tipo: 'fora', texto: 'O banco não tem os acórdãos do TST (só súmulas, OJs e temas). Confira no site do TST.' } : coberturaCnj(c.digitos); });
+  const tribunaisCnj = {};
+  cnjs.forEach((c) => {
+    if (c.tribunal === 'TST') return;
+    (BASES_DO_CNJ[c.digitos.charAt(13) + '.' + c.digitos.slice(14, 16)] || (c.digitos.charAt(13) === '4' ? ['TNU'] : []))
+      .filter((t) => ligados.indexOf(t) !== -1).forEach((t) => { (tribunaisCnj[t] = tribunaisCnj[t] || {})[c.numero] = true; });
+  });
+  const tribs = Object.keys(tribunaisCnj);
+  if (tribs.length) {
+    tarefas.push(consultarPorBanco(tribs, (g) => {
+      const numeros = {};
+      g.tribunais.forEach((t) => Object.keys(tribunaisCnj[t]).forEach((n) => { numeros[n] = true; }));
+      return consultar('SELECT ' + COLUNAS_ACORDAO + ' FROM acordao a WHERE a.tribunal = ANY($1::text[]) AND a.numero_processo = ANY($2::text[]) LIMIT 200',
+        ['{' + g.tribunais.join(',') + '}', '{' + Object.keys(numeros).join(',') + '}'], g.url);
+    }).then((linhas) => {
+      linhas.forEach((l) => {
+        const a = montarAcordao(l);
+        cnjs.forEach((c) => {
+          if (c.numero === l.numero_processo && resultados[c.id].encontrados.length < MAX_ENCONTRADOS) resultados[c.id].encontrados.push({ tipo: 'acordao', via: 'numero', julgado: a });
+        });
+      });
+    }));
+  }
+
+  // 2) Classe + numero dos superiores: STJ (acordaos dos ultimos 12 meses) e STF (acoes de controle).
+  const classes = citacoes.filter((c) => c.tipo === 'classe');
+  classes.forEach((c) => {
+    resultados[c.id].cobertura = c.tribunal === 'STJ'
+      ? { tipo: 'periodo', desde: umAnoAtras(), texto: 'O banco tem os acórdãos do STJ dos últimos 12 meses e os processos paradigmas dos temas repetitivos.' }
+      : CONTROLE_STF.indexOf(c.base) !== -1
+        ? { tipo: 'total', texto: 'O banco tem as ações de controle de constitucionalidade do STF (ADI, ADC, ADO, ADPF) e não achou este número.' }
+        : { tipo: 'fora', texto: 'Do STF o banco tem só os temas de repercussão geral (com o processo paradigma), as súmulas e as ações de controle. Confira no site do STF.' };
+  });
+  const doStj = classes.filter((c) => c.tribunal === 'STJ');
+  if (doStj.length) {
+    tarefas.push(consultar('SELECT ' + COLUNAS_ACORDAO + " FROM acordao a WHERE a.tribunal = 'STJ' AND a.numero_processo = ANY($1::text[]) LIMIT 200",
+      ['{' + doStj.map((c) => c.numero).join(',') + '}'], urlDoTribunal('STJ')).then((linhas) => {
+      linhas.forEach((l) => {
+        const a = montarAcordao(l);
+        doStj.forEach((c) => {
+          if (c.numero === l.numero_processo && resultados[c.id].encontrados.length < MAX_ENCONTRADOS) resultados[c.id].encontrados.push({ tipo: 'acordao', via: 'numero', julgado: a });
+        });
+      });
+    }));
+  }
+
+  // 3) Precedentes pelo numero (sumula, tema, OJ, PN, IRDR, IAC) e acoes de controle do STF.
+  const precs = citacoes.filter((c) => c.tipo === 'precedente');
+  precs.forEach((c) => { resultados[c.id].cobertura = coberturaPrecedente(c.tribunal, c.especie); });
+  const doStf = classes.filter((c) => c.tribunal === 'STF' && CONTROLE_STF.indexOf(c.base) !== -1);
+  if (precs.length || doStf.length) {
+    const params = [];
+    const ou = [];
+    const condicao = (tribunal, especies, numero) => {
+      const partes = [];
+      params.push(numero); partes.push('p.numero = $' + params.length);
+      if (tribunal) { params.push(tribunal); partes.push('p.tribunal = $' + params.length); }
+      if (especies.length === 1 && especies[0] === 'OJ*') partes.push("p.especie LIKE 'OJ-%'");
+      else if (especies.length) { params.push('{' + especies.join(',') + '}'); partes.push('p.especie = ANY($' + params.length + '::text[])'); }
+      ou.push('(' + partes.join(' AND ') + ')');
+    };
+    precs.forEach((c) => {
+      const codigo = c.tribunal ? CODIGO_DO_PRECEDENTE[c.tribunal] : null;
+      if (c.tribunal && !codigo) return;
+      condicao(codigo, c.especie === 'TEMA' ? ESPECIES_TEMA : [c.especie], c.numero);
+    });
+    doStf.forEach((c) => condicao('STF', [c.base], c.numero));
+    if (ou.length) {
+      tarefas.push(consultar('SELECT p.id, p.tribunal, p.especie, p.numero, p.questao, p.tese, p.situacao, p.orgao_julgador, ' +
+        'p.data_julgamento, p.atualizado_em, p.url_fonte, p.extras FROM precedente p WHERE ' + ou.join(' OR ') + ' LIMIT 300', params).then((linhas) => {
+        linhas.forEach((l) => {
+          const p = montarPrecedente(l);
+          precs.forEach((c) => {
+            const codigo = c.tribunal ? CODIGO_DO_PRECEDENTE[c.tribunal] : null;
+            const especieOk = c.especie === 'TEMA' ? ESPECIES_TEMA.indexOf(l.especie) !== -1 : c.especie === 'OJ*' ? /^OJ-/.test(l.especie) : c.especie === l.especie;
+            if (l.numero === c.numero && especieOk && (!codigo || codigo === l.tribunal) && resultados[c.id].encontrados.length < MAX_ENCONTRADOS) {
+              resultados[c.id].encontrados.push({ tipo: 'precedente', via: 'numero', julgado: p });
+            }
+          });
+          doStf.forEach((c) => {
+            if (l.tribunal === 'STF' && l.especie === c.base && l.numero === c.numero) resultados[c.id].encontrados.push({ tipo: 'precedente', via: 'numero', julgado: p });
+          });
+        });
+      }));
+    }
+  }
+
+  // 4) Processo paradigma de tema (STF RE/ARE, STJ REsp, CNJ da TNU/IRDR): conta como achado do numero.
+  const paraParadigma = cnjs.map((c) => ({ c, d: c.digitos })).concat(classes.map((c) => ({ c, d: c.numero })));
+  if (paraParadigma.length) {
+    tarefas.push(precedentesPorParadigma(Array.from(new Set(paraParadigma.map((x) => x.d)))).then((linhas) => {
+      linhas.forEach((l) => {
+        const p = montarPrecedente(l);
+        paraParadigma.forEach((x) => {
+          const tribunalOk = x.c.tipo !== 'classe' || (x.c.tribunal === 'STF' ? l.tribunal === 'STF' : l.tribunal === 'STJ');
+          if (l.proc === x.d && tribunalOk && resultados[x.c.id].encontrados.length < MAX_ENCONTRADOS) resultados[x.c.id].encontrados.push({ tipo: 'precedente', via: 'paradigma', julgado: p });
+        });
+      });
+    }));
+  }
+
+  await Promise.all(tarefas);
+
+  // 5) DataJud (opcional): numero CNJ que o banco nao tem.
+  const semAchado = cnjs.filter((c) => !resultados[c.id].encontrados.some((e) => e.via === 'numero')).slice(0, MAX_DATAJUD);
+  if (process.env.DATAJUD_API_KEY && semAchado.length) {
+    const respostas = await Promise.all(semAchado.map((c) => existeNoDatajud(c.digitos)));
+    semAchado.forEach((c, i) => { if (respostas[i]) resultados[c.id].datajud = respostas[i]; });
+  }
+  return { resultados, datajud_ligado: !!process.env.DATAJUD_API_KEY };
+}
+
 const handler = async (req, res) => {
   const query = req.query || {};
   const ehPeca = req.method === 'POST' && query.acao === 'peca';
-  if (req.method !== 'GET' && !ehPeca) { res.status(405).json({ erro: 'Metodo nao permitido.' }); return; }
+  const ehConferir = req.method === 'POST' && query.acao === 'conferir';
+  if (req.method !== 'GET' && !ehPeca && !ehConferir) { res.status(405).json({ erro: 'Metodo nao permitido.' }); return; }
   if (!process.env.DASHBOARD_SECRET) { res.status(500).json({ erro: 'Configuracao ausente no servidor.' }); return; }
   if (!process.env.JURIS_LEITURA_URL) { res.status(503).json({ erro: 'A pesquisa de jurisprudência ainda não foi ligada.' }); return; }
 
@@ -1472,11 +1704,11 @@ const handler = async (req, res) => {
   }
 
   try {
-    if (ehPeca) {
+    if (ehPeca || ehConferir) {
       let corpo = req.body;
       if (typeof corpo === 'string') { try { corpo = JSON.parse(corpo); } catch (e) { corpo = null; } }
       if (!corpo || typeof corpo !== 'object') { res.status(400).json({ erro: 'Pedido inválido.' }); return; }
-      res.status(200).json(await buscarPeca(corpo));
+      res.status(200).json(ehConferir ? await conferirCitacoes(corpo) : await buscarPeca(corpo));
       return;
     }
     if (query.acao === 'opcoes') { res.status(200).json(await opcoes()); return; }
@@ -1510,4 +1742,4 @@ async function lerJulgado(id) {
 module.exports = handler;
 // Pesquisa sem a conferencia da sessao do painel: so para quem ja conferiu o acesso de outro jeito (api/mcp.js, pela chave).
 module.exports.pesquisa = { buscar, buscarAcordaos, contarTodas, lerJulgado, TRIBUNAIS, ESPECIES, TRIBUNAIS_ACORDAO, RESULTADOS, ORGAOS_TJAP, ORGAOS_TRT8, ORGAOS_TRF1, ORGAOS_TRPAAP, ORGAOS_ACORDAO };
-module.exports._interno = { jurimetria, juizValido, limparDatajud: () => tabelaDatajud.clear(), intervaloWilson, metricas, MIN_CASOS_JURIMETRIA, limparJurimetria: () => cacheJurimetria.clear(), consultar, urlDoTribunal, gruposPorBanco, buscarPeca, termosDaPeca, variantesDaTese, consultaDaTese, frequenciaDasPalavras, AREAS_PECA, resultadoPedido, RESULTADOS, contarTodas, dataValida, periodo, chaveRelator, relatoresDoTexto, relatorPedido, agruparRelatores, nomeLegivel, formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, classeCurta, linkAcordaoStj, linkProcessoTrt8, ementaTrt8, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };
+module.exports._interno = { conferirCitacoes, citacoesDoPedido, coberturaCnj, coberturaPrecedente, aliasDatajud, jurimetria, juizValido, limparDatajud: () => tabelaDatajud.clear(), intervaloWilson, metricas, MIN_CASOS_JURIMETRIA, limparJurimetria: () => cacheJurimetria.clear(), consultar, urlDoTribunal, gruposPorBanco, buscarPeca, termosDaPeca, variantesDaTese, consultaDaTese, frequenciaDasPalavras, AREAS_PECA, resultadoPedido, RESULTADOS, contarTodas, dataValida, periodo, chaveRelator, relatoresDoTexto, relatorPedido, agruparRelatores, nomeLegivel, formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, classeCurta, linkAcordaoStj, linkProcessoTrt8, ementaTrt8, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };
