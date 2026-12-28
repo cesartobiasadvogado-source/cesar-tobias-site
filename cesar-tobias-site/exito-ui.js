@@ -58,7 +58,8 @@
     var recorrenteLado = sg.recorrente === 'reu' ? 'passivo' : 'ativo';
     var clienteRecorre = lado ? lado === recorrenteLado : null;
     var pr = sg.temas[0];
-    var quemRecorre = sg.recorrente === 'reu' ? 'da parte ré (reclamada)' : 'da parte autora (reclamante)';
+    var trabalho = d.area === 'trabalho';
+    var quemRecorre = sg.recorrente === 'reu' ? (trabalho ? 'da parte ré (reclamada)' : 'da parte ré') : (trabalho ? 'da parte autora (reclamante)' : 'da parte autora');
     var cards;
     if (pr.pct_mantida == null) {
       cards = '<p class="ex-vazio">' + poucos(pr.n, d.min_casos) + '</p>';
@@ -88,12 +89,14 @@
         '<td class="ex-num">' + (t.pct_de_pe == null ? '—' : t.pct_de_pe + '%') + '</td>' +
         '<td class="ex-num">' + (t.pct_mantida == null ? '—' : t.pct_mantida + '%') + '</td></tr>';
     }).join('');
-    return '<p class="ex-texto">Recursos ' + esc(quemRecorre) + ' julgados pelas Turmas do ' + esc(d.tribunal) + ' desde ' + esc(fmtData(sg.desde).slice(-4)) +
+    return '<p class="ex-texto">Recursos ' + esc(quemRecorre) + ' julgados por ' + esc(sg.orgao || ('Turmas do ' + d.tribunal)) +
+      (sg.desde ? ' desde ' + esc(fmtData(sg.desde).slice(-4)) : '') +
       ', no tema principal da sentença: <strong>' + esc(pr.nome) + '</strong>.</p>' + cards +
-      '<details class="ex-detalhe"><summary>Por pedido da sentença e por turma</summary>' +
+      (sg.nota ? '<p class="ex-nota">' + esc(sg.nota) + '</p>' : '') +
+      '<details class="ex-detalhe"><summary>Por tema da sentença' + (linhasTurmas ? ' e por órgão julgador' : '') + '</summary>' +
         '<div class="ex-rolagem"><table class="ex-tabela"><thead><tr><th>Tema</th><th class="ex-num">Recursos</th><th class="ex-num">Sem corte</th><th class="ex-num">Corte parcial</th><th class="ex-num">Reforma total</th></tr></thead><tbody>' + linhasTemas + '</tbody></table></div>' +
-        (linhasTurmas ? '<p class="ex-texto" style="margin-top:12px;">' + esc(pr.nome) + ', por turma:</p>' +
-          '<div class="ex-rolagem"><table class="ex-tabela"><thead><tr><th>Turma</th><th class="ex-num">Recursos</th><th class="ex-num">De pé</th><th class="ex-num">Sem corte</th></tr></thead><tbody>' + linhasTurmas + '</tbody></table></div>' : '') +
+        (linhasTurmas ? '<p class="ex-texto" style="margin-top:12px;">' + esc(pr.nome) + ', por órgão julgador:</p>' +
+          '<div class="ex-rolagem"><table class="ex-tabela"><thead><tr><th>Órgão</th><th class="ex-num">Recursos</th><th class="ex-num">De pé</th><th class="ex-num">Sem corte</th></tr></thead><tbody>' + linhasTurmas + '</tbody></table></div>' : '') +
       '</details>';
   }
 
@@ -145,9 +148,9 @@
     if (d.fase === 'acordao') corpo += quadroAcordao(d, lado);
     else if (d.fase === 'sentenca') {
       corpo += d.segundo_grau ? quadroSegundoGrau(d, lado)
-        : '<p class="ex-nota">' + (d.tribunal === 'TRT8'
-          ? 'A sentença não traz procedência nem improcedência no texto: sem taxa para o recurso.'
-          : 'A estatística do 2º grau para o ' + esc(d.tribunal) + ' ainda não está pronta; por enquanto só o TRT8.') + '</p>';
+        : '<p class="ex-nota">' + (d.sem_temas
+          ? 'Não achei na sentença um dos temas que o quadro conhece, então não há taxa para o recurso.'
+          : 'A sentença não traz procedência nem improcedência no texto (ou é parcial sem lado claro): sem taxa para o recurso.') + '</p>';
     } else if (d.fase === 'antes_sentenca') corpo += quadroPrimeiroGrau(d);
     return corpo +
       '<p class="ex-nota">Taxa histórica de casos parecidos no banco de jurisprudência da VERO, não previsão deste processo. Uso interno. ' +
