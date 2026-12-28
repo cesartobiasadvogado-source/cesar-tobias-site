@@ -166,3 +166,26 @@
   details.juris-peca > summary, .juris-peca-resumo, .juris-bloco > summary { min-height: 44px; display: flex; align-items: center; }
   .juris-filtros select, .juris-botao { min-height: 44px; }
 }
+
+/* Conferir as citacoes de uma peca (jurisprudencia-conferir.js) */
+.juris-conferir { margin-top: 12px; }
+.juris-conferir-resumo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0 6px; }
+.juris-conferir-resumo .juris-bloco-rotulo { width: 100%; }
+.juris-conferir-selo { display: inline-block; font: inherit; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; border: 1px solid transparent; color: var(--ink); white-space: nowrap; }
+button.juris-conferir-selo { cursor: pointer; font-size: 13px; padding: 5px 12px; }
+button.juris-conferir-selo.ativo { border-color: var(--ink); }
+.juris-conferir-selo-confirmada { background: rgba(46, 160, 67, .18); }
+.juris-conferir-selo-confira { background: rgba(210, 153, 34, .22); }
+.juris-conferir-selo-divergente, .juris-conferir-selo-nao_encontrada { background: rgba(207, 34, 46, .16); }
+.juris-conferir-selo-fora { background: var(--accent-soft); color: var(--ink-soft); }
+.juris-conferir-item { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--line); border-left-width: 4px; border-radius: 10px; background: var(--surface); }
+.juris-conferir-confirmada { border-left-color: rgba(46, 160, 67, .8); }
+.juris-conferir-confira { border-left-color: rgba(210, 153, 34, .9); }
+.juris-conferir-divergente, .juris-conferir-nao_encontrada { border-left-color: rgba(207, 34, 46, .85); }
+.juris-conferir-fora { border-left-color: var(--line); }
+.juris-conferir-topo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.juris-conferir-motivos { margin: 8px 0 0; padding-left: 18px; font-size: 14px; color: var(--ink); line-height: 1.5; }
+p.juris-conferir-motivos { padding-left: 0; color: var(--ink-soft); }
+.juris-conferir-lado { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+.juris-conferir-lado .juris-bloco { margin: 0; min-width: 0; }
+@media (max-width: 760px) { .juris-conferir-lado { grid-template-columns: 1fr; } }
