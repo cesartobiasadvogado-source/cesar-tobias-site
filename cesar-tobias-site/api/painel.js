@@ -266,6 +266,27 @@ module.exports = async (req, res) => {
     return;
   }
 
+  // Senha nova com o codigo de uso unico que a pagina de reconexao do Google entrega (nova-senha.html): sem sessao.
+  if (acao === 'nova_senha') {
+    if (req.method !== 'POST') {
+      res.status(405).json({ erro: 'Metodo nao permitido.' });
+      return;
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const resposta = await fetch(base + '?action=painel_nova_senha&ip=' + encodeURIComponent(ip) + segredoQS, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tenant_id: String(corpo.tenant_id || ''), codigo: String(corpo.codigo || ''), op: String(corpo.op || 'consultar'), usuario: String(corpo.usuario || ''), senha: String(corpo.senha || '') })
+      });
+      const dados = await resposta.json();
+      res.status(resposta.status).json(dados);
+    } catch (e) {
+      res.status(502).json({ erro: 'Erro de conexao ao definir a senha.' });
+    }
+    return;
+  }
+
   if (acao === 'login_tenant') {
     if (req.method !== 'POST') {
       res.status(405).json({ erro: 'Metodo nao permitido.' });
@@ -408,6 +429,46 @@ module.exports = async (req, res) => {
       res.status(resposta.status).json(dados);
     } catch (e) {
       res.status(502).json({ erro: 'Erro de conexao ao abrir as conversas.' });
+    }
+    return;
+  }
+
+  // Troca da propria senha (usuario logado).
+  if (acao === 'trocar_senha') {
+    if (req.method !== 'POST') {
+      res.status(405).json({ erro: 'Metodo nao permitido.' });
+      return;
+    }
+    try {
+      const resposta = await fetch(base + '?action=painel_trocar_senha&token=' + encodeURIComponent(tokenSessao) + segredoQS, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ senha_atual: String(corpo.senha_atual || ''), senha_nova: String(corpo.senha_nova || '') })
+      });
+      const dados = await resposta.json();
+      res.status(resposta.status).json(dados);
+    } catch (e) {
+      res.status(502).json({ erro: 'Erro de conexao.' });
+    }
+    return;
+  }
+
+  // Administrador define senha nova para outro usuario: a senha vai no corpo, nunca na URL.
+  if (acao === 'usuarios_redefinir_senha') {
+    if (req.method !== 'POST') {
+      res.status(405).json({ erro: 'Metodo nao permitido.' });
+      return;
+    }
+    try {
+      const resposta = await fetch(base + '?action=painel_admin&token=' + encodeURIComponent(tokenSessao) + segredoQS, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ op: 'redefinir_senha', login: String(corpo.login || ''), senha: String(corpo.senha || '') })
+      });
+      const dados = await resposta.json();
+      res.status(resposta.status).json(dados);
+    } catch (e) {
+      res.status(502).json({ erro: 'Erro de conexao ao gerenciar usuarios.' });
     }
     return;
   }

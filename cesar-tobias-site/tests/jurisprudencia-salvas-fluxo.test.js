@@ -6,7 +6,7 @@ function el(id) {
   const ouvintes = {};
   return { id, value: '', checked: false, hidden: false, innerHTML: '', textContent: '', disabled: false,
     addEventListener: (t, f) => { (ouvintes[t] = ouvintes[t] || []).push(f); }, _disparar: (t, ev) => (ouvintes[t] || []).forEach((f) => f(ev)),
-    insertAdjacentHTML() {}, focus() {}, select() {}, scrollIntoView() {}, requestSubmit() { this._disparar('submit', { preventDefault() {}, target: { closest: () => null } }); } };
+    insertAdjacentHTML() {}, focus() {}, setAttribute(k, v) { this['attr_' + k] = String(v); }, select() {}, scrollIntoView() {}, requestSubmit() { this._disparar('submit', { preventDefault() {}, target: { closest: () => null } }); } };
 }
 const els = {};
 const raiz = { set innerHTML(h) { (h.match(/id="([^"]+)"/g) || []).forEach((m) => { const id = m.slice(4, -1); els[id] = el(id); }); },

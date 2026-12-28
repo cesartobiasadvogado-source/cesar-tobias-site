@@ -95,7 +95,7 @@
     return saida.replace(/\n+/g, '<br>');
   }
 
-  var estado = { base: 'todas', q: '', tribunal: '', especie: '', com_tese: '', vigentes: '1', orgao: '', relator: '', resultado: '', de: '', ate: '', ordem: '', pagina: 1, ultimo: null, opcoes: null, contagem: null, contagemChave: '', marcados: [], listaAberta: false };
+  var estado = { base: 'todas', tribs: '', q: '', tribunal: '', especie: '', com_tese: '', vigentes: '1', orgao: '', relator: '', resultado: '', de: '', ate: '', ordem: '', pagina: 1, ultimo: null, opcoes: null, contagem: null, contagemChave: '', marcados: [], listaAberta: false };
   var NOMES_ORDEM = { relevancia: 'Mais relevantes', recentes: 'Mais recentes', antigos: 'Mais antigos' };
   // Sem escolha do advogado: precedentes por relevancia; acordaos dos mais recentes aos mais antigos.
   function ordemPadrao() { return ehAcordaos() ? 'recentes' : 'relevancia'; }
@@ -112,26 +112,46 @@
     { nome: 'TNU e TRF1', titulo: 'Jurisprudência unificada da Justiça Federal (CJF)', url: function () { return 'https://jurisprudencia.cjf.jus.br/'; }, colar: true },
     { nome: 'TJAP', titulo: 'Banco de decisões e sentenças do TJAP', url: function () { return 'https://bancosentencas.tjap.jus.br/'; }, colar: true },
   ];
-  // Escolha de onde pesquisar, por tribunal. bases[0] e a base que o botao abre; bases[1] (quando existe) sao as
-  // sentencas do 1o grau daquele ramo no Amapa, escolhidas na segunda linha e so quando o banco delas esta ligado.
+  // Onde pesquisar: caixinhas por tribunal, em grupos. Com mais de um tribunal marcado, a pesquisa mostra a contagem
+  // de cada um (busca geral filtrada) e o clique abre a lista; com um so, abre direto a lista dele.
+  // prec = codigo do tribunal nos precedentes; ac = base de acordaos na tela; sent = sentencas do 1o grau no Amapa.
   var TRIBUNAIS_TELA = [
-    { chave: 'todas', nome: 'Busca geral', bases: ['todas'] },
-    { chave: 'precedentes', nome: 'Precedentes e súmulas', bases: [''] },
-    { chave: 'stj', nome: 'STJ', bases: ['acordaos'] },
-    { chave: 'tnu', nome: 'TNU', bases: ['tnu'] },
-    { chave: 'trf1', nome: 'TRF1', bases: ['trf1', 'sent_trf1'], sentencas: 'Sentenças (Justiça Federal no AP)' },
-    { chave: 'trt8', nome: 'TRT8', bases: ['trt8', 'sent_trt8'], sentencas: 'Sentenças (varas do trabalho do AP)' },
-    { chave: 'tjap', nome: 'TJAP', bases: ['tjap', 'sent_tjap'], sentencas: 'Sentenças (1º grau)' },
-    { chave: 'trpaap', nome: 'Turmas Recursais JEF PA/AP', bases: ['trpaap'] },
+    { codigo: 'STF', nome: 'STF', grupo: 'sup', prec: 'STF' },
+    { codigo: 'STJ', nome: 'STJ', grupo: 'sup', prec: 'STJ', ac: 'acordaos' },
+    { codigo: 'TST', nome: 'TST', grupo: 'sup', prec: 'TST' },
+    { codigo: 'TRF1', nome: 'TRF1', grupo: 'seg', prec: 'TRF01', ac: 'trf1', sent: 'sent_trf1', nomeSent: 'Justiça Federal' },
+    { codigo: 'TRT8', nome: 'TRT8', grupo: 'seg', prec: 'TRT08', ac: 'trt8', sent: 'sent_trt8', nomeSent: 'Varas do trabalho' },
+    { codigo: 'TJAP', nome: 'TJAP', grupo: 'seg', prec: 'TJAP', ac: 'tjap', sent: 'sent_tjap', nomeSent: 'TJAP' },
+    { codigo: 'TNU', nome: 'TNU', grupo: 'uni', prec: 'TNU', ac: 'tnu' },
+    { codigo: 'TRPAAP', nome: 'Turmas Recursais JEF PA/AP', grupo: 'uni', ac: 'trpaap' },
   ];
-  function tribunalDaBase(base) {
-    for (var i = 0; i < TRIBUNAIS_TELA.length; i++) if (TRIBUNAIS_TELA[i].bases.indexOf(base) >= 0) return TRIBUNAIS_TELA[i];
-    return TRIBUNAIS_TELA[0];
-  }
-  function tribunalPorChave(chave) {
-    for (var i = 0; i < TRIBUNAIS_TELA.length; i++) if (TRIBUNAIS_TELA[i].chave === chave) return TRIBUNAIS_TELA[i];
+  var GRUPOS_TELA = [
+    { chave: 'sup', nome: 'Tribunais superiores', dica: 'No STF e no TST, os temas, súmulas e OJs; no STJ, também os acórdãos.' },
+    { chave: 'seg', nome: 'Tribunais de 2º grau' },
+    { chave: 'uni', nome: 'Uniformização e Turmas Recursais' },
+  ];
+  var CODIGOS_TRIB = TRIBUNAIS_TELA.map(function (t) { return t.codigo; });
+  function tribunalTela(codigo) {
+    for (var i = 0; i < TRIBUNAIS_TELA.length; i++) if (TRIBUNAIS_TELA[i].codigo === codigo) return TRIBUNAIS_TELA[i];
     return null;
   }
+  // Tribunais marcados nas caixinhas. A busca comeca livre (nenhum marcado = pesquisa em tudo); o advogado marca
+  // quantos quiser para restringir. Guardado em ordem fixa, para o endereco e as pesquisas salvas.
+  function caixinhasMarcadas() {
+    var l = String(estado.tribs || '').split(',');
+    return CODIGOS_TRIB.filter(function (c) { return l.indexOf(c) >= 0; });
+  }
+  // Onde a pesquisa procura: os marcados, ou todos quando nenhum esta marcado.
+  function tribsMarcados() {
+    var l = caixinhasMarcadas();
+    return l.length ? l : CODIGOS_TRIB.slice();
+  }
+  function definirMarcados(lista) {
+    estado.tribs = CODIGOS_TRIB.filter(function (c) { return (lista || []).indexOf(c) >= 0; }).join(',');
+  }
+  function todosMarcados() { return tribsMarcados().length === CODIGOS_TRIB.length; }
+  // Base que um tribunal sozinho abre: os acordaos dele; sem acordaos (STF, TST), os precedentes dele.
+  function baseDoTribunalSozinho(t) { return t.ac || ''; }
   // As sentencas de um ramo so entram na tela quando o servidor manda as opcoes delas (banco ligado e com sentencas).
   function temSentencas(base) {
     var d = estado.opcoes;
@@ -153,20 +173,29 @@
               '<input id="juris-q" class="juris-campo" type="search" maxlength="200" placeholder="Ex.: adicional de periculosidade, juros capitalizados, Tema 1474, Súmula 331, OJ 394">' +
               '<button type="submit" class="juris-botao">Pesquisar</button>' +
             '</div>' +
-            // Onde pesquisar: primeiro o tribunal (ou a busca geral, ou os precedentes); nos tribunais que tem sentencas
-            // do 1o grau no banco, uma segunda linha escolhe entre acordaos e sentencas. A cobertura de cada base fica na
-            // linha de informacao logo abaixo, com os numeros do banco (os botoes so levam o nome).
+            // Onde pesquisar: tribunais em caixinhas, por grupo; a caixinha no nome do grupo marca ou desmarca o grupo inteiro
+            // (fica "meio marcada" quando so parte dele esta marcada). As sentencas do 1o grau
+            // (fora da busca geral, porque nao sao precedente) ficam numa linha propria e abrem a lista direto.
             '<div class="juris-onde">' +
-              '<span class="juris-onde-rotulo" id="juris-onde-rotulo">Onde pesquisar</span>' +
-              '<div class="juris-bases" role="radiogroup" aria-labelledby="juris-onde-rotulo">' +
-                TRIBUNAIS_TELA.map(function (t) {
-                  return '<label class="juris-opcao"><input type="radio" name="juris-trib" value="' + t.chave + '"' + (t.chave === 'todas' ? ' checked' : '') + '><span>' + t.nome + '</span></label>';
-                }).join('') +
-              '</div>' +
-              '<div class="juris-bases juris-grau" id="juris-grau" role="radiogroup" aria-label="Acórdãos ou sentenças" hidden>' +
-                '<label class="juris-opcao juris-opcao-grau"><input type="radio" name="juris-base" id="juris-grau-ac" value=""><span>Acórdãos (2º grau)</span></label>' +
-                '<label class="juris-opcao juris-opcao-grau"><input type="radio" name="juris-base" id="juris-grau-sent" value=""><span id="juris-grau-sent-nome">Sentenças (1º grau)</span></label>' +
-              '</div>' +
+              '<div class="juris-onde-topo"><span class="juris-onde-rotulo" id="juris-onde-rotulo">Onde pesquisar: em todos os tribunais (marque para escolher)</span>' +
+                '<button type="button" class="juris-marcar-tribs" id="juris-marcar-todos" hidden>Limpar e pesquisar em todos</button></div>' +
+              GRUPOS_TELA.map(function (g) {
+                return '<div class="juris-grupo" role="group" aria-labelledby="juris-grupo-' + g.chave + '">' +
+                  '<label class="juris-grupo-nome juris-grupo-caixa" id="juris-grupo-' + g.chave + '"' + (g.dica ? ' title="' + esc(g.dica) + '"' : '') + '>' +
+                    '<input type="checkbox" name="juris-grupo" value="' + g.chave + '"> ' + g.nome + '</label>' +
+                  '<div class="juris-bases">' +
+                    TRIBUNAIS_TELA.filter(function (t) { return t.grupo === g.chave; }).map(function (t) {
+                      return '<label class="juris-opcao"><input type="checkbox" name="juris-trib" value="' + t.codigo + '"><span>' + esc(t.nome) + '</span></label>';
+                    }).join('') +
+                  '</div></div>';
+              }).join('') +
+              '<div class="juris-grupo" id="juris-grupo-sent" role="group" aria-labelledby="juris-grupo-sent-nome" hidden>' +
+                '<span class="juris-grupo-nome" id="juris-grupo-sent-nome" title="Sentença não é precedente: fica fora da busca geral e abre a lista direto.">Sentenças do 1º grau (AP)</span>' +
+                '<div class="juris-bases">' +
+                  TRIBUNAIS_TELA.filter(function (t) { return t.sent; }).map(function (t) {
+                    return '<button type="button" class="juris-sent" id="juris-sent-' + t.sent + '" data-base="' + t.sent + '" aria-pressed="false" hidden>' + esc(t.nomeSent) + '</button>';
+                  }).join('') +
+                '</div></div>' +
             '</div>' +
             '<p class="juris-info juris-info-base" id="juris-info">Carregando a base…</p>' +
             '<div class="juris-filtros" id="juris-filtros-precedentes">' +
@@ -365,11 +394,16 @@
     var alvo = raiz.querySelector('#juris-info');
     if (!dados) return;
     var info;
+    if (ehTodas() && !todosMarcados()) {
+      alvo.textContent = 'Pesquisa ao mesmo tempo em ' + tribsMarcados().map(function (c) { return tribunalTela(c).nome; }).join(', ') +
+        ' (precedentes, súmulas e acórdãos que cada um tem no banco). Marque um tribunal só para abrir a lista dele direto.';
+      return;
+    }
     if (ehTodas()) {
       var nAc = ['acordaos', 'acordaos_tjap', 'acordaos_tnu', 'acordaos_trt8', 'acordaos_trf1', 'acordaos_trpaap'].reduce(function (s, k) { return s + ((dados[k] && dados[k].total) || 0); }, 0);
       info = 'Pesquisa ao mesmo tempo em ' + fmtNumero(dados.total || 0) + ' precedentes, súmulas e OJs e em ' + fmtNumero(nAc) +
         ' acórdãos do STJ, do TJAP (2º grau e Turmas Recursais), da TNU, do TRT8, do TRF1' + (trf1Completo() ? '' : ' (previdenciário)') +
-        ' e das Turmas Recursais do JEF PA/AP. As sentenças do 1º grau ficam fora: escolha TJAP, TRT8 ou TRF1 e depois "Sentenças".';
+        ' e das Turmas Recursais do JEF PA/AP. As sentenças do 1º grau ficam fora: use a linha "Sentenças do 1º grau (AP)".';
       alvo.textContent = info;
       return;
     }
@@ -462,21 +496,31 @@
     atualizarInfo();
   }
 
-  // Marca o tribunal da base atual e mostra (ou esconde) a linha que escolhe entre acordaos e sentencas.
+  // Caixinhas dos tribunais marcados e botoes das sentencas (o da base aberta fica pressionado).
   function mostrarEscolhaBase() {
-    var trib = tribunalDaBase(estado.base);
-    Array.prototype.forEach.call(raiz.querySelectorAll('input[name="juris-trib"]'), function (r) { r.checked = r.value === trib.chave; });
-    var linha = raiz.querySelector('#juris-grau');
-    var sent = trib.bases[1];
-    var mostrar = !!sent && (temSentencas(sent) || estado.base === sent);
-    linha.hidden = !mostrar;
-    var ac = raiz.querySelector('#juris-grau-ac');
-    var se = raiz.querySelector('#juris-grau-sent');
-    ac.value = trib.bases[0];
-    se.value = sent || '';
-    ac.checked = mostrar && estado.base === trib.bases[0];
-    se.checked = mostrar && estado.base === sent;
-    raiz.querySelector('#juris-grau-sent-nome').textContent = trib.sentencas || 'Sentenças (1º grau)';
+    var marc = caixinhasMarcadas();
+    Array.prototype.forEach.call(raiz.querySelectorAll('input[name="juris-trib"]'), function (r) { r.checked = marc.indexOf(r.value) >= 0; });
+    var algum = false;
+    TRIBUNAIS_TELA.forEach(function (t) {
+      if (!t.sent) return;
+      var b = raiz.querySelector('#juris-sent-' + t.sent);
+      if (!b) return;
+      var tem = temSentencas(t.sent) || estado.base === t.sent;
+      b.hidden = !tem;
+      if (tem) algum = true;
+      b.setAttribute('aria-pressed', estado.base === t.sent ? 'true' : 'false');
+    });
+    raiz.querySelector('#juris-grupo-sent').hidden = !algum;
+    raiz.querySelector('#juris-marcar-todos').hidden = !marc.length;
+    raiz.querySelector('#juris-onde-rotulo').textContent = marc.length
+      ? 'Onde pesquisar: ' + (marc.length === 1 ? '1 tribunal marcado' : marc.length + ' tribunais marcados')
+      : 'Onde pesquisar: em todos os tribunais (marque para escolher)';
+    Array.prototype.forEach.call(raiz.querySelectorAll('input[name="juris-grupo"]'), function (c) {
+      var doGrupo = TRIBUNAIS_TELA.filter(function (t) { return t.grupo === c.value; }).map(function (t) { return t.codigo; });
+      var n = doGrupo.filter(function (x) { return marc.indexOf(x) >= 0; }).length;
+      c.checked = n === doGrupo.length;
+      c.indeterminate = n > 0 && n < doGrupo.length;
+    });
   }
 
   // Sentenca: o comeco do texto aparece; o resto abre em "Ler a sentença inteira" (sentenca tem paginas).
@@ -812,7 +856,7 @@
 
   // A pesquisa atual (palavras, base e filtros, sem a pagina) no mesmo formato do endereco. Sem "base" = todas
   // as bases; cancelados ficam escondidos por padrao e so entram quando o advogado pede para ve-los.
-  var CAMPOS_PESQUISA = ['q', 'tribunal', 'especie', 'com_tese', 'orgao', 'relator', 'resultado', 'de', 'ate', 'ordem'];
+  var CAMPOS_PESQUISA = ['q', 'tribs', 'tribunal', 'especie', 'com_tese', 'orgao', 'relator', 'resultado', 'de', 'ate', 'ordem'];
   function paramsDaPesquisa() {
     var lista = [];
     if (!ehTodas()) lista.push(['base', estado.base || 'precedentes']);
@@ -839,6 +883,8 @@
     var p;
     try { p = new URLSearchParams(texto || ''); } catch (e) { return; }
     estado.q = (p.get('q') || '').slice(0, 200);
+    // Tribunais marcados (sem "tribs" = todos): so os codigos conhecidos.
+    definirMarcados(String(p.get('tribs') || '').split(','));
     estado.tribunal = (p.get('tribunal') || '').slice(0, 20);
     estado.especie = (p.get('especie') || '').slice(0, 20);
     estado.com_tese = p.get('com_tese') === '1' ? '1' : '';
@@ -875,7 +921,7 @@
     try { localStorage.setItem(CHAVE_SALVAS, JSON.stringify(lista)); return true; } catch (e) { return false; }
   }
   function nomeDaBase(base) {
-    return base === 'todas' ? 'todas as bases' : BASES_ACORDAOS[base] ? BASES_ACORDAOS[base].nome : 'precedentes';
+    return base === 'todas' ? (estado.tribs ? 'tribunais marcados' : 'todas as bases') : BASES_ACORDAOS[base] ? BASES_ACORDAOS[base].nome : 'precedentes';
   }
   // Resumo legivel de uma pesquisa: "dano moral · acórdãos do TJAP · Turma Recursal · Provido · de 01/01/2026".
   function resumoPesquisa(params) {
@@ -883,6 +929,7 @@
     CAMPOS_PESQUISA.concat(['base', 'vigentes', 'pagina']).forEach(function (k) { guardado[k] = estado[k]; });
     aplicarParametros(params);
     var partes = [estado.q ? '“' + estado.q + '”' : 'sem palavras', nomeDaBase(estado.base)];
+    if (estado.tribs) partes.push('só ' + tribsMarcados().map(function (c) { return tribunalTela(c).nome; }).join(', '));
     if (estado.tribunal) partes.push('tribunal ' + estado.tribunal);
     if (estado.especie) partes.push('tipo ' + estado.especie);
     if (estado.com_tese) partes.push('só com tese');
@@ -1021,20 +1068,31 @@
     var periodo = (dados.de || dados.ate) ? ' (acórdãos ' + (dados.de && dados.ate ? 'de ' + fmtData(dados.de) + ' a ' + fmtData(dados.ate) : dados.de ? 'desde ' + fmtData(dados.de) : 'até ' + fmtData(dados.ate)) + ')' : '';
     var prec = dados.precedentes || { total: 0, tribunais: [] };
     var precAmpliada = !!prec.ampliada;
-    var linhaPrec = botaoBase('', '', 'Todos', prec.total, precAmpliada) + (prec.tribunais || []).map(function (t) { return botaoBase('', t.codigo, t.nome, t.total, precAmpliada); }).join('');
-    var linhaAc = (dados.acordaos || []).map(function (a) { return BASE_DO_TRIBUNAL[a.tribunal] ? botaoBase(BASE_DO_TRIBUNAL[a.tribunal], '', NOME_ACORDAOS[a.tribunal], a.total, !!a.ampliada) : ''; }).join('');
-    var algumaAmpliada = precAmpliada || (dados.acordaos || []).some(function (a) { return a.ampliada && a.total; });
+    // So os tribunais marcados nas caixinhas (o servidor conta todos; o filtro e na tela).
+    var marc = tribsMarcados().map(tribunalTela);
+    var codPrec = marc.map(function (t) { return t.prec; }).filter(Boolean);
+    var tribsPrec = (prec.tribunais || []).filter(function (t) { return codPrec.indexOf(t.codigo) >= 0; });
+    var acordaos = (dados.acordaos || []).filter(function (a) { return BASE_DO_TRIBUNAL[a.tribunal] && tribsMarcados().indexOf(a.tribunal) >= 0; });
+    var totalPrec = todosMarcados() ? (prec.total || 0) : tribsPrec.reduce(function (s, t) { return s + (t.total || 0); }, 0);
+    var total = todosMarcados() ? (dados.total || 0) : totalPrec + acordaos.reduce(function (s, a) { return s + (a.total || 0); }, 0);
+    dados = Object.assign({}, dados, { total: total });
+    var linhaPrec = (todosMarcados() ? botaoBase('', '', 'Todos', prec.total, precAmpliada) : '') +
+      tribsPrec.map(function (t) { return botaoBase('', t.codigo, t.nome, t.total, precAmpliada); }).join('');
+    if (!linhaPrec && codPrec.length) linhaPrec = '<span class="juris-info">nenhum</span>';
+    var linhaAc = acordaos.map(function (a) { return botaoBase(BASE_DO_TRIBUNAL[a.tribunal], '', NOME_ACORDAOS[a.tribunal], a.total, !!a.ampliada); }).join('');
+    var algumaAmpliada = (precAmpliada && tribsPrec.length) || acordaos.some(function (a) { return a.ampliada && a.total; });
     var sin = dados.sinonimos || [];
     var notas = (algumaAmpliada ? '* Busca ampliada: nessas bases nenhum julgado (ou quase nenhum, nos precedentes) tinha todas as palavras; o número conta também os que têm quase todas. ' : '') +
       (sin.length ? 'Também procurei por: ' + sin.map(function (x) { return '“' + x.digitado + '” = ' + x.tambem.map(function (t) { return '“' + t + '”'; }).join(', '); }).join('; ') + '.' : '');
     var rodape = !dados.total
-      ? 'Nada encontrado em nenhuma base. Tente outras palavras, tire o período ou use os sites oficiais abaixo.'
+      ? 'Nada encontrado ' + (todosMarcados() ? 'em nenhuma base' : 'nos tribunais marcados') + '. Tente outras palavras, tire o período ou use os sites oficiais abaixo.'
       : ehTodas() ? 'Clique numa base para ver os julgados.'
       : 'Os números de cada base não contam os filtros de órgão julgador, relator, resultado e tipo.';
     alvo.innerHTML = '<div class="panel juris-todas">' +
-      '<p class="juris-bloco-rotulo">' + fmtNumero(dados.total || 0) + (dados.total === 1 ? ' resultado' : ' resultados') + ' para “' + esc(dados.q || estado.q) + '” em todas as bases' + esc(periodo) + '</p>' +
-      '<div class="juris-todas-linha"><span class="juris-todas-nome">Precedentes obrigatórios e súmulas</span>' + linhaPrec + '</div>' +
-      '<div class="juris-todas-linha"><span class="juris-todas-nome">Acórdãos</span>' + linhaAc + '</div>' +
+      '<p class="juris-bloco-rotulo">' + fmtNumero(dados.total || 0) + (dados.total === 1 ? ' resultado' : ' resultados') + ' para “' + esc(dados.q || estado.q) + '” ' +
+        esc(todosMarcados() ? 'em todas as bases' : 'em ' + marc.map(function (t) { return t.nome; }).join(', ')) + esc(periodo) + '</p>' +
+      (codPrec.length ? '<div class="juris-todas-linha"><span class="juris-todas-nome">Precedentes obrigatórios e súmulas</span>' + linhaPrec + '</div>' : '') +
+      (linhaAc ? '<div class="juris-todas-linha"><span class="juris-todas-nome">Acórdãos</span>' + linhaAc + '</div>' : '') +
       '<p class="juris-info">' + esc(rodape) + '</p>' +
       (notas ? '<p class="juris-info">' + esc(notas) + '</p>' : '') +
     '</div>';
@@ -1089,19 +1147,43 @@
       mostrarBase();
       form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit'));
     }
-    // Tribunal: abre a base principal dele (acordaos); as sentencas se escolhem na segunda linha.
+    // Caixinhas: um tribunal so abre a lista dele; mais de um volta para a contagem (busca geral) so com os marcados.
+    function aplicarMarcados(lista) {
+      definirMarcados(lista);
+      var marc = caixinhasMarcadas();
+      if (marc.length === 1) {
+        var t = tribunalTela(marc[0]);
+        var base = baseDoTribunalSozinho(t);
+        estado.tribunal = base === '' ? t.prec : '';
+        estado.especie = '';
+        var selT = raiz.querySelector('#juris-tribunal');
+        if (selT) selT.value = estado.tribunal;
+        estado.base = 'x'; // forca a troca mesmo se a base ja era essa
+        trocarBase(base);
+      } else {
+        estado.tribunal = '';
+        estado.base = 'x';
+        trocarBase('todas');
+      }
+    }
     Array.prototype.forEach.call(raiz.querySelectorAll('input[name="juris-trib"]'), function (r) {
       r.addEventListener('change', function () {
-        if (!r.checked) return;
-        var t = tribunalPorChave(r.value);
-        if (t) trocarBase(t.bases[0]);
+        var lista = [];
+        Array.prototype.forEach.call(raiz.querySelectorAll('input[name="juris-trib"]'), function (x) { if (x.checked) lista.push(x.value); });
+        aplicarMarcados(lista); // nenhum marcado = volta a pesquisar em todos
       });
     });
-    Array.prototype.forEach.call(raiz.querySelectorAll('input[name="juris-base"]'), function (r) {
-      r.addEventListener('change', function () {
-        if (!r.checked || !r.value) return;
-        trocarBase(r.value);
+    raiz.querySelector('#juris-marcar-todos').addEventListener('click', function () { aplicarMarcados([]); });
+    // Caixinha do grupo: marcada = soma o grupo inteiro aos marcados; desmarcada = tira o grupo (sem nenhum, volta a todos).
+    Array.prototype.forEach.call(raiz.querySelectorAll('input[name="juris-grupo"]'), function (c) {
+      c.addEventListener('change', function () {
+        var doGrupo = TRIBUNAIS_TELA.filter(function (t) { return t.grupo === c.value; }).map(function (t) { return t.codigo; });
+        var marc = caixinhasMarcadas();
+        aplicarMarcados(c.checked ? marc.concat(doGrupo) : marc.filter(function (x) { return doGrupo.indexOf(x) < 0; }));
       });
+    });
+    Array.prototype.forEach.call(raiz.querySelectorAll('.juris-sent'), function (b) {
+      b.addEventListener('click', function () { trocarBase(b.getAttribute('data-base')); });
     });
     raiz.querySelector('#juris-oficiais').addEventListener('click', function (ev) {
       var a = ev.target.closest('.juris-oficial');
