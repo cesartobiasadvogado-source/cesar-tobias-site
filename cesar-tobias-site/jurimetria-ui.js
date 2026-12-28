@@ -46,7 +46,7 @@
   var MAX_COMPARAR = 3;
   var CHAVE_TRIBUNAL = 'jurimetria_tribunal';
 
-  var estado = { tribunal: '', q: '', de: '', ate: '', orgao: '', assunto: '', dados: null, comparar: [], carregando: false, pedido: 0 };
+  var estado = { tribunal: '', q: '', de: '', ate: '', orgao: '', assunto: '', tipo: '', dados: null, comparar: [], carregando: false, pedido: 0 };
   var raiz = null;
 
   function htmlBase() {
@@ -58,6 +58,9 @@
               '<label class="jm-campo-rotulo">Onde<select id="jm-tribunal" class="jm-select"></select></label>' +
               '<label class="jm-campo-rotulo jm-campo-tema">Tema (palavras no texto da sentença)' +
                 '<input id="jm-q" type="search" class="juris-campo" maxlength="200" placeholder="Ex.: benefício assistencial, consignado, horas extras"></label>' +
+              '<label class="jm-campo-rotulo">Tipo<select id="jm-tipo" class="jm-select">' +
+                '<option value="">Sentenças (fase de conhecimento)</option><option value="criminal">Criminal</option>' +
+                '<option value="execucao">Execução e cumprimento de sentença</option><option value="todos">Todos (sem recursos)</option></select></label>' +
               '<label class="jm-campo-rotulo" id="jm-assunto-rotulo" hidden>Assunto (CNJ)<select id="jm-assunto" class="jm-select"></select></label>' +
               '<label class="jm-campo-rotulo">De<input id="jm-de" type="date" class="jm-data"></label>' +
               '<label class="jm-campo-rotulo">Até<input id="jm-ate" type="date" class="jm-data"></label>' +
@@ -68,7 +71,8 @@
           '<p class="jm-nota">Estimativa feita com as sentenças de 1º grau do Amapá publicadas no DJEN desde jan/2026. ' +
             'O resultado de cada sentença é lido por regra de texto, e o tema é procurado no texto inteiro (a palavra pode estar só citada). ' +
             'Procedência = procedentes e parcialmente procedentes entre as sentenças de mérito. Com menos de 20 sentenças de mérito, a taxa não aparece. ' +
-            'Tempo até a sentença e assunto vêm do DataJud do CNJ (data de entrada do processo e assunto cadastrado pelo tribunal).</p>' +
+            'Tempo até a sentença e assunto vêm do DataJud do CNJ (data de entrada do processo e assunto cadastrado pelo tribunal). ' +
+            'Quando o tribunal mandou ao CNJ o julgamento da mesma sentença, vale o resultado do CNJ. Decisões de turma recursal e do 2º grau ficam de fora.</p>' +
         '</div>' +
         '<div id="jm-resultado" aria-live="polite"></div>' +
       '</div>';
@@ -149,6 +153,10 @@
       ? '<p class="jm-rodape">Conferência com o CNJ: o resultado lido no texto bate com o andamento que o tribunal mandou ao CNJ em ' +
         d.tempo.pct_confere + '% de ' + fmtNumero(d.tempo.conferidas) + ' sentenças de mérito que têm os dois.</p>'
       : '';
+    var corrigidas = d.tempo && d.tempo.corrigidas
+      ? '<p class="jm-rodape">' + fmtNumero(d.tempo.corrigidas) + ' sentenças tiveram o resultado corrigido pelo julgamento registrado no CNJ.</p>'
+      : '';
+    conf += corrigidas;
     return '<div class="panel jm-bloco"><h3 class="jm-titulo">Como terminaram</h3><ul class="jm-dist">' + linhas + '</ul>' +
       '<p class="jm-rodape">Clique num resultado para ler as sentenças.</p>' + conf + '</div>';
   }
@@ -291,7 +299,7 @@
   function guardarNoEndereco() {
     try {
       var url = new URL(window.location.href);
-      ['tribunal', 'q', 'de', 'ate', 'orgao', 'assunto'].forEach(function (k) { if (estado[k]) url.searchParams.set(k, estado[k]); else url.searchParams.delete(k); });
+      ['tribunal', 'q', 'de', 'ate', 'orgao', 'assunto', 'tipo'].forEach(function (k) { if (estado[k]) url.searchParams.set(k, estado[k]); else url.searchParams.delete(k); });
       window.history.replaceState(null, '', url.toString());
     } catch (e) { /* navegador antigo: so nao guarda */ }
   }
@@ -304,6 +312,7 @@
     estado.ate = dataOk(p.get('ate'));
     estado.orgao = (p.get('orgao') || '').slice(0, 120);
     estado.assunto = /^\d{1,6}$/.test(p.get('assunto') || '') ? p.get('assunto') : '';
+    estado.tipo = /^(criminal|execucao|todos)$/.test(p.get('tipo') || '') ? p.get('tipo') : '';
   }
 
   function calcular() {
@@ -312,7 +321,7 @@
     alvo.innerHTML = '<div class="panel jm-bloco"><p class="jm-vazio">Calculando…</p></div>';
     guardarNoEndereco();
     mostrarVaraEscolhida();
-    return apiGet({ acao: 'jurimetria', tribunal: estado.tribunal, q: estado.q, de: estado.de, ate: estado.ate, orgao: estado.orgao, assunto: estado.assunto })
+    return apiGet({ acao: 'jurimetria', tribunal: estado.tribunal, q: estado.q, de: estado.de, ate: estado.ate, orgao: estado.orgao, assunto: estado.assunto, tipo: estado.tipo })
       .then(function (d) {
         if (pedido !== estado.pedido) return;
         // Tribunal pedido nao esta ligado (ou nenhum foi escolhido): usa o primeiro disponivel.
@@ -343,6 +352,8 @@
       estado.q = String(raiz.querySelector('#jm-q').value || '').trim().slice(0, 200);
       estado.de = dataOk(raiz.querySelector('#jm-de').value);
       estado.ate = dataOk(raiz.querySelector('#jm-ate').value);
+      var tipo = raiz.querySelector('#jm-tipo').value;
+      estado.tipo = /^(criminal|execucao|todos)$/.test(tipo || '') ? tipo : '';
       var assunto = raiz.querySelector('#jm-assunto').value;
       estado.assunto = /^\d{1,6}$/.test(assunto || '') ? assunto : '';
       try { localStorage.setItem(CHAVE_TRIBUNAL, estado.tribunal); } catch (e) { /* sem localStorage */ }
@@ -358,6 +369,7 @@
       raiz.querySelector('#jm-form').requestSubmit();
     });
     raiz.querySelector('#jm-assunto').addEventListener('change', function () { raiz.querySelector('#jm-form').requestSubmit(); });
+    raiz.querySelector('#jm-tipo').addEventListener('change', function () { estado.comparar = []; raiz.querySelector('#jm-form').requestSubmit(); });
     raiz.addEventListener('click', function (ev) {
       var alvo = ev.target;
       var vara = alvo.closest && alvo.closest('[data-vara]');
@@ -390,6 +402,7 @@
     raiz.querySelector('#jm-q').value = estado.q;
     raiz.querySelector('#jm-de').value = estado.de;
     raiz.querySelector('#jm-ate').value = estado.ate;
+    raiz.querySelector('#jm-tipo').value = estado.tipo;
     ligar();
     calcular();
   }
