@@ -1,5 +1,5 @@
 // Roda com: node tests/jurisprudencia-sentencas-tela.test.js
-// Base das sentencas do 1o grau na tela (DOM simulado): a escolha Acórdãos/Sentenças aparece so com as opcoes, pede TJAPS, chama a vara de Vara e o
+// Base das sentencas do 1o grau na tela (DOM simulado): a linha das sentencas aparece so com as opcoes, pede TJAPS, chama a vara de Vara e o
 // juiz de Juiz, e o cartao mostra o comeco da sentenca com o resto em "Ler a sentença inteira".
 const assert = require('assert'); const vm = require('vm'); const fs = require('fs'); const path = require('path');
 const dir = path.join(__dirname, '..');
@@ -7,7 +7,7 @@ function el(id) {
   const ouvintes = {};
   return { id, value: '', checked: false, hidden: false, innerHTML: '', textContent: '', disabled: false,
     addEventListener: (t, f) => { (ouvintes[t] = ouvintes[t] || []).push(f); }, _disparar: (t, ev) => (ouvintes[t] || []).forEach((f) => f(ev)),
-    insertAdjacentHTML() {}, focus() {}, select() {}, scrollIntoView() {}, requestSubmit() { this._disparar('submit', { preventDefault() {}, target: { closest: () => null } }); } };
+    insertAdjacentHTML() {}, focus() {}, setAttribute(k, v) { this['attr_' + k] = String(v); }, select() {}, scrollIntoView() {}, requestSubmit() { this._disparar('submit', { preventDefault() {}, target: { closest: () => null } }); } };
 }
 const els = {};
 const raiz = { set innerHTML(h) { (h.match(/id="([^"]+)"/g) || []).forEach((m) => { const id = m.slice(4, -1); els[id] = el(id); }); },
@@ -33,11 +33,10 @@ const ui = ctx.window.JurisprudenciaUI;
 (async () => {
   ui.montar(raiz);
   await new Promise((r) => setTimeout(r, 10));
-  // Tela por tribunal: no TJAP, com as opcoes das sentencas, aparece a linha "Acórdãos / Sentenças".
-  assert.strictEqual(els['juris-grau'].hidden, false, 'com as opcoes, a escolha Acórdãos/Sentenças do TJAP aparece');
-  assert.strictEqual(els['juris-grau-ac'].value, 'tjap');
-  assert.strictEqual(els['juris-grau-sent'].value, 'sent_tjap');
-  assert.strictEqual(els['juris-grau-ac'].checked, true, 'abre nos acordaos do TJAP');
+  // Linha "Sentenças do 1º grau (AP)": aparece com as opcoes; so o botao das sentencas que existem.
+  assert.strictEqual(els['juris-grupo-sent'].hidden, false, 'com as opcoes, a linha das sentencas aparece');
+  assert.strictEqual(els['juris-sent-sent_tjap'].hidden, false, 'botao das sentencas do TJAP aparece');
+  assert.strictEqual(els['juris-sent-sent_trt8'].hidden, true, 'sem as opcoes do trabalho, o botao fica escondido');
   ui._interno.estado.base = 'sent_tjap';
   els['juris-q'].value = 'consignado';
   els['juris-form'].requestSubmit();
