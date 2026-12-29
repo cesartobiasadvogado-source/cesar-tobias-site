@@ -173,8 +173,8 @@
   function montarQuadro(d, processo) {
     if (!d || !d.suportado) {
       return '<p class="ex-vazio">' + (d && d.motivo === 'tribunal'
-        ? 'Por enquanto a chance de êxito cobre processos do TRT8, do TJAP e da Justiça Federal da 1ª Região.'
-        : 'Preencha o número completo do processo (formato CNJ) para calcular a chance de êxito.') + '</p>';
+        ? 'Por enquanto o Termômetro do Processo cobre processos do TRT8, do TJAP e da Justiça Federal da 1ª Região.'
+        : 'Preencha o número completo do processo (formato CNJ) para o Termômetro do Processo calcular a chance.') + '</p>';
     }
     d._orgao = processo.orgao_julgador || '';
     var lado = d.sentenca ? ladoDoCliente(processo.cliente_nome, d.sentenca.partes) : null;

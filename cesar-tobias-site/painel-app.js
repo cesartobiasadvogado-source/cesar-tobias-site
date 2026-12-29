@@ -13041,7 +13041,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
               '</div>'
             ) : '') +
             (window.ExitoUI ? (
-              '<p class="procficha-painel-titulo" style="margin-top:18px;">Chance de êxito (estatística)</p>' +
+              '<p class="procficha-painel-titulo" style="margin-top:18px;">Termômetro do Processo</p>' +
               '<div class="ex-quadro" id="procficha-exito"></div>'
             ) : '') +
             '<p class="procficha-painel-titulo" style="margin-top:18px;">Últimas movimentações</p>' +
