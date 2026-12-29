@@ -1111,11 +1111,20 @@ function metricas(c) {
     pct_extinto: c.total ? Math.round((100 * c.extinto) / c.total) : null,
   });
 }
-// Ranking: com taxa primeiro (maior procedencia no topo; empate, mais casos), depois os de poucos casos.
-function ordenarRanking(lista) {
+// Ranking com encolhimento para a media: ordenar pela taxa bruta premia amostra pequena (com 20 casos, a margem
+// tem ~40 pontos; entre varas iguais, a "melhor" do ranking mostra ~78% so por sorte). A taxa ajustada puxa cada
+// vara/juiz em direcao a media do recorte com forca de FORCA_PRIOR casos ficticios: 15/20 com media de 60% vira
+// (15 + 50*0,6) / 70 = 64%, nao 75%. A taxa bruta, o n e a margem continuam na tela; so a ordem usa a ajustada.
+const FORCA_PRIOR_RANKING = 50;
+function taxaAjustada(m, media) {
+  if (m.pct == null || media == null || !m.merito) return null;
+  return Math.round((100 * (m.ganho + FORCA_PRIOR_RANKING * media)) / (m.merito + FORCA_PRIOR_RANKING));
+}
+function ordenarRanking(lista, media) {
+  lista.forEach((m) => { m.pct_ajustado = taxaAjustada(m, media); });
   return lista.sort((a, b) => {
-    if ((a.pct == null) !== (b.pct == null)) return a.pct == null ? 1 : -1;
-    if (a.pct != null && a.pct !== b.pct) return b.pct - a.pct;
+    if ((a.pct_ajustado == null) !== (b.pct_ajustado == null)) return a.pct_ajustado == null ? 1 : -1;
+    if (a.pct_ajustado != null && a.pct_ajustado !== b.pct_ajustado) return b.pct_ajustado - a.pct_ajustado;
     return b.merito - a.merito || b.total - a.total || String(a.nome).localeCompare(String(b.nome), 'pt-BR');
   });
 }
@@ -1290,8 +1299,10 @@ async function jurimetria(query) {
       somar(m, l.resultado, n);
     }
   });
+  const meritoResumo = resumo.procedente + resumo.parcialmente_procedente + resumo.improcedente;
+  const mediaRecorte = meritoResumo ? (resumo.procedente + resumo.parcialmente_procedente) / meritoResumo : null;
   const porVara = ordenarRanking(Object.keys(varas).map((k) => Object.assign(metricas(varas[k]), { nome: varas[k].nome },
-    tempo ? { tempo: tempo.varas[varas[k].nome] || null } : {})));
+    tempo ? { tempo: tempo.varas[varas[k].nome] || null } : {})), mediaRecorte);
   const porJuiz = ordenarRanking(Object.keys(juizes).map((k) => {
     const j = juizes[k];
     const nome = Object.keys(j.grafias).sort((a, b) => j.grafias[b] - j.grafias[a])[0];
@@ -1307,7 +1318,7 @@ async function jurimetria(query) {
     }
     return Object.assign(metricas(j), { codigo: chaveRelatorUnica(nome), nome: nomeLegivel(nome), varas: listaVaras.slice(0, 3), outras_varas: Math.max(0, listaVaras.length - 3) },
       tempo ? { tempo: tempoJuiz } : {});
-  }));
+  }), mediaRecorte);
   const porMes = Object.keys(meses).sort().map((k) => Object.assign(metricas(meses[k]), { mes: k }));
   const dados = Object.assign({
     tribunal, nome: NOMES_SENTENCAS[tribunal] || tribunal, disponiveis, q: termo, de, ate, orgao,
@@ -1752,4 +1763,4 @@ async function lerJulgado(id) {
 module.exports = handler;
 // Pesquisa sem a conferencia da sessao do painel: so para quem ja conferiu o acesso de outro jeito (api/mcp.js, pela chave).
 module.exports.pesquisa = { buscar, buscarAcordaos, contarTodas, lerJulgado, TRIBUNAIS, ESPECIES, TRIBUNAIS_ACORDAO, RESULTADOS, ORGAOS_TJAP, ORGAOS_TRT8, ORGAOS_TRF1, ORGAOS_TRPAAP, ORGAOS_ACORDAO };
-module.exports._interno = { conferirCitacoes, citacoesDoPedido, coberturaCnj, coberturaPrecedente, aliasDatajud, jurimetria, juizValido, limparDatajud: () => tabelaDatajud.clear(), intervaloWilson, metricas, MIN_CASOS_JURIMETRIA, limparJurimetria: () => cacheJurimetria.clear(), consultar, urlDoTribunal, gruposPorBanco, buscarPeca, termosDaPeca, variantesDaTese, consultaDaTese, frequenciaDasPalavras, AREAS_PECA, resultadoPedido, RESULTADOS, contarTodas, dataValida, periodo, chaveRelator, relatoresDoTexto, relatorPedido, agruparRelatores, nomeLegivel, formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, classeCurta, linkAcordaoStj, linkProcessoTrt8, ementaTrt8, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };
+module.exports._interno = { conferirCitacoes, citacoesDoPedido, coberturaCnj, coberturaPrecedente, aliasDatajud, jurimetria, juizValido, limparDatajud: () => tabelaDatajud.clear(), intervaloWilson, metricas, ordenarRanking, taxaAjustada, MIN_CASOS_JURIMETRIA, limparJurimetria: () => cacheJurimetria.clear(), consultar, urlDoTribunal, gruposPorBanco, buscarPeca, termosDaPeca, variantesDaTese, consultaDaTese, frequenciaDasPalavras, AREAS_PECA, resultadoPedido, RESULTADOS, contarTodas, dataValida, periodo, chaveRelator, relatoresDoTexto, relatorPedido, agruparRelatores, nomeLegivel, formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, classeCurta, linkAcordaoStj, linkProcessoTrt8, ementaTrt8, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };

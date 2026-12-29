@@ -1,8 +1,8 @@
 /* Quadro "Chance de êxito" na ficha do processo (aba Visão geral). Fala so com /api/jurisprudencia?acao=exito,
    mandando o numero CNJ e a vara da ficha (nunca o nome do cliente). O servidor devolve a fase do processo no banco de
    jurisprudencia e as taxas historicas de casos parecidos; aqui so se decide de que lado o cliente esta (comparando o
-   nome do cliente da ficha com as partes da sentenca) e como mostrar. Toda vez que a ficha abre o numero e refeito,
-   entao ele muda sozinho quando a sentenca ou o acordao chegam ao banco. E estatistica, nao previsao do caso. */
+   nome do cliente da ficha com as partes da sentenca) e como mostrar. O servidor guarda o resultado por ate 12h,
+   entao a sentenca ou o acordao novos podem demorar ate 12h para mudar o quadro. E estatistica, nao previsao. */
 (function () {
   'use strict';
 
@@ -61,18 +61,21 @@
     var trabalho = d.area === 'trabalho';
     var quemRecorre = sg.recorrente === 'reu' ? (trabalho ? 'da parte ré (reclamada)' : 'da parte ré') : (trabalho ? 'da parte autora (reclamante)' : 'da parte autora');
     var cards;
+    // Tres faixas, sem contar o parcial dos dois lados: sem corte / corte parcial / reforma total.
+    // O destaque e a faixa inteira favoravel ao cliente (sem corte para quem defende, reforma total para quem recorre).
     if (pr.pct_mantida == null) {
       cards = '<p class="ex-vazio">' + poucos(pr.n, d.min_casos) + '</p>';
-    } else if (clienteRecorre) {
-      cards = '<div class="ex-cards">' +
-        cartao('Chance de reformar a sentença', pr.pct_reforma, pr.ic_reforma, 'no todo ou em parte, em ' + fmtNumero(pr.n) + ' recursos parecidos' + faixa(pr.ic_reforma), true) +
-        cartao('Reforma total', Math.round(100 * pr.reformada / pr.n), null, fmtNumero(pr.reformada) + ' de ' + fmtNumero(pr.n), false) +
-      '</div>';
     } else {
       cards = '<div class="ex-cards">' +
-        cartao(clienteRecorre === false ? 'Chance de manter a sentença' : 'Sentença de pé no 2º grau', pr.pct_de_pe, pr.ic_de_pe, 'no todo ou em parte, em ' + fmtNumero(pr.n) + ' recursos parecidos' + faixa(pr.ic_de_pe), true) +
-        cartao('Sem nenhum corte', pr.pct_mantida, pr.ic_mantida, 'recurso não provido ou não conhecido' + faixa(pr.ic_mantida), false) +
-      '</div>';
+        cartao('Sentença sem nenhum corte', pr.pct_mantida, pr.ic_mantida, fmtNumero(pr.mantida) + ' de ' + fmtNumero(pr.n) + ' recursos parecidos' + faixa(pr.ic_mantida), clienteRecorre === false) +
+        cartao('Corte parcial', pr.pct_parcial, pr.ic_parcial, fmtNumero(pr.parcial) + ' de ' + fmtNumero(pr.n) + ' — a sentença fica de pé, mas reduzida' + faixa(pr.ic_parcial), false) +
+        cartao('Reforma total', pr.pct_reforma != null && pr.n ? Math.round(100 * pr.reformada / pr.n) : null, null, fmtNumero(pr.reformada) + ' de ' + fmtNumero(pr.n), clienteRecorre === true) +
+      '</div>' +
+      '<p class="ex-nota">' + (clienteRecorre === true
+        ? 'Seu cliente é quem recorre: reforma total é o ganho inteiro; corte parcial ganha só parte.'
+        : clienteRecorre === false
+          ? 'Seu cliente defende a sentença: sem corte é o ganho inteiro; corte parcial perde parte do valor.'
+          : 'Não deu para saber de que lado o cliente está: leia as três faixas sem somar o corte parcial aos dois lados.') + '</p>';
     }
     var linhasTemas = sg.temas.map(function (t) {
       return '<tr><th scope="row">' + esc(t.nome) + '</th>' +
@@ -86,8 +89,9 @@
       var sua = turmaFicha && turmaFicha.indexOf(normal(t.turma)) !== -1;
       return '<tr' + (sua ? ' class="ex-sua"' : '') + '><th scope="row">' + esc(t.turma) + (sua ? ' <span class="chip neutral">deste processo</span>' : '') + '</th>' +
         '<td class="ex-num">' + fmtNumero(t.n) + '</td>' +
-        '<td class="ex-num">' + (t.pct_de_pe == null ? '—' : t.pct_de_pe + '%') + '</td>' +
-        '<td class="ex-num">' + (t.pct_mantida == null ? '—' : t.pct_mantida + '%') + '</td></tr>';
+        '<td class="ex-num">' + (t.pct_mantida == null ? '—' : t.pct_mantida + '%') + '</td>' +
+        '<td class="ex-num">' + (t.n ? Math.round(100 * t.parcial / t.n) + '%' : '—') + '</td>' +
+        '<td class="ex-num">' + (t.n ? Math.round(100 * t.reformada / t.n) + '%' : '—') + '</td></tr>';
     }).join('');
     return '<p class="ex-texto">Recursos ' + esc(quemRecorre) + ' julgados por ' + esc(sg.orgao || ('Turmas do ' + d.tribunal)) +
       (sg.desde ? ' desde ' + esc(fmtData(sg.desde).slice(-4)) : '') +
@@ -96,21 +100,52 @@
       '<details class="ex-detalhe"><summary>Por tema da sentença' + (linhasTurmas ? ' e por órgão julgador' : '') + '</summary>' +
         '<div class="ex-rolagem"><table class="ex-tabela"><thead><tr><th>Tema</th><th class="ex-num">Recursos</th><th class="ex-num">Sem corte</th><th class="ex-num">Corte parcial</th><th class="ex-num">Reforma total</th></tr></thead><tbody>' + linhasTemas + '</tbody></table></div>' +
         (linhasTurmas ? '<p class="ex-texto" style="margin-top:12px;">' + esc(pr.nome) + ', por órgão julgador:</p>' +
-          '<div class="ex-rolagem"><table class="ex-tabela"><thead><tr><th>Órgão</th><th class="ex-num">Recursos</th><th class="ex-num">De pé</th><th class="ex-num">Sem corte</th></tr></thead><tbody>' + linhasTurmas + '</tbody></table></div>' : '') +
+          '<div class="ex-rolagem"><table class="ex-tabela"><thead><tr><th>Órgão</th><th class="ex-num">Recursos</th><th class="ex-num">Sem corte</th><th class="ex-num">Corte parcial</th><th class="ex-num">Reforma total</th></tr></thead><tbody>' + linhasTurmas + '</tbody></table></div>' : '') +
       '</details>';
   }
 
+  function detalheSentenca(x) {
+    if (!x || x.pct == null) return '';
+    return 'procedente total ' + x.pct_total + '% · parcial ' + x.pct_parcial + '% · improcedente ' + x.pct_improcedente + '%';
+  }
+  function cartaoProcedencia(rotulo, x, destaque) {
+    if (!x) return '';
+    var sub = x.pct == null
+      ? 'Só ' + fmtNumero(x.merito) + ' sentença(s) de mérito: poucos casos, sem taxa.'
+      : 'em ' + fmtNumero(x.merito) + ' sentenças de mérito' + faixa(x.ic) + '<br>' + detalheSentenca(x);
+    return cartao(rotulo, x.pct, x.ic, sub, destaque);
+  }
   function quadroPrimeiroGrau(d) {
     var pg = d.primeiro_grau;
-    var v = pg.vara;
-    var t = pg.tribunal;
-    var cards = '<div class="ex-cards">' +
-      (v ? cartao('Procedência nesta vara', v.pct, v.ic, v.pct == null ? poucos(v.merito, d.min_casos).replace('recurso(s) parecido(s)', 'sentença(s) de mérito') : 'total ou parcial, em ' + fmtNumero(v.merito) + ' sentenças de mérito' + faixa(v.ic), true) : '') +
-      cartao('Procedência no ' + d.tribunal, t.pct, t.ic, 'total ou parcial, em ' + fmtNumero(t.merito) + ' sentenças de mérito' + faixa(t.ic), !v) +
-    '</div>';
-    return '<p class="ex-texto">O processo ainda não tem sentença no banco. Taxa de procedência das sentenças de mérito (' + esc(pg.periodo) + ', fase de conhecimento)' +
-      (v ? '' : '. A vara da ficha não bateu com as do banco; confira o campo "Órgão julgador / Vara" em Dados do processo') + '.</p>' + cards +
-      '<p class="ex-nota">O banco de sentenças começa em jan/2026: se a sentença saiu antes disso, ela não aparece aqui.</p>';
+    var tema = pg.tema;
+    var temaVara = tema && tema.vara && tema.vara.pct != null;
+    var temaTribunal = tema && tema.tribunal && tema.tribunal.pct != null;
+    var html = '<p class="ex-texto">O processo ainda não tem sentença no banco. ';
+    if (tema && (temaVara || temaTribunal)) {
+      // Com tema e amostra suficiente, o destaque e o recorte do tema; o geral vai como contexto, sem destaque.
+      html += 'Procedência <strong>do autor</strong> em casos de <strong>' + esc(tema.nome) + '</strong> (' + esc(pg.periodo) + ', fase de conhecimento):</p>' +
+        '<div class="ex-cards">' +
+        cartaoProcedencia('Nesta vara, neste tema', tema.vara, !!temaVara) +
+        cartaoProcedencia('No ' + d.tribunal + ', neste tema', tema.tribunal, !temaVara && !!temaTribunal) +
+        '</div>' +
+        '<p class="ex-nota">Contexto geral da vara (todos os temas, sem cara de chance deste caso): ' +
+        (pg.vara && pg.vara.pct != null ? 'procedência do autor de ' + pg.vara.pct + '% em ' + fmtNumero(pg.vara.merito) + ' sentenças de mérito nesta vara; ' : '') +
+        'no ' + esc(d.tribunal) + ', ' + (pg.tribunal.pct == null ? 'poucos casos' : pg.tribunal.pct + '% em ' + fmtNumero(pg.tribunal.merito) + ' sentenças de mérito') + '.</p>';
+    } else {
+      // Sem tema (ou poucos casos do tema): so contexto da vara, sem numero grande de "chance".
+      html += 'Sem recorte pelo tema deste caso' + (tema ? ' (' + esc(tema.nome) + ': poucos casos na base)' : '') +
+        ', o que dá para mostrar é só o contexto geral — não é a chance deste processo:</p>' +
+        '<div class="ex-cards">' +
+        cartaoProcedencia('Procedência do autor nesta vara (todos os temas)', pg.vara, false) +
+        cartaoProcedencia('Procedência do autor no ' + d.tribunal + ' (todos os temas)', pg.tribunal, false) +
+        '</div>';
+    }
+    html += '<p class="ex-nota">Procedência é taxa do autor: se o seu cliente é o réu, leia ao contrário ' +
+      '(improcedência é o resultado favorável a ele; parcial concede parte do pedido). ' +
+      'O banco de sentenças começa em jan/2026: sentença anterior a isso não aparece aqui.' +
+      (pg.cnj && pg.cnj.corrigidas ? ' ' + fmtNumero(pg.cnj.corrigidas) + ' sentença(s) tiveram o resultado corrigido pelo julgamento registrado no CNJ.' : '') +
+      '</p>';
+    return html;
   }
 
   function quadroSentenca(d, lado) {
@@ -155,14 +190,17 @@
     return corpo +
       '<p class="ex-nota">Taxa histórica de casos parecidos no banco de jurisprudência da VERO, não previsão deste processo. Uso interno. ' +
       'O resultado de cada julgado é lido no texto (estimativa) e o banco do 2º grau só tem acórdãos com ementa. ' +
-      'Recalculado a cada vez que a ficha abre: muda sozinho quando a sentença ou o acórdão chegam ao banco.</p>';
+      'O resultado fica guardado por até 12 horas: sentença ou acórdão novos podem demorar até 12h para mudar o quadro.</p>';
   }
 
   function montar(el, processo) {
     if (!el || !processo) return;
     if (!processo.numero_cnj) { el.innerHTML = montarQuadro(null, processo); return; }
     el.innerHTML = '<p class="ex-vazio">Calculando a partir do banco de jurisprudência…</p>';
-    apiGet({ acao: 'exito', numero: processo.numero_cnj, orgao: processo.orgao_julgador || '' })
+    var assunto = ((processo.datajud_meta && processo.datajud_meta.assuntos) || []).join('; ') +
+      (processo.classe_processual ? '; ' + processo.classe_processual : '') +
+      (processo.area_direito ? '; ' + processo.area_direito : '');
+    apiGet({ acao: 'exito', numero: processo.numero_cnj, orgao: processo.orgao_julgador || '', assunto: assunto })
       .then(function (d) { el.innerHTML = montarQuadro(d, processo); })
       .catch(function (e) {
         el.innerHTML = '<p class="ex-vazio">' + (e && e.status === 503 ? 'A pesquisa de jurisprudência ainda não foi ligada.' : 'Não foi possível calcular agora. Abra a ficha de novo em alguns minutos.') + '</p>';
