@@ -1333,6 +1333,25 @@
     return confirmarModal('Excluir este prazo?').then(function (ok) { return ok ? {} : null; });
   }
 
+  // Desfazer um prazo marcado como cumprido sem querer: volta so este prazo a pendente
+  // (sem escopo de serie, os outros da recorrencia nao mudam). O backend ja aceita
+  // cumprido:false, limpa a data de cumprimento e registra a reabertura no historico.
+  function reabrirPrazo(pz, btn, aoTerminar) {
+    var automatico = !!(pz && pz.origem && pz.origem !== 'manual');
+    var mensagem = 'Reabrir este prazo? Ele volta a aparecer como pendente.' +
+      (automatico ? ' Se ele tinha uma tarefa no Google Tasks, ela continua concluída lá — reabra também por lá se precisar.' : '');
+    confirmarModal(mensagem, { titulo: 'Reabrir prazo', textoOk: 'Reabrir', perigo: false }).then(function (ok) {
+      if (!ok) return;
+      if (btn) btn.disabled = true;
+      apiPostJson('/api/painel?acao=prazo_atualizar', { id: pz.id, cumprido: false })
+        .then(function () { if (aoTerminar) aoTerminar(); })
+        .catch(function (e) {
+          if (btn) btn.disabled = false;
+          mostrarAviso(e.message || 'Não foi possível reabrir o prazo agora. Tente de novo em instantes.');
+        });
+    });
+  }
+
   // Substitui o alert() nativo do navegador (feio, fora do visual do site) por um aviso no
   // mesmo estilo dos outros modais -- reaproveita confirmarModal, so escondendo o botao
   // "Cancelar" (somenteOk) e trocando o titulo padrao pra "Aviso".
@@ -10256,6 +10275,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     col2 += '<h4>Histórico</h4><div class="pz-nota" data-pz-historico="' + esc(pz.id) + '">Carregando…</div>';
     col2 += '<div class="pz-detalhe-botoes">' +
       (!pz.cumprido && pz.sugerido ? '<button type="button" class="pz-btn pz-btn-ok" data-pz-cumprir="' + esc(pz.id) + '">Cumprido</button>' : '') +
+      (pz.cumprido ? '<button type="button" class="pz-btn" data-pz-desfazer="' + esc(pz.id) + '">Desfazer</button>' : '') +
       '<button type="button" class="pz-btn" data-pz-editar="' + esc(pz.id) + '">Editar</button>' +
       '<button type="button" class="pz-btn pz-btn-perigo" data-pz-excluir="' + esc(pz.id) + '">Excluir</button>' +
     '</div></div>';
@@ -10292,6 +10312,8 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
       acao = pz.sugerido
         ? '<button type="button" class="pz-btn pz-btn-primario" data-pz-confirmar="' + esc(pz.id) + '">Confirmar</button>'
         : '<button type="button" class="pz-btn pz-btn-ok" data-pz-cumprir="' + esc(pz.id) + '">Cumprido</button>';
+    } else {
+      acao = '<button type="button" class="pz-btn" data-pz-desfazer="' + esc(pz.id) + '">Desfazer</button>';
     }
     return '<div class="pz-item ' + classe + '" id="pz-item-' + esc(pz.id) + '">' +
       '<div class="pz-linha">' +
@@ -10635,6 +10657,12 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
               .then(carregar)
               .catch(function (e) { btn.disabled = false; alert(e.message || 'Não foi possível marcar como cumprido agora.'); });
           });
+        });
+      });
+      container.querySelectorAll('[data-pz-desfazer]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var pz = acharPrazo(btn.getAttribute('data-pz-desfazer'));
+          if (pz) reabrirPrazo(pz, btn, carregar);
         });
       });
       container.querySelectorAll('[data-pz-editar]').forEach(function (btn) {
@@ -13300,7 +13328,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
           '</div>' +
           (pz.observacao ? '<div class="prazo-resumo" style="color:var(--ink-soft);">' + esc(pz.observacao) + '</div>' : '') +
           '<div style="margin-top:8px; display:flex; gap:8px;">' +
-            (pz.status !== 'cumprido' ? '<button type="button" class="btn-conexao-secundario" data-prazo-cumprir="' + pz.id + '">Marcar como cumprido</button>' : '') +
+            (pz.status !== 'cumprido' ? '<button type="button" class="btn-conexao-secundario" data-prazo-cumprir="' + pz.id + '">Marcar como cumprido</button>' : '<button type="button" class="btn-conexao-secundario" data-prazo-desfazer="' + pz.id + '">Desfazer (reabrir prazo)</button>') +
             '<button type="button" class="btn-conexao-secundario" data-prazo-editar="' + pz.id + '">Editar</button>' +
             '<button type="button" class="btn-remover" data-prazo-excluir="' + pz.id + '">Excluir</button>' +
           '</div>' +
@@ -13323,6 +13351,12 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
                 if (!r) return;
                 apiPostJson('/api/painel?acao=prazo_atualizar', { id: btn.getAttribute('data-prazo-cumprir'), cumprido: true, escopo: r.escopo }).then(carregarPrazosFicha);
               });
+            });
+          });
+          listaEl.querySelectorAll('[data-prazo-desfazer]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              var pz = prazosCarregadosFicha.filter(function (x) { return String(x.id) === btn.getAttribute('data-prazo-desfazer'); })[0];
+              if (pz) reabrirPrazo(pz, btn, carregarPrazosFicha);
             });
           });
           listaEl.querySelectorAll('[data-prazo-editar]').forEach(function (btn) {
