@@ -2,7 +2,9 @@
 // Nao preve o caso: mostra a taxa historica de casos parecidos, na fase em que o processo esta hoje. Cada vez que a
 // ficha abre, o calculo e refeito com o que o banco tem naquele momento; como os coletores trazem sentencas (todo dia)
 // e acordaos (toda semana), o numero muda sozinho quando o processo anda (sentenca publicada, acordao julgado).
-//   - antes da sentenca: taxa de procedencia da vara (fase de conhecimento, ultimos 2 anos) e do tribunal inteiro;
+//   - antes da sentenca: se a ficha traz o assunto (DataJud/classe), procedencia do autor nos casos daquele tema na
+//     vara e no tribunal; sem tema (ou com poucos casos do tema), a taxa geral da vara/tribunal vai so como contexto,
+//     sem destaque e sem cara de chance do caso (e taxa do autor: para o reu, le-se ao contrario);
 //   - sentenca publicada (e o 2o grau ainda nao julgou): como o 2o grau julgou recursos parecidos (mesma parte
 //     recorrendo, mesmos temas da sentenca). TRT8: Turmas, desde 2023 (modelo de ementa que diz quem recorreu).
 //     TJAP: Turma Recursal (recurso inominado, processo de juizado) ou Camara Unica/Pleno (apelacao), desde mar/2025.
@@ -23,8 +25,8 @@ const JUSTICAS = {
   '8.03': {
     nome: 'TJAP', sentencas: 'TJAPS', acordaos: ['TJAP'], area: 'civel',
     rotas: {
-      juizado: { base: 'TJAP', nome: 'Turma Recursal do TJAP', desde: null, classe: "a.classe = 'Recurso Inominado Cível'" },
-      comum: { base: 'TJAP', nome: 'Câmara Única e Pleno do TJAP', desde: null, classe: "a.classe IN ('Apelação Cível', 'Apelação / Remessa Necessária', 'Remessa Necessária Cível') AND coalesce(a.orgao_julgador, '') <> 'Turma Recursal'" },
+      juizado: { base: 'TJAP', nome: 'Turma Recursal do TJAP', desde: '2025-03-01', classe: "a.classe = 'Recurso Inominado Cível'" },
+      comum: { base: 'TJAP', nome: 'Câmara Única e Pleno do TJAP', desde: '2025-03-01', classe: "a.classe IN ('Apelação Cível', 'Apelação / Remessa Necessária', 'Remessa Necessária Cível') AND coalesce(a.orgao_julgador, '') <> 'Turma Recursal'" },
     },
   },
   '4.01': {
@@ -134,6 +136,17 @@ function temasDaSentenca(texto, area) {
   return achados.sort((a, b) => ordem.indexOf(a.chave) - ordem.indexOf(b.chave)).slice(0, MAX_TEMAS);
 }
 
+// Tema a partir do assunto/classe da ficha (antes da sentenca nao ha texto de sentenca): o primeiro tema da lista
+// cuja regra casa com o assunto. Assunto generico ("indenizacao por dano moral") casa; sem casar, null e o quadro
+// mostra so o contexto geral da vara, sem destaque.
+function temaDoTexto(texto, area) {
+  const lista = TEMAS_POR_AREA[area || 'trabalho'] || TEMAS_TRABALHO;
+  const t = normal(texto);
+  if (!t) return null;
+  if (lista === TEMAS_TRABALHO && /assedio moral/.test(t)) return lista.find((x) => x.chave === 'assedio_moral');
+  return lista.find((x) => x.achar && x.achar.test(t)) || null;
+}
+
 // Partes no cabecalho da sentenca (DJEN): "RECLAMANTE: X RECLAMADO: Y", "AUTOR: ... REU: ...", "POLO ATIVO: ...".
 const ROTULO_ATIVO = '(?:reclamante|autora?|requerente|polo ativo|exequente|impetrante|embargante)';
 const ROTULO_PASSIVO = '(?:reclamad[oa]s?|reu|re|requerid[oa]|polo passivo|executad[oa]|impetrad[oa]|embargad[oa])';
@@ -222,6 +235,8 @@ function taxasRecurso(c) {
     pct_mantida: suficiente ? pct(mantida, n) : null,
     pct_de_pe: suficiente ? pct(mantida + c.parcialmente_provido, n) : null,
     pct_reforma: suficiente ? pct(c.provido + c.parcialmente_provido, n) : null,
+    pct_parcial: suficiente ? pct(c.parcialmente_provido, n) : null,
+    ic_parcial: suficiente ? wilson(c.parcialmente_provido, n) : null,
     ic_mantida: suficiente ? wilson(mantida, n) : null,
     ic_de_pe: suficiente ? wilson(mantida + c.parcialmente_provido, n) : null,
     ic_reforma: suficiente ? wilson(c.provido + c.parcialmente_provido, n) : null,
@@ -236,17 +251,47 @@ function taxasSentenca(c) {
   const merito = c.procedente + c.parcialmente_procedente + c.improcedente;
   const ganho = c.procedente + c.parcialmente_procedente;
   const suficiente = merito >= MIN_CASOS;
-  return { merito, ganho, total: c.total, pct: suficiente ? pct(ganho, merito) : null, ic: suficiente ? wilson(ganho, merito) : null };
+  return {
+    merito, ganho, total: c.total, procedente: c.procedente, parcial: c.parcialmente_procedente, improcedente: c.improcedente,
+    pct: suficiente ? pct(ganho, merito) : null, ic: suficiente ? wilson(ganho, merito) : null,
+    pct_total: suficiente ? pct(c.procedente, merito) : null,
+    pct_parcial: suficiente ? pct(c.parcialmente_procedente, merito) : null,
+    pct_improcedente: suficiente ? pct(c.improcedente, merito) : null,
+  };
 }
 
 function criar(deps) {
   const { consultar, urlDoTribunal, tipoSql } = deps;
 
+  // Resultado corrigido pelo CNJ, igual a jurimetria (api/jurisprudencia.js): quando o tribunal mandou ao CNJ o
+  // julgamento desta mesma sentenca (ate 20 dias antes da publicacao no DJEN), vale o do CNJ; senao, o lido no texto.
+  // A tabela processo_datajud pode nao existir neste banco: confere uma vez por banco e guarda.
+  const JANELA_CNJ = "d.resultado_datajud IS NOT NULL AND d.julgamento_data BETWEEN a.data_publicacao - 20 AND a.data_publicacao";
+  const tabelaDatajud = new Map();
+  async function datajudLigado(url) {
+    const guardado = tabelaDatajud.get(url || '');
+    if (guardado && guardado.validade > Date.now()) return guardado.ok;
+    let ok = false;
+    try {
+      const l = await consultar("SELECT to_regclass('public.processo_datajud') IS NOT NULL AS ok", [], url);
+      ok = !!(l[0] && (l[0].ok === true || l[0].ok === 't'));
+    } catch (e) { ok = false; }
+    tabelaDatajud.set(url || '', { ok, validade: Date.now() + CACHE_MS });
+    return ok;
+  }
+  const resultadoSql = (comDatajud) => comDatajud
+    ? "(CASE WHEN " + JANELA_CNJ + " THEN d.resultado_datajud ELSE coalesce(a.resultado, 'nao_identificado') END)"
+    : "coalesce(a.resultado, 'nao_identificado')";
+  const joinDatajud = (comDatajud) => comDatajud ? 'LEFT JOIN processo_datajud d ON d.numero_processo = a.numero_processo ' : '';
+
   async function sentencaDoProcesso(base, numero) {
+    const url = urlDoTribunal(base);
+    const comDatajud = await datajudLigado(url);
     const linhas = await consultar(
-      'SELECT a.orgao_julgador, a.relator, a.classe, a.data_publicacao, a.resultado, a.ementa FROM acordao a ' +
+      'SELECT a.orgao_julgador, a.relator, a.classe, a.data_publicacao, ' + resultadoSql(comDatajud) + ' AS resultado, a.ementa FROM acordao a ' +
+      joinDatajud(comDatajud) +
       'WHERE a.tribunal = $1 AND a.numero_processo = $2 AND ' + tipoSql + " <> 'recurso' ORDER BY a.data_publicacao DESC LIMIT 10",
-      [base, numero], urlDoTribunal(base));
+      [base, numero], url);
     if (!linhas.length) return null;
     // A de merito mais recente; sem ela, a mais recente (homologacao, extincao).
     const escolhida = linhas.find((l) => ['procedente', 'parcialmente_procedente', 'improcedente'].indexOf(l.resultado) !== -1) || linhas[0];
@@ -267,28 +312,58 @@ function criar(deps) {
     return null;
   }
 
-  // Antes da sentenca: procedencia (procedente + parcial / merito) na vara e no tribunal, fase de conhecimento, 2 anos.
-  async function primeiroGrau(base, orgao) {
+  // Antes da sentenca: procedencia do autor (total e parcial separados) na vara e no tribunal, fase de
+  // conhecimento. Com tema (assunto da ficha), o recorte do tema vem junto; a tela so da destaque ao tema com
+  // casos suficientes, e o geral fica como contexto da vara. Resultado corrigido pelo CNJ quando ha a tabela.
+  async function primeiroGrau(base, orgao, tema) {
+    const url = urlDoTribunal(base);
+    const comDatajud = await datajudLigado(url);
     const params = [base];
     let mesma = 'false';
     if (orgao) {
       params.push(normal(orgao));
-      mesma = "(btrim(regexp_replace(lower(public.f_unaccent(coalesce(a.orgao_julgador, ''))), '\\s+', ' ', 'g')) = $2)";
+      mesma = "(btrim(regexp_replace(lower(public.f_unaccent(coalesce(a.orgao_julgador, ''))), '\\s+', ' ', 'g')) = $" + params.length + ')';
     }
+    let noTema = 'false';
+    if (tema) {
+      params.push(tema.busca);
+      noTema = "(public.acordao_busca(a.ementa, a.tese_juridica, a.informacoes_complementares) @@ to_tsquery('portuguese', $" + params.length + '))';
+    }
+    const corrigido = comDatajud ? "coalesce(" + JANELA_CNJ + " AND d.resultado_datajud IS DISTINCT FROM a.resultado, false)" : 'false';
     const linhas = await consultar(
-      'SELECT ' + mesma + " AS mesma_vara, coalesce(a.resultado, 'nao_identificado') AS resultado, count(*) AS n FROM acordao a " +
-      'WHERE a.tribunal = $1 AND ' + tipoSql + " = 'conhecimento' AND a.data_publicacao >= (current_date - 730) GROUP BY 1, 2",
-      params, urlDoTribunal(base));
+      'SELECT ' + mesma + ' AS mesma_vara, ' + noTema + ' AS no_tema, ' + resultadoSql(comDatajud) + ' AS resultado, ' +
+      'count(*) AS n, count(*) FILTER (WHERE ' + corrigido + ') AS corrigidas FROM acordao a ' +
+      joinDatajud(comDatajud) +
+      'WHERE a.tribunal = $1 AND ' + tipoSql + " = 'conhecimento' AND a.data_publicacao >= (current_date - 730) GROUP BY 1, 2, 3",
+      params, url);
     const vazia = () => ({ procedente: 0, parcialmente_procedente: 0, improcedente: 0, total: 0 });
-    const vara = vazia(); const todos = vazia();
+    const geral = { vara: vazia(), tribunal: vazia() };
+    const doTema = { vara: vazia(), tribunal: vazia() };
+    let corrigidas = 0;
+    const verdade = (v) => String(v) === 't' || v === true;
     linhas.forEach((l) => {
       const n = parseInt(l.n, 10) || 0;
-      [todos].concat(String(l.mesma_vara) === 't' || l.mesma_vara === true ? [vara] : []).forEach((c) => {
+      corrigidas += parseInt(l.corrigidas, 10) || 0;
+      const destinos = [geral.tribunal];
+      if (verdade(l.mesma_vara)) destinos.push(geral.vara);
+      if (tema && verdade(l.no_tema)) {
+        destinos.push(doTema.tribunal);
+        if (verdade(l.mesma_vara)) destinos.push(doTema.vara);
+      }
+      destinos.forEach((c) => {
         if (Object.prototype.hasOwnProperty.call(c, l.resultado)) c[l.resultado] += n;
         c.total += n;
       });
     });
-    return { vara: orgao && vara.total ? Object.assign({ nome: orgao }, taxasSentenca(vara)) : null, tribunal: taxasSentenca(todos), periodo: 'últimos 2 anos' };
+    const comNome = (c) => orgao && c.total ? Object.assign({ nome: orgao }, taxasSentenca(c)) : null;
+    return {
+      vara: comNome(geral.vara),
+      tribunal: taxasSentenca(geral.tribunal),
+      tema: tema ? { chave: tema.chave, nome: tema.nome, vara: comNome(doTema.vara), tribunal: taxasSentenca(doTema.tribunal) } : null,
+      periodo: 'últimos 2 anos; a base de sentenças começa em jan/2026',
+      base_desde: '2026-01-01',
+      cnj: { ligado: comDatajud, corrigidas },
+    };
   }
 
   // Sentenca publicada: recursos da mesma parte, nos temas da sentenca, na rota do recurso, por tema e por orgao.
@@ -345,7 +420,8 @@ function criar(deps) {
     if (!numero) return { suportado: false, motivo: 'numero' };
     if (!justica) return { suportado: false, motivo: 'tribunal', numero };
     const orgao = /^[^\u0000-\u001f]{3,120}$/.test(String(query.orgao || '')) ? String(query.orgao) : null;
-    const chave = JSON.stringify([numero, orgao]);
+    const tema = temaDoTexto(String(query.assunto || '').slice(0, 300), justica.area);
+    const chave = JSON.stringify([numero, orgao, tema ? tema.chave : null]);
     const guardado = cache.get(chave);
     if (guardado && guardado.validade > Date.now()) return guardado.dados;
 
@@ -391,7 +467,7 @@ function criar(deps) {
       if (!dados.segundo_grau) dados.sem_temas = !temasDaSentenca(sent.ementa, justica.area).length;
     } else {
       dados.fase = 'antes_sentenca';
-      dados.primeiro_grau = await primeiroGrau(justica.sentencas, orgao);
+      dados.primeiro_grau = await primeiroGrau(justica.sentencas, orgao, tema);
     }
     if (cache.size > 300) cache.clear();
     cache.set(chave, { dados, validade: Date.now() + CACHE_MS });
@@ -402,6 +478,6 @@ function criar(deps) {
 }
 
 module.exports = {
-  criar, numeroCnj, justicaDo, temasDaSentenca, sqlRecorrente, partesDaSentenca, recorrenteDaEmenta, taxasRecurso, taxasSentenca, dispositivo,
+  criar, numeroCnj, justicaDo, temasDaSentenca, temaDoTexto, sqlRecorrente, partesDaSentenca, recorrenteDaEmenta, taxasRecurso, taxasSentenca, dispositivo,
   MIN_CASOS, limparCache: () => cache.clear(),
 };

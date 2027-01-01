@@ -73,6 +73,7 @@
           '<p class="jm-nota">Estimativa feita com as sentenças de 1º grau do Amapá publicadas no DJEN desde jan/2026. ' +
             'O resultado de cada sentença é lido por regra de texto, e o tema é procurado no texto inteiro (a palavra pode estar só citada). ' +
             'Procedência = procedentes e parcialmente procedentes entre as sentenças de mérito. Com menos de 20 sentenças de mérito, a taxa não aparece. ' +
+            'A ordem das listas puxa quem tem poucos casos em direção à média do recorte, para amostra pequena não virar “melhor vara” só por sorte; a taxa mostrada continua sendo a bruta, com margem e número de casos. ' +
             'Tempo até a sentença e assunto vêm do DataJud do CNJ (data de entrada do processo e assunto cadastrado pelo tribunal). ' +
             'Quando o tribunal mandou ao CNJ o julgamento da mesma sentença, vale o resultado do CNJ. Decisões de turma recursal e do 2º grau ficam de fora.</p>' +
         '</div>' +

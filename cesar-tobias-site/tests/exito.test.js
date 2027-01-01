@@ -41,19 +41,21 @@ const SENTENCA = 'PODER JUDICIÁRIO JUSTIÇA DO TRABALHO 8ª VARA DO TRABALHO DE
 
   // Taxas: abaixo de 20 recursos, sem porcentagem.
   const t = exito.taxasRecurso({ nao_provido: 95, nao_conhecido: 11, parcialmente_provido: 42, provido: 12, sem: 9 });
-  assert.strictEqual(t.n, 160); assert.strictEqual(t.pct_mantida, 66); assert.strictEqual(t.pct_de_pe, 93); assert.strictEqual(t.pct_reforma, 34);
+  assert.strictEqual(t.n, 160); assert.strictEqual(t.pct_mantida, 66); assert.strictEqual(t.pct_de_pe, 93); assert.strictEqual(t.pct_reforma, 34); assert.strictEqual(t.pct_parcial, 26);
   assert.ok(t.ic_de_pe[0] < 93 && t.ic_de_pe[1] > 93);
   assert.strictEqual(exito.taxasRecurso({ nao_provido: 5, nao_conhecido: 0, parcialmente_provido: 2, provido: 1, sem: 0 }).pct_de_pe, null);
 
   // --- chanceDeExito com banco simulado ---
   const pedidos = [];
   function servico(respostas) {
+    respostas = respostas || {};
     exito.limparCache();
     return exito.criar({
       urlDoTribunal: (t) => 'url-' + t,
       tipoSql: '(TIPO)',
       consultar: async (sql, params, url) => {
         pedidos.push({ sql, params, url });
+        if (/to_regclass/.test(sql)) return [{ ok: respostas.datajud ? 't' : 'f' }];
         if (/WITH ids AS/.test(sql)) return respostas.segundo || [];
         if (/mesma_vara/.test(sql)) return respostas.primeiro || [];
         if (/left\(a\.ementa, 1500\) AS cabecalho/.test(sql)) return respostas.acordao && params[0] === 'TRT8' ? respostas.acordao : [];
@@ -155,7 +157,7 @@ const SENTENCA = 'PODER JUDICIÁRIO JUSTIÇA DO TRABALHO 8ª VARA DO TRABALHO DE
   }).chanceDeExito({ numero: '6000001-00.2026.8.03.0001' });
   assert.strictEqual(r.area, 'civel');
   assert.strictEqual(r.segundo_grau.orgao, 'Turma Recursal do TJAP');
-  assert.strictEqual(r.segundo_grau.desde, null);
+  assert.strictEqual(r.segundo_grau.desde, '2025-03-01');
   assert.strictEqual(r.segundo_grau.principal.chave, 'negativacao');
   assert.strictEqual(r.segundo_grau.temas[0].pct_mantida, 76);
   assert.strictEqual(r.segundo_grau.por_turma.length, 0);
@@ -232,14 +234,16 @@ const SENTENCA = 'PODER JUDICIÁRIO JUSTIÇA DO TRABALHO 8ª VARA DO TRABALHO DE
     ],
   }).chanceDeExito({ numero: '0000001-11.2026.5.08.0207' });
   let html = ui.montarQuadro(JSON.parse(JSON.stringify(dados)), { cliente_nome: 'Maria de Souza Lima', orgao_julgador: '1ª Turma' });
-  assert.ok(html.includes('Chance de manter a sentença'));
-  assert.ok(html.includes('93%'));
+  assert.ok(html.includes('Sentença sem nenhum corte'));
+  assert.ok(html.includes('66%') && html.includes('Corte parcial') && html.includes('26%') && html.includes('Reforma total'));
+  assert.ok(!html.includes('93%'), 'parcial nao conta dos dois lados no destaque');
+  assert.ok(html.includes('guardado por até 12 horas'));
   assert.ok(html.includes('seu cliente é o autor'));
   assert.ok(html.includes('deste processo'));
   assert.ok(html.includes('não previsão'));
   html = ui.montarQuadro(JSON.parse(JSON.stringify(dados)), { cliente_nome: 'Loja Exemplo Comércio', orgao_julgador: '' });
-  assert.ok(html.includes('Chance de reformar a sentença'));
-  assert.ok(html.includes('34%'));
+  assert.ok(html.includes('Reforma total') && html.includes('8%'), 'reu que recorre: destaque e a reforma total, nao 34% com parcial');
+  assert.ok(html.includes('seu cliente é o réu'));
   // Juizado do TJAP: o texto fala da Turma Recursal, sem "reclamante" e sem ano de corte.
   const dadosJec = await servico({
     sentenca: [{ orgao_julgador: '3º Juizado Especial Cível de Macapá', classe: 'PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL', relator: 'J', data_publicacao: '2026-12-01', resultado: 'procedente', ementa: SENT_JEC }],
@@ -250,15 +254,63 @@ const SENTENCA = 'PODER JUDICIÁRIO JUSTIÇA DO TRABALHO 8ª VARA DO TRABALHO DE
     ],
   }).chanceDeExito({ numero: '6000009-00.2026.8.03.0001' });
   html = ui.montarQuadro(JSON.parse(JSON.stringify(dadosJec)), { cliente_nome: 'Ana Costa' });
-  assert.ok(html.includes('julgados por Turma Recursal do TJAP, no tema'));
-  assert.ok(!html.includes('reclamante') && !html.includes('desde'));
-  assert.ok(html.includes('Chance de manter a sentença'));
+  assert.ok(html.includes('julgados por Turma Recursal do TJAP desde 2025, no tema'));
+  assert.ok(!html.includes('reclamante'));
+  assert.ok(html.includes('Sentença sem nenhum corte'));
   assert.ok(!html.includes('por órgão julgador:'));
   html = ui.montarQuadro({ suportado: false, motivo: 'tribunal' }, {});
   assert.ok(html.includes('TRT8, do TJAP'));
   // Nome com tag nao vira HTML.
   const perigoso = JSON.parse(JSON.stringify(dados)); perigoso.sentenca.vara = '<img src=x onerror=alert(1)>';
   assert.ok(!ui.montarQuadro(perigoso, { cliente_nome: 'x' }).includes('<img'));
+
+
+  // --- correcoes de 28/12/2026: tema pre-sentenca, CNJ, rotulos ---
+  assert.strictEqual(exito.temaDoTexto('Indenização por Dano Moral; Negativação Indevida', 'civel').chave, 'negativacao');
+  assert.strictEqual(exito.temaDoTexto('Usucapião', 'civel'), null);
+  assert.strictEqual(exito.temaDoTexto('Horas Extras', 'trabalho').chave, 'horas_extras');
+
+  // Antes da sentenca com tema e DataJud: recorte do tema, resultado corrigido pelo CNJ, periodo honesto.
+  pedidos.length = 0;
+  r = await servico({
+    datajud: true,
+    primeiro: [
+      { mesma_vara: 't', no_tema: 't', resultado: 'procedente', n: '30', corrigidas: '4' },
+      { mesma_vara: 't', no_tema: 't', resultado: 'parcialmente_procedente', n: '10', corrigidas: '0' },
+      { mesma_vara: 't', no_tema: 't', resultado: 'improcedente', n: '10', corrigidas: '0' },
+      { mesma_vara: 't', no_tema: 'f', resultado: 'improcedente', n: '50', corrigidas: '0' },
+      { mesma_vara: 'f', no_tema: 'f', resultado: 'procedente', n: '100', corrigidas: '0' },
+    ],
+  }).chanceDeExito({ numero: '6000010-00.2026.8.03.0001', orgao: '1ª Vara Cível de Macapá', assunto: 'Negativação indevida; Indenização por dano moral' });
+  assert.strictEqual(r.primeiro_grau.tema.chave, 'negativacao');
+  assert.strictEqual(r.primeiro_grau.tema.vara.pct, 80);
+  assert.strictEqual(r.primeiro_grau.tema.vara.pct_total, 60);
+  assert.strictEqual(r.primeiro_grau.tema.vara.pct_parcial, 20);
+  assert.strictEqual(r.primeiro_grau.tema.vara.pct_improcedente, 20);
+  assert.strictEqual(r.primeiro_grau.cnj.corrigidas, 4);
+  assert.ok(/jan\/2026/.test(r.primeiro_grau.periodo));
+  const sqlTema = pedidos.find((p) => /mesma_vara/.test(p.sql));
+  assert.ok(/processo_datajud/.test(sqlTema.sql) && /resultado_datajud/.test(sqlTema.sql), 'CNJ tambem no termometro');
+  assert.ok(sqlTema.params.some((x) => /negativacao/.test(String(x))), 'tsquery do tema vai como parametro');
+  html = ui.montarQuadro(JSON.parse(JSON.stringify(r)), { cliente_nome: 'Quem For' });
+  assert.ok(html.includes('Nesta vara, neste tema') && html.includes('80%'));
+  assert.ok(html.includes('Contexto geral da vara'));
+  assert.ok(html.includes('se o seu cliente é o réu, leia ao contrário'));
+  assert.ok(html.includes('corrigido pelo julgamento registrado no CNJ'));
+
+  // Sem tema: so contexto, sem destaque, e procedência rotulada como taxa do autor.
+  r = await servico({
+    primeiro: [
+      { mesma_vara: 't', no_tema: 'f', resultado: 'procedente', n: '90', corrigidas: '0' },
+      { mesma_vara: 't', no_tema: 'f', resultado: 'improcedente', n: '10', corrigidas: '0' },
+    ],
+  }).chanceDeExito({ numero: '6000011-00.2026.8.03.0001', orgao: '1ª Vara Cível de Macapá', assunto: 'Usucapião' });
+  assert.strictEqual(r.primeiro_grau.tema, null);
+  html = ui.montarQuadro(JSON.parse(JSON.stringify(r)), { cliente_nome: 'Quem For' });
+  assert.ok(html.includes('não é a chance deste processo'));
+  assert.ok(html.includes('Procedência do autor nesta vara (todos os temas)'));
+  assert.ok(!html.includes('ex-card-destaque'), 'sem tema, nenhum numero em destaque');
+  assert.ok(html.includes('improcedência é o resultado favorável'));
 
   // A ficha tem o lugar do quadro e chama o montar; a pagina de processos carrega o script e o css.
   const app = fs.readFileSync(path.join(dir, 'painel-app.js'), 'utf8');

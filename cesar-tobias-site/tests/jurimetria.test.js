@@ -210,6 +210,18 @@ function mes(m, resultado, n) { return { sem_mes: '0', orgao: null, juiz: null, 
   assert.ok(/tipo=criminal/.test(href));
   assert.ok(/12 sentenças tiveram o resultado corrigido/.test(els['jm-resultado'].innerHTML));
 
+  // Ranking com encolhimento: 15/20 (75% bruto) nao passa na frente de 140/200 (70%) com media de 60%.
+  const lista = [
+    { nome: 'Pequena', ganho: 15, merito: 20, total: 20, pct: 75 },
+    { nome: 'Grande', ganho: 140, merito: 200, total: 200, pct: 70 },
+    { nome: 'Poucos', ganho: 3, merito: 5, total: 5, pct: null },
+  ];
+  api.ordenarRanking(lista, 0.6);
+  assert.strictEqual(lista[0].nome, 'Grande', 'amostra grande passa na frente da pequena sortuda');
+  assert.strictEqual(lista.find((x) => x.nome === 'Pequena').pct_ajustado, 64);
+  assert.strictEqual(lista[2].pct_ajustado, null);
+  assert.ok(d.por_vara[0].pct_ajustado != null, 'ranking da jurimetria traz a taxa ajustada');
+
   // Pagina e menu.
   const pagina = fs.readFileSync(path.join(dir, 'painel-jurimetria.html'), 'utf8');
   assert.ok(/PAGINA_ATUAL = "jurimetria"/.test(pagina) && /jurimetria-ui\.js\?v=/.test(pagina) && /jurimetria\.css\?v=/.test(pagina));
