@@ -328,10 +328,16 @@ const SENTENCA = 'PODER JUDICIÁRIO JUSTIÇA DO TRABALHO 8ª VARA DO TRABALHO DE
   const proxy = fs.readFileSync(path.join(dir, 'api', 'painel.js'), 'utf8');
   ['processo_manual_polo_atualizar', 'termometro_registrar', 'termometro_calibracao'].forEach((a) => assert.ok(proxy.includes("acao === '" + a + "'"), a));
 
+  // Atalho para a vara: so com o nome que veio do banco.
+  html = ui.montarQuadro(Object.assign({}, fichaAntes, { primeiro_grau: Object.assign({}, fichaAntes.primeiro_grau, { vara_no_banco: '1ª Vara Cível de Macapá' }) }), ficha);
+  assert.ok(html.includes('painel-jurimetria.html?tribunal=TJAPS&amp;orgao=1%C2%AA%20Vara%20C%C3%ADvel%20de%20Macap%C3%A1#sec-jurimetria'));
+  assert.ok(!ui.montarQuadro(JSON.parse(JSON.stringify(fichaAntes)), ficha).includes('ex-vara'));
+
   // A ficha tem o lugar do quadro e chama o montar; a pagina de processos carrega o script e o css.
   const app = fs.readFileSync(path.join(dir, 'painel-app.js'), 'utf8');
   assert.ok(app.includes('id="procficha-exito"'));
   assert.ok(app.includes("window.ExitoUI.montar(document.getElementById('procficha-exito'), processo)"));
+  assert.ok(app.includes('data-procficha-tab="jurimetria"') && app.includes('data-procficha-painel="jurimetria"'));
   const pagina = fs.readFileSync(path.join(dir, 'painel-processos.html'), 'utf8');
   assert.ok(/<script src="exito-ui\.js\?v=\d{8}-\d+"><\/script>/.test(pagina));
   assert.ok(/<link rel="stylesheet" href="exito\.css\?v=\d{8}-\d+">/.test(pagina));

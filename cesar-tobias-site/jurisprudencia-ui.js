@@ -513,7 +513,7 @@
       info = fmtNumero(a.total) + ' acórdãos do STJ';
       if (a.de && a.ate) info += ' julgados de ' + fmtData(a.de) + ' a ' + fmtData(a.ate);
       if (a.ultima_coleta) info += ' · última coleta em ' + fmtData(a.ultima_coleta);
-      info += '. Fonte: dados abertos do STJ (espelhos de acórdãos). Sem inteiro teor: use "Abrir no STJ".';
+      info += '. Fonte: dados abertos do STJ (espelhos de acórdãos). Guardamos a ementa; o inteiro teor abre no site do STJ em "Abrir inteiro teor no STJ".';
     } else {
       info = fmtNumero(dados.total || 0) + ' precedentes, súmulas e OJs';
       if (dados.ultima_coleta) info += ' · última coleta em ' + fmtData(dados.ultima_coleta);
@@ -605,6 +605,7 @@
         (meta.length ? '<p class="juris-meta">' + meta.join(' · ') + '</p>' : '') +
         '<div class="juris-acoes">' +
           (a.link ? '<a class="juris-link" href="' + esc(a.link) + '" target="_blank" rel="noopener noreferrer">' + esc(a.link_nome || 'Abrir no STJ') + '</a>' : '') +
+          (a.link_pesquisa ? '<a class="juris-link juris-link-secundario" href="' + esc(a.link_pesquisa) + '" target="_blank" rel="noopener noreferrer" title="Se o inteiro teor não abrir, a pesquisa do STJ mostra o acórdão pelo número de registro">Pesquisar no STJ</a>' : '') +
           (a.ementa ? '<button type="button" class="juris-copiar" data-id="' + esc(a.id) + '" title="' + (a.sentenca ? 'Copia tribunal, processo, vara, juiz, data, texto e link' : 'Copia tribunal, processo, relator, órgão, datas, ementa e link') + '">Copiar citação</button>' + caixaMarcar('a', a.id) : '') +
         '</div>' +
       '</article>';

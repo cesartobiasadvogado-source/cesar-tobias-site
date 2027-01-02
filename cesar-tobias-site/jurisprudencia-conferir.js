@@ -499,13 +499,21 @@
       else if (sem < 0.75) leves.push('A ementa transcrita bate só em parte com a do banco (' + pct + '% das palavras em comum).');
       else conferidos.push('ementa');
     }
+    // "Confirmada" só quando algum conteúdo foi comparado (relator, data, ementa ou tese). Se só o número bate, pode
+    // ser número certo com tese, relator ou resultado inventados: fica em "Confira".
+    var conteudo = conferidos.some(function (x) { return x === 'relator' || x === 'data' || x === 'ementa' || x === 'tese'; });
+    if (!graves.length && !conteudo) {
+      leves.push(e.tipo === 'precedente'
+        ? 'Só o número foi conferido: a peça não transcreve a tese, então o conteúdo não foi comparado com o banco. Confira o que a peça diz antes de citar.'
+        : 'Só o número foi conferido: a peça não traz relator, data nem ementa para comparar com o banco. Confira o conteúdo antes de citar.');
+    }
     var situacao = graves.length ? 'divergente' : leves.length ? 'confira' : 'confirmada';
     return { situacao: situacao, motivos: graves.concat(leves), conferidos: conferidos, julgado: e, outros: encontrados.length - 1, semelhanca: sem };
   }
 
   var SITUACOES = {
-    confirmada: { nome: 'Confirmada', explica: 'Está no banco e os dados que a peça traz batem.' },
-    confira: { nome: 'Confira', explica: 'Está no banco, com alguma diferença leve ou dado que o banco não tem.' },
+    confirmada: { nome: 'Confirmada', explica: 'Está no banco e o conteúdo que a peça traz (relator, data, ementa ou tese) bate.' },
+    confira: { nome: 'Confira', explica: 'Está no banco, mas há diferença leve, dado que o banco não tem ou só o número pôde ser conferido.' },
     divergente: { nome: 'Divergente', explica: 'Está no banco, mas relator, ementa ou situação não batem com a peça.' },
     nao_encontrada: { nome: 'Não encontrada', explica: 'O banco cobre este tribunal e não achou o número. Confira antes de usar.' },
     fora: { nome: 'Fora do banco', explica: 'O banco não cobre este tribunal ou período. Confira no site oficial.' },
