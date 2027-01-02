@@ -96,6 +96,12 @@
   .aviso.ok { background: var(--good-soft); color: var(--good); }
   .aviso.espera { background: var(--warn-soft); color: var(--warn); }
 
+  .permissoes { list-style: none; margin: 0 0 18px; padding: 14px 16px; background: var(--surface-sunken); border-radius: 10px; }
+  .permissoes li { font-size: 13.5px; line-height: 1.5; color: var(--ink-soft); }
+  .permissoes li + li { margin-top: 8px; }
+  .permissoes b { color: var(--ink); }
+  .card .sub a { color: var(--accent); }
+
   .status-linha { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 18px; }
   .status-pill {
     display: inline-flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 700;
@@ -333,8 +339,16 @@
     card.innerHTML =
       '<div class="card-icone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h.79a4.5 4.5 0 1 1 0 9Z"></path></svg></div>' +
       '<h2>Conectar com o Google</h2>' +
-      '<p class="sub">Sua conta do Google (Drive, Gmail, Agenda) é onde ficam guardados os documentos e clientes. ' +
-      'Vamos abrir a tela oficial do Google numa aba nova.</p>' +
+      '<p class="sub">Seus documentos ficam na sua própria conta do Google. A autorização é feita na página oficial ' +
+      'do Google (accounts.google.com), numa aba nova. A Vero não vê a sua senha.</p>' +
+      '<ul class="permissoes">' +
+      '<li><b>Google Drive:</b> só os arquivos que a Vero cria ou que você envia por ela. Os demais não são acessados.</li>' +
+      '<li><b>Google Agenda:</b> criar, consultar e alterar compromissos e prazos na sua agenda.</li>' +
+      '<li><b>Google Tarefas:</b> criar, consultar e concluir tarefas e lembretes de prazo.</li>' +
+      '</ul>' +
+      '<p class="sub">Na tela do Google, deixe as três caixas marcadas. A Vero não pede acesso ao seu Gmail, e você pode ' +
+      'retirar a autorização quando quiser em <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">myaccount.google.com/permissions</a>. ' +
+      '<a href="/vero-juridico.html#google" target="_blank" rel="noopener">Saiba mais</a></p>' +
       '<div class="status-linha"><span class="status-pill" id="pill-google"><span class="bolinha" id="bolinha-google"></span><span id="texto-google">Ainda não conectado</span></span></div>' +
       '<div id="erro-p2" role="status" aria-live="polite"></div>' +
       '<button class="principal" id="btn-conectar-google">' +
@@ -345,7 +359,7 @@
 
     document.getElementById('btn-conectar-google').onclick = function () {
       window.open(
-        'https://63quf5pqd4t5hgjuvi67r3juzq0mawnb.lambda-url.us-east-1.on.aws/?action=oauth_google_iniciar&tenant_id=' +
+        '/api/oauth-iniciar?tenant_id=' +
         encodeURIComponent(estado.tenant_id) + '&signup_token=' + encodeURIComponent(estado.signup_token), '_blank'
       );
     };

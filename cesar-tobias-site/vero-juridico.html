@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Pagina publica do aplicativo, exigida pela verificacao do Google (campo "Pagina inicial do aplicativo").
+     Precisa continuar aberta sem login, dizer o que a Vero faz, explicar o uso dos dados do Google e linkar a
+     mesma politica de privacidade informada no console. As permissoes daqui, do cadastro e da privacidade
+     precisam bater com ESCOPOS_GOOGLE em oauth_onboarding.py (Lambda). -->
+<title>Vero Jurídico | Gestão para escritórios de advocacia</title>
+<meta name="description" content="Vero Jurídico: clientes, processos, prazos, agenda, contratos e financeiro do escritório de advocacia em um só lugar.">
+<link rel="canonical" href="https://www.cesartobias.adv.br/vero-juridico.html">
+<meta property="og:title" content="Vero Jurídico">
+<meta property="og:description" content="Gestão para escritórios de advocacia: clientes, processos, prazos, agenda, contratos e financeiro.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://www.cesartobias.adv.br/vero-juridico.html">
+<meta property="og:image" content="https://www.cesartobias.adv.br/icone-app-512.png">
+<link rel="icon" type="image/png" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f6f4ef; --surface: #ffffff; --ink: #0f172a; --ink-soft: #475467; --line: #e2ded3;
+    --brand: #16213e; --accent: #2c5ce0;
+    --font-display: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;
+    --font-body: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); -webkit-font-smoothing: antialiased; line-height: 1.6; }
+  a { color: var(--accent); }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 0 20px; }
+  .barra { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 0; }
+  .barra img { display: block; width: 170px; height: auto; }
+  .barra a.entrar { font-size: 14.5px; font-weight: 600; color: var(--brand); text-decoration: none; padding: 10px 16px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+  .abertura { padding: 52px 0 56px; max-width: 700px; }
+  h1 { font-family: var(--font-display); font-size: clamp(32px, 5.6vw, 46px); line-height: 1.15; color: var(--brand); margin: 0 0 16px; text-wrap: balance; }
+  .abertura p { font-size: 17.5px; color: var(--ink-soft); margin: 0; }
+  h2 { font-family: var(--font-display); font-size: 26px; color: var(--brand); margin: 0 0 18px; }
+  section { padding: 40px 0; border-top: 1px solid var(--line); }
+  dl { margin: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px 40px; }
+  dt { font-weight: 600; color: var(--brand); }
+  dd { margin: 3px 0 0; color: var(--ink-soft); font-size: 15px; }
+  .google p { max-width: 700px; color: var(--ink-soft); font-size: 15.5px; margin: 0 0 16px; }
+  .rolagem { overflow-x: auto; margin-bottom: 20px; }
+  table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); font-size: 15px; }
+  th, td { text-align: left; vertical-align: top; padding: 13px 16px; border-bottom: 1px solid var(--line); }
+  tr:last-child td, tr:last-child th { border-bottom: none; }
+  tbody th { white-space: nowrap; color: var(--brand); }
+  thead th { font-size: 13px; color: var(--ink-soft); }
+  footer { border-top: 1px solid var(--line); padding: 28px 0 56px; font-size: 14px; color: var(--ink-soft); }
+  footer nav { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-bottom: 12px; }
+  footer p { margin: 0; }
+  @media (max-width: 640px) {
+    dl { grid-template-columns: 1fr; }
+    .barra img { width: 138px; }
+    .abertura { padding: 28px 0 40px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="barra">
+    <img src="/logo-vero-juridico.png" alt="Vero Jurídico" width="1614" height="475">
+    <a class="entrar" href="/painel.html">Entrar no painel</a>
+  </header>
+
+  <main>
+    <div class="abertura">
+      <h1>Vero Jurídico: gestão para escritórios de advocacia</h1>
+      <p>Clientes, processos, prazos, agenda, contratos e financeiro do escritório em um só lugar, com os documentos
+      guardados na conta do Google do próprio advogado.</p>
+    </div>
+
+    <section>
+      <h2>O que a plataforma faz</h2>
+      <dl>
+        <div><dt>Processos e prazos</dt><dd>Acompanha comunicações do PJe e sugere prazos e tarefas para o advogado conferir.</dd></div>
+        <div><dt>Agenda e tarefas</dt><dd>Leva audiências, compromissos e prazos para a agenda e a lista de tarefas do advogado.</dd></div>
+        <div><dt>Clientes e documentos</dt><dd>Organiza cadastro, pastas e arquivos de cada cliente.</dd></div>
+        <div><dt>Contratos e procurações</dt><dd>Preenche os modelos do escritório com os dados do cliente.</dd></div>
+        <div><dt>Financeiro</dt><dd>Controla honorários, parcelas, cobranças e recebimentos.</dd></div>
+        <div><dt>Triagens e cálculos</dt><dd>Apoia a análise inicial de casos trabalhistas e previdenciários.</dd></div>
+      </dl>
+    </section>
+
+    <section id="google" class="google">
+      <h2>Como a Vero usa a sua conta do Google</h2>
+      <p>Para usar a plataforma, o advogado conecta uma conta do Google pela página oficial de autorização. A Vero pede
+      três permissões, cada uma ligada a uma função:</p>
+      <div class="rolagem"><table>
+        <thead><tr><th scope="col">Permissão</th><th scope="col">Para que serve</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Google Drive</th><td>Guardar pastas de clientes, contratos, planilhas e configurações do escritório. A Vero só acessa os arquivos que ela cria ou que você envia por ela.</td></tr>
+          <tr><th scope="row">Google Agenda</th><td>Criar, mostrar, alterar e excluir compromissos, audiências e prazos na sua agenda.</td></tr>
+          <tr><th scope="row">Google Tarefas</th><td>Criar, mostrar, alterar, concluir e excluir tarefas e lembretes de prazo.</td></tr>
+        </tbody>
+      </table></div>
+      <p>A Vero não vê a sua senha, não pede acesso ao seu Gmail, não vende dados e não os usa para publicidade. Você pode
+      retirar a autorização quando quiser em
+      <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">myaccount.google.com/permissions</a>.
+      Os detalhes estão na <a href="/privacidade.html">Política de Privacidade</a>.</p>
+    </section>
+
+    <section>
+      <h2>Acesso</h2>
+      <p style="max-width:700px; margin:0; color:var(--ink-soft);">O cadastro é feito por convite e liberado depois da conferência da inscrição na OAB. Dúvidas:
+      <a href="mailto:cesartobiasadvogado@gmail.com">cesartobiasadvogado@gmail.com</a>.</p>
+    </section>
+  </main>
+
+  <footer>
+    <nav aria-label="Documentos">
+      <a href="/privacidade.html">Política de Privacidade</a>
+      <a href="/termos-de-uso.html">Termos de Uso</a>
+      <a href="/dpa.html">Contrato de Tratamento de Dados</a>
+    </nav>
+    <p>Vero Jurídico é oferecida por César Tobias Advocacia, OAB/AP nº 6228, Macapá/AP.</p>
+  </footer>
+</div>
+</body>
+</html>
