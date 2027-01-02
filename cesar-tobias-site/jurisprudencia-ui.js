@@ -583,6 +583,21 @@
       '<details><summary>Ler a sentença inteira</summary><p>' + destacar(t) + '</p></details></div>';
   }
 
+  // Decisao do mesmo processo publicada depois (embargos, agravo, TNU, acordao sobre a sentenca): pode ter mudado este julgado.
+  function avisoPosteriores(a) {
+    var lista = a.posteriores || [];
+    if (!lista.length) return '';
+    var itens = lista.map(function (d) {
+      var partes = [esc(d.sigla || nomeTribunal(d.tribunal)) + (d.classe ? ' · ' + esc(d.classe) : '')];
+      if (d.data) partes.push('publicada em ' + esc(fmtData(d.data)));
+      if (d.resultado && d.resultado !== 'nao_identificado') partes.push('resultado estimado: ' + esc(d.resultado_nome || NOMES_RESULTADO[d.resultado] || ''));
+      return '<li>' + partes.join(', ') + (d.link ? ' · <a href="' + esc(d.link) + '" target="_blank" rel="noopener noreferrer">' + esc(d.link_nome || 'Abrir') + '</a>' : '') + '</li>';
+    }).join('');
+    var mais = (a.posteriores_total || 0) > lista.length ? '<p class="juris-posterior-mais">Há mais ' + (a.posteriores_total - lista.length) + ' antes destas, no mesmo processo.</p>' : '';
+    return '<div class="juris-posterior" role="note"><p><strong>' + (a.sentenca ? 'Há decisão de recurso neste processo depois desta sentença.' : 'Há decisão posterior no mesmo processo.') +
+      '</strong> Ela pode ter mudado este julgado: confira antes de citar.</p><ul>' + itens + '</ul>' + mais + '</div>';
+  }
+
   function cartaoAcordao(a) {
     var titulo = esc(a.sigla || nomeTribunal(a.tribunal)) + ' · ' + esc((a.classe + ' ' + a.numero).trim());
     var meta = [];
@@ -604,6 +619,7 @@
         '</header>' +
         corpo +
         (meta.length ? '<p class="juris-meta">' + meta.join(' · ') + '</p>' : '') +
+        avisoPosteriores(a) +
         '<div class="juris-acoes">' +
           (a.link ? '<a class="juris-link" href="' + esc(a.link) + '" target="_blank" rel="noopener noreferrer">' + esc(a.link_nome || 'Abrir no STJ') + '</a>' : '') +
           (a.link_pesquisa ? '<a class="juris-link juris-link-secundario" href="' + esc(a.link_pesquisa) + '" target="_blank" rel="noopener noreferrer" title="Se o inteiro teor não abrir, a pesquisa do STJ mostra o acórdão pelo número de registro">Pesquisar no STJ</a>' : '') +

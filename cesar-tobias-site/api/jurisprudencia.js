@@ -1857,11 +1857,88 @@ const handler = async (req, res) => {
     if (query.acao === 'contagem') { res.status(200).json(await comCorrecao(query, contarTodas)); return; }
     if (query.acao === 'jurimetria') { res.status(200).json(await jurimetria(query)); return; }
     if (query.acao === 'exito') { res.status(200).json(await exito().chanceDeExito(query)); return; }
-    res.status(200).json(await comCorrecao(query, query.base === 'acordaos' ? buscarAcordaos : buscar));
+    res.status(200).json(query.base === 'acordaos' ? await comPosteriores(await comCorrecao(query, buscarAcordaos)) : await comCorrecao(query, buscar));
   } catch (e) {
     res.status(502).json({ erro: 'Não foi possível consultar a jurisprudência agora. Tente de novo.' });
   }
 };
+
+// ---------- Decisao posterior no mesmo processo (02/01/2027) ----------
+// Um acordao ou sentenca pode ter sido mudado depois (embargos, agravo, recurso a TNU, apelacao da sentenca). Para os
+// resultados da pagina, procura no banco decisoes do MESMO processo publicadas DEPOIS: pelo numero CNJ (TJAP, TRT8,
+// TRF1, TR PA/AP, TNU e sentencas) ou, no STJ, pelo numero de registro. So o que esta no banco: STJ e TST nao guardam o
+// numero CNJ de origem, entao um acordao do TJAP reformado no STJ nao aparece. A tela avisa e manda conferir.
+const DESTINOS_POSTERIORES = {
+  TJAPS: ['TJAP'], TRT8S: ['TRT8'], TRF1S: ['TRF1', 'TRPAAP', 'TNU'],
+  TJAP: ['TJAP'], TRT8: ['TRT8'], TRF1: ['TRF1'], TRPAAP: ['TRPAAP', 'TNU'], TNU: ['TNU'], STJ: ['STJ'],
+};
+const MAX_POSTERIORES = 3;
+const COLUNAS_POSTERIOR = 'a.tribunal, a.id_fonte, a.classe, a.numero_processo, a.numero_registro, a.orgao_julgador, ' +
+  'a.data_julgamento, a.data_publicacao, a.url_inteiro_teor, a.resultado';
+
+function dataDaDecisao(a) { return String(a.data_publicacao || a.data_julgamento || '').slice(0, 10); }
+function chaveDoProcesso(tribunal, numero, registro) {
+  if (tribunal === 'STJ') return /^\d{12}$/.test(String(registro || '')) ? 'STJ|' + registro : null;
+  return /^\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}$/.test(String(numero || '')) ? 'CNJ|' + numero : null;
+}
+
+async function anexarPosteriores(itens) {
+  const lista = (itens || []).filter((i) => i && DESTINOS_POSTERIORES[i.tribunal] && chaveDoProcesso(i.tribunal, i.numero, i.registro));
+  if (!lista.length) return itens;
+  const ligadas = tribunaisComSentencas();
+  const destinos = [];
+  lista.forEach((i) => DESTINOS_POSTERIORES[i.tribunal].forEach((t) => { if (ligadas.indexOf(t) !== -1 && destinos.indexOf(t) === -1) destinos.push(t); }));
+  const numeros = [...new Set(lista.filter((i) => i.tribunal !== 'STJ').map((i) => i.numero))];
+  const registros = [...new Set(lista.filter((i) => i.tribunal === 'STJ').map((i) => i.registro))];
+  const linhas = await consultarPorBanco(destinos, (g) => {
+    const cnj = g.tribunais.filter((t) => t !== 'STJ');
+    const partes = [];
+    const params = [];
+    if (cnj.length && numeros.length) {
+      params.push(cnj, numeros);
+      partes.push('SELECT ' + COLUNAS_POSTERIOR + ' FROM acordao a WHERE a.tribunal = ANY($1::text[]) AND a.numero_processo = ANY($2::text[])');
+    }
+    if (g.tribunais.indexOf('STJ') !== -1 && registros.length) {
+      params.push(registros);
+      partes.push('SELECT ' + COLUNAS_POSTERIOR + " FROM acordao a WHERE a.tribunal = 'STJ' AND a.numero_registro = ANY($" + params.length + '::text[])');
+    }
+    if (!partes.length) return Promise.resolve([]);
+    return consultar('SELECT * FROM (' + partes.map((x) => '(' + x + ')').join(' UNION ALL ') + ') p LIMIT 400', params, g.url);
+  });
+  const porChave = new Map();
+  linhas.forEach((l) => {
+    const k = chaveDoProcesso(l.tribunal, l.numero_processo, l.numero_registro);
+    if (!k) return;
+    if (!porChave.has(k)) porChave.set(k, []);
+    porChave.get(k).push(l);
+  });
+  lista.forEach((i) => {
+    const k = chaveDoProcesso(i.tribunal, i.numero, i.registro);
+    const data = dataDaDecisao(i);
+    const alvos = DESTINOS_POSTERIORES[i.tribunal];
+    if (!data) return;
+    const vistos = new Set();
+    const depois = (porChave.get(k) || [])
+      .filter((l) => alvos.indexOf(l.tribunal) !== -1 && l.tribunal + ':' + l.id_fonte !== i.id && dataDaDecisao(l) > data)
+      .sort((x, y) => (dataDaDecisao(x) < dataDaDecisao(y) ? -1 : dataDaDecisao(x) > dataDaDecisao(y) ? 1 : 0))
+      .map(montarAcordao)
+      .filter((m) => { const c = m.tribunal + '|' + m.classe + '|' + dataDaDecisao(m); if (vistos.has(c)) return false; vistos.add(c); return true; });
+    if (!depois.length) return;
+    i.posteriores = depois.slice(-MAX_POSTERIORES).map((m) => ({
+      id: m.id, tribunal: m.tribunal, sigla: m.sigla, classe: m.classe, orgao_julgador: m.orgao_julgador,
+      data: dataDaDecisao(m), resultado: m.resultado, resultado_nome: m.resultado_nome, link: m.link, link_nome: m.link_nome,
+    }));
+    i.posteriores_total = depois.length;
+  });
+  return itens;
+}
+
+// A pagina da pesquisa nunca falha por causa do aviso: sem resposta do banco, segue sem ele.
+async function comPosteriores(resposta) {
+  if (!resposta || !Array.isArray(resposta.resultados) || !resposta.resultados.length) return resposta;
+  try { await anexarPosteriores(resposta.resultados); } catch (e) { resposta.posteriores_indisponivel = true; }
+  return resposta;
+}
 
 // Um julgado inteiro pelo id que a pesquisa devolve: acordao "STJ:123" (tribunal + id da fonte) ou precedente "PREC:10587".
 // Usado pelo conector da Claude (api/mcp.js) para ler a ementa completa depois de achar o julgado na lista.
@@ -1870,7 +1947,10 @@ async function lerJulgado(id) {
   const a = /^(STJ|TJAPS|TRT8S|TRF1S|TJAP|TNU|TRT8|TRF1|TRPAAP):([A-Za-z0-9._\/:-]{1,80})$/.exec(s);
   if (a) {
     const linhas = await consultar('SELECT ' + COLUNAS_ACORDAO + ' FROM acordao a WHERE a.tribunal = $1 AND a.id_fonte = $2 LIMIT 1', [a[1], a[2]], urlDoTribunal(a[1]));
-    return linhas.length ? { tipo: 'acordao', julgado: montarAcordao(linhas[0]) } : null;
+    if (!linhas.length) return null;
+    const julgado = montarAcordao(linhas[0]);
+    try { await anexarPosteriores([julgado]); } catch (e) { /* o julgado vale sem o aviso */ }
+    return { tipo: 'acordao', julgado };
   }
   const p = /^PREC:(\d{1,15})$/i.exec(s);
   if (p) {
@@ -1885,4 +1965,4 @@ async function lerJulgado(id) {
 module.exports = handler;
 // Pesquisa sem a conferencia da sessao do painel: so para quem ja conferiu o acesso de outro jeito (api/mcp.js, pela chave).
 module.exports.pesquisa = { buscar, buscarAcordaos, contarTodas, lerJulgado, TRIBUNAIS, ESPECIES, TRIBUNAIS_ACORDAO, RESULTADOS, ORGAOS_TJAP, ORGAOS_TRT8, ORGAOS_TRF1, ORGAOS_TRPAAP, ORGAOS_ACORDAO };
-module.exports._interno = { saudeJuris, corretorJuris, comCorrecao, foiAmpliada, TRIBUNAL_DA_SAUDE, opcoes, conferirCitacoes, citacoesDoPedido, coberturaCnj, coberturaPrecedente, coberturaStj, periodoDaBase, aliasDatajud, jurimetria, juizValido, limparDatajud: () => tabelaDatajud.clear(), intervaloWilson, metricas, ordenarRanking, taxaAjustada, MIN_CASOS_JURIMETRIA, limparJurimetria: () => cacheJurimetria.clear(), consultar, urlDoTribunal, gruposPorBanco, buscarPeca, termosDaPeca, variantesDaTese, consultaDaTese, frequenciaDasPalavras, AREAS_PECA, resultadoPedido, RESULTADOS, contarTodas, dataValida, periodo, chaveRelator, relatoresDoTexto, relatorPedido, agruparRelatores, nomeLegivel, formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, classeCurta, linkAcordaoStj, linkPesquisaStj, linkProcessoTrt8, ementaTrt8, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };
+module.exports._interno = { anexarPosteriores, comPosteriores, chaveDoProcesso, DESTINOS_POSTERIORES, saudeJuris, corretorJuris, comCorrecao, foiAmpliada, TRIBUNAL_DA_SAUDE, opcoes, conferirCitacoes, citacoesDoPedido, coberturaCnj, coberturaPrecedente, coberturaStj, periodoDaBase, aliasDatajud, jurimetria, juizValido, limparDatajud: () => tabelaDatajud.clear(), intervaloWilson, metricas, ordenarRanking, taxaAjustada, MIN_CASOS_JURIMETRIA, limparJurimetria: () => cacheJurimetria.clear(), consultar, urlDoTribunal, gruposPorBanco, buscarPeca, termosDaPeca, variantesDaTese, consultaDaTese, frequenciaDasPalavras, AREAS_PECA, resultadoPedido, RESULTADOS, contarTodas, dataValida, periodo, chaveRelator, relatoresDoTexto, relatorPedido, agruparRelatores, nomeLegivel, formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, classeCurta, linkAcordaoStj, linkPesquisaStj, linkProcessoTrt8, ementaTrt8, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };

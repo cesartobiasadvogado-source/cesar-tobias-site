@@ -147,11 +147,13 @@ t('ler_julgado: ementa inteira; id estranho nao chega ao banco', async () => {
     await handler(req(chamar('ler_julgado', { id })), r);
     assert.strictEqual(r.corpo.result.isError, true, id);
   }
-  assert.strictEqual(c.neon.length, 1);
+  // (ler_julgado tambem procura decisao posterior do mesmo processo: essa consulta leva listas, nao o id)
+  const leituras = () => c.neon.filter((x) => !Array.isArray(x.params[0]));
+  assert.strictEqual(leituras().length, 1);
   // ids reais do TJAP e da TNU levam ":" e datas: "processo:hash" e "processo:2018-12-12:hash"
   r = res();
   await handler(req(chamar('ler_julgado', { id: 'TNU:0000001-12.2018.4.90.0000:2018-12-12:29ba5839bcc8' })), r);
-  assert.deepStrictEqual(c.neon[1].params, ['TNU', '0000001-12.2018.4.90.0000:2018-12-12:29ba5839bcc8']);
+  assert.deepStrictEqual(leituras()[1].params, ['TNU', '0000001-12.2018.4.90.0000:2018-12-12:29ba5839bcc8']);
 });
 
 t('pesquisar_precedentes: TRF1/TRT8 viram os codigos do banco e cancelados ficam de fora por padrao', async () => {

@@ -179,6 +179,10 @@ function linhasAcordao(a, completo) {
   l.push('Ementa: ' + (completo ? a.ementa : cortar(a.ementa, MAX_EMENTA_LISTA)));
   if (completo && a.informacoes_complementares) l.push('Informações complementares: ' + a.informacoes_complementares);
   if (a.link) l.push(a.link_nome + ': ' + a.link);
+  if (a.posteriores && a.posteriores.length) {
+    l.push('ATENÇÃO: há decisão posterior no mesmo processo (pode ter mudado este julgado; confira antes de citar):');
+    a.posteriores.forEach((d) => l.push('- [' + d.id + '] ' + [d.sigla, d.classe, d.data ? 'publicada em ' + dataBr(d.data) : '', 'resultado (estimado): ' + d.resultado_nome].filter(Boolean).join(', ')));
+  }
   return l.join('\n');
 }
 function linhasPrecedente(p, completo) {

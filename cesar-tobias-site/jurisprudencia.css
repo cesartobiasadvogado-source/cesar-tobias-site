@@ -215,3 +215,11 @@ p.juris-conferir-motivos { padding-left: 0; color: var(--ink-soft); }
 .juris-pasta-destino { font: inherit; font-size: 14px; min-width: 0; max-width: 260px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); }
 @media (max-width: 640px) { .juris-pasta-abrir, .juris-pasta-destino { min-height: 44px; } }
 .juris-pastas-aviso { margin-top: 6px; }
+
+/* Decisao posterior no mesmo processo (02/01/2027) */
+.juris-posterior { margin: 10px 0 0; padding: 10px 12px; border-left: 3px solid var(--warn); background: var(--warn-soft); border-radius: 4px; font-size: 0.92em; }
+.juris-posterior p { margin: 0 0 4px; }
+.juris-posterior ul { margin: 4px 0 0; padding-left: 18px; }
+.juris-posterior li { margin: 2px 0; }
+.juris-posterior a { color: var(--accent); }
+.juris-posterior-mais { margin-top: 4px; color: var(--ink-soft); }
