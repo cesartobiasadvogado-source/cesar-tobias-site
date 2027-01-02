@@ -647,6 +647,8 @@
   // Aviso acima da lista: sinonimos usados e, se a pesquisa foi ampliada, quantas palavras foram exigidas.
   function avisoDaBusca(dados, acordaos) {
     var partes = [];
+    var cor = dados.corrigido;
+    if (cor && cor.de && cor.para) partes.push('Nada apareceu para “' + cor.de + '”. Mostrando os resultados para “' + cor.para + '”, que parece ser o que você quis escrever.');
     var a = dados.ampliada;
     if (a) {
       var tipo = acordaos ? 'acórdão' : 'precedente';
@@ -1131,7 +1133,9 @@
     var linhaAc = acordaos.map(function (a) { return botaoBase(BASE_DO_TRIBUNAL[a.tribunal], '', NOME_ACORDAOS[a.tribunal], a.total, !!a.ampliada); }).join('');
     var algumaAmpliada = (precAmpliada && tribsPrec.length) || acordaos.some(function (a) { return a.ampliada && a.total; });
     var sin = dados.sinonimos || [];
-    var notas = (algumaAmpliada ? '* Busca ampliada: nessas bases nenhum julgado (ou quase nenhum, nos precedentes) tinha todas as palavras; o número conta também os que têm quase todas. ' : '') +
+    var cor = dados.corrigido;
+    var notas = (cor && cor.de && cor.para ? 'Nada apareceu para “' + cor.de + '”: estes são os resultados para “' + cor.para + '”, que parece ser o que você quis escrever. ' : '') +
+      (algumaAmpliada ? '* Busca ampliada: nessas bases nenhum julgado (ou quase nenhum, nos precedentes) tinha todas as palavras; o número conta também os que têm quase todas. ' : '') +
       (sin.length ? 'Também procurei por: ' + sin.map(function (x) { return '“' + x.digitado + '” = ' + x.tambem.map(function (t) { return '“' + t + '”'; }).join(', '); }).join('; ') + '.' : '');
     var rodape = !dados.total
       ? 'Nada encontrado ' + (todosMarcados() ? 'em nenhuma base' : 'nos tribunais marcados') + '. Tente outras palavras, tire o período ou use os sites oficiais abaixo.'

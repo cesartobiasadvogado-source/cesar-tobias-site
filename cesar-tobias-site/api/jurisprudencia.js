@@ -10,6 +10,7 @@
 
 const buscaJuris = require('./_busca-juris.js');
 const saudeJuris = require('./_saude-juris.js');
+const corretorJuris = require('./_corretor-juris.js');
 
 const BASE_LAMBDA = 'https://63quf5pqd4t5hgjuvi67r3juzq0mawnb.lambda-url.us-east-1.on.aws/';
 const POR_PAGINA = 20;
@@ -1811,6 +1812,22 @@ async function conferirCitacoes(corpo) {
   return { resultados, datajud_ligado: !!process.env.DATAJUD_API_KEY };
 }
 
+// Erro de digitacao: quando a pesquisa nao acha nada, ou so acha pela busca ampliada (faltou alguma palavra), e alguma
+// palavra nao existe nas ementas do banco, refaz com a palavra corrigida. Fica com a corrigida se ela achar julgados e,
+// quando a original ja tinha achado pela busca ampliada, se achar sem precisar ampliar. A tela avisa da troca.
+function foiAmpliada(r) {
+  return !!(r && (r.ampliada || (r.precedentes && r.precedentes.ampliada) || (Array.isArray(r.acordaos) && r.acordaos.some((x) => x && x.ampliada))));
+}
+async function comCorrecao(query, pesquisar) {
+  const r = await pesquisar(query);
+  if (!r || query.exata === '1' || !query.q || (r.total && !foiAmpliada(r))) return r;
+  const novo = corretorJuris.corrigir(String(query.q).trim().slice(0, MAX_TERMO));
+  if (!novo) return r;
+  const r2 = await pesquisar(Object.assign({}, query, { q: novo }));
+  if (!r2 || !r2.total || (r.total && foiAmpliada(r2))) return r;
+  return Object.assign(r2, { corrigido: { de: String(query.q).trim().slice(0, MAX_TERMO), para: novo } });
+}
+
 const handler = async (req, res) => {
   const query = req.query || {};
   const ehPeca = req.method === 'POST' && query.acao === 'peca';
@@ -1837,10 +1854,10 @@ const handler = async (req, res) => {
       return;
     }
     if (query.acao === 'opcoes') { res.status(200).json(await opcoes()); return; }
-    if (query.acao === 'contagem') { res.status(200).json(await contarTodas(query)); return; }
+    if (query.acao === 'contagem') { res.status(200).json(await comCorrecao(query, contarTodas)); return; }
     if (query.acao === 'jurimetria') { res.status(200).json(await jurimetria(query)); return; }
     if (query.acao === 'exito') { res.status(200).json(await exito().chanceDeExito(query)); return; }
-    res.status(200).json(query.base === 'acordaos' ? await buscarAcordaos(query) : await buscar(query));
+    res.status(200).json(await comCorrecao(query, query.base === 'acordaos' ? buscarAcordaos : buscar));
   } catch (e) {
     res.status(502).json({ erro: 'Não foi possível consultar a jurisprudência agora. Tente de novo.' });
   }
@@ -1868,4 +1885,4 @@ async function lerJulgado(id) {
 module.exports = handler;
 // Pesquisa sem a conferencia da sessao do painel: so para quem ja conferiu o acesso de outro jeito (api/mcp.js, pela chave).
 module.exports.pesquisa = { buscar, buscarAcordaos, contarTodas, lerJulgado, TRIBUNAIS, ESPECIES, TRIBUNAIS_ACORDAO, RESULTADOS, ORGAOS_TJAP, ORGAOS_TRT8, ORGAOS_TRF1, ORGAOS_TRPAAP, ORGAOS_ACORDAO };
-module.exports._interno = { saudeJuris, TRIBUNAL_DA_SAUDE, opcoes, conferirCitacoes, citacoesDoPedido, coberturaCnj, coberturaPrecedente, coberturaStj, periodoDaBase, aliasDatajud, jurimetria, juizValido, limparDatajud: () => tabelaDatajud.clear(), intervaloWilson, metricas, ordenarRanking, taxaAjustada, MIN_CASOS_JURIMETRIA, limparJurimetria: () => cacheJurimetria.clear(), consultar, urlDoTribunal, gruposPorBanco, buscarPeca, termosDaPeca, variantesDaTese, consultaDaTese, frequenciaDasPalavras, AREAS_PECA, resultadoPedido, RESULTADOS, contarTodas, dataValida, periodo, chaveRelator, relatoresDoTexto, relatorPedido, agruparRelatores, nomeLegivel, formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, classeCurta, linkAcordaoStj, linkPesquisaStj, linkProcessoTrt8, ementaTrt8, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };
+module.exports._interno = { saudeJuris, corretorJuris, comCorrecao, foiAmpliada, TRIBUNAL_DA_SAUDE, opcoes, conferirCitacoes, citacoesDoPedido, coberturaCnj, coberturaPrecedente, coberturaStj, periodoDaBase, aliasDatajud, jurimetria, juizValido, limparDatajud: () => tabelaDatajud.clear(), intervaloWilson, metricas, ordenarRanking, taxaAjustada, MIN_CASOS_JURIMETRIA, limparJurimetria: () => cacheJurimetria.clear(), consultar, urlDoTribunal, gruposPorBanco, buscarPeca, termosDaPeca, variantesDaTese, consultaDaTese, frequenciaDasPalavras, AREAS_PECA, resultadoPedido, RESULTADOS, contarTodas, dataValida, periodo, chaveRelator, relatoresDoTexto, relatorPedido, agruparRelatores, nomeLegivel, formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, classeCurta, linkAcordaoStj, linkPesquisaStj, linkProcessoTrt8, ementaTrt8, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };
