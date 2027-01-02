@@ -6,7 +6,7 @@ const path = require('path');
 const assert = require('assert');
 
 const fonte = fs.readFileSync(path.join(__dirname, '..', 'painel-app.js'), 'utf8').replace(/\r\n/g, '\n');
-const bloco = fonte.slice(fonte.indexOf('// SINO:inicio'), fonte.indexOf('// SINO:fim'));
+const bloco = fonte.slice(fonte.indexOf('// FUSO:inicio'), fonte.indexOf('// FUSO:fim')) + fonte.slice(fonte.indexOf('// SINO:inicio'), fonte.indexOf('// SINO:fim'));
 assert(bloco.length > 100, 'bloco do sino nao encontrado');
 
 let falhas = 0;
