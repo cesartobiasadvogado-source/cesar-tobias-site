@@ -156,12 +156,14 @@ t('acao=conferir: busca pelo numero e classifica cada citacao da peca', async ()
   const r = res();
   await handler({ method: 'POST', query: { acao: 'conferir' }, headers: { authorization: 'Bearer tok' }, body: { citacoes: C.pedidoDoServidor(lista) } }, r);
   assert.strictEqual(r.codigo, 200, JSON.stringify(r.corpo));
-  assert.ok(ch.neon.length <= 5, ch.neon.length + ' consultas');
+  assert.ok(ch.neon.length <= 8, ch.neon.length + ' consultas'); // 5 da busca + periodo das bases citadas (TJAP, STJ) e contagem da TNU
   const sit = {};
   lista.forEach((c) => { sit[c.rotulo] = C.avaliar(c, r.corpo.resultados[c.id]); });
   const de = (rot) => { const k = Object.keys(sit).find((x) => x.indexOf(rot) !== -1); return sit[k]; };
-  assert.strictEqual(de('Súmula 479').situacao, 'confirmada');
-  assert.strictEqual(de('Tema 1124').situacao, 'confirmada');
+  // so o numero bate (a peca nao transcreve a tese): nao e "Confirmada" (02/01/2027)
+  assert.strictEqual(de('Súmula 479').situacao, 'confira');
+  assert.ok(/Só o número foi conferido/.test(de('Súmula 479').motivos[0]));
+  assert.strictEqual(de('Tema 1124').situacao, 'confira');
   assert.strictEqual(de('AgInt no AREsp').situacao, 'confirmada');
   assert.deepStrictEqual(de('AgInt no AREsp').conferidos, ['classe', 'relator', 'órgão', 'data', 'ementa']);
   assert.strictEqual(de('AgInt no REsp').situacao, 'divergente');
@@ -172,6 +174,37 @@ t('acao=conferir: busca pelo numero e classifica cada citacao da peca', async ()
   assert.strictEqual(de('OJ 394').situacao, 'nao_encontrada'); // o banco tem todas as OJs
   assert.strictEqual(de('Súmula 80 da TNU').situacao, 'nao_encontrada'); // o banco tem todas as súmulas da TNU desde 28/12/2026
   assert.strictEqual(de('RR 0001234').situacao, 'fora');
+});
+
+t('cobertura lida do banco: periodo de cada base, margem no julgado mais novo e contagem da TNU', async () => {
+  const I = handler._interno;
+  // sem o banco, valem as datas fixas
+  assert.strictEqual(I.coberturaCnj('60123456720258030001', null).desde, '2025-03-10');
+  // com o banco: desde nao volta antes do inicio completo; ate = mais novo menos 15 dias
+  const bases = { acordaos_tjap: { total: 10, de: '2025-03-10', ate: '2026-12-18' }, acordaos_trt8: { total: 5, de: '2014-01-02', ate: '2026-09-17' },
+    acordaos_trf1: { total: 9, de: '2026-05-13', ate: '2026-12-24' }, acordaos_trpaap: { total: 3, de: '2002-09-04', ate: '2025-07-10' },
+    acordaos: { total: 7, de: '2025-12-01', ate: '2026-11-26' }, contagem_precedentes: { TNU: { SUM: 90, QO: 60 } } };
+  let c = I.coberturaCnj('00012345620195080001', bases);
+  assert.deepStrictEqual([c.tipo, c.desde, c.ate], ['periodo', '2014-01-02', '2026-09-02']);
+  assert.ok(/de jan\/2014 a 17\/09\/2026/.test(c.texto), c.texto);
+  c = I.coberturaCnj('10000001220264013100', bases);
+  assert.strictEqual(c.desde, '2026-07-08', 'TRF1 com dias faltando antes de jul/2026');
+  assert.ok(/Turmas Recursais PA\/AP até 10\/07\/2025/.test(c.texto), c.texto);
+  assert.deepStrictEqual([I.coberturaStj(bases).desde, I.coberturaStj(bases).ate], ['2025-12-01', '2026-11-11']);
+  assert.ok(/as 90 súmulas da TNU/.test(I.coberturaPrecedente('TNU', 'SUM', bases).texto));
+  assert.ok(/as 60 questões de ordem/.test(I.coberturaPrecedente('TNU', 'QO', bases).texto));
+  // acordao do TRT8 de nov/2026 (depois do mais novo da base): fora do banco, nao "nao encontrada"
+  const cit = { tipo: 'cnj', datas: [{ data: '2026-11-20', tipo: 'julgamento' }] };
+  assert.strictEqual(C.avaliar(cit, { encontrados: [], cobertura: I.coberturaCnj('00012345620195080001', bases) }).situacao, 'fora');
+  assert.strictEqual(C.avaliar({ tipo: 'cnj', datas: [{ data: '2026-06-20', tipo: 'julgamento' }] }, { encontrados: [], cobertura: I.coberturaCnj('00012345620195080001', bases) }).situacao, 'nao_encontrada');
+  // o servidor le o periodo das bases citadas (uma consulta por base, nao as opcoes inteiras)
+  interno.limparCache();
+  const ch = falsoBanco((q) => (/min\(data_publicacao\) AS de/.test(q.query) ? [{ n: '10', de: '2025-03-10', ate: '2026-12-18' }] : []));
+  const r = res();
+  await handler({ method: 'POST', query: { acao: 'conferir' }, headers: { authorization: 'Bearer tok' }, body: { citacoes: [{ id: 'c1', tipo: 'cnj', numero: '6012345-67.2025.8.03.0001', tribunal: 'TJAP' }] } }, r);
+  assert.strictEqual(r.codigo, 200);
+  assert.strictEqual(r.corpo.resultados.c1.cobertura.ate, '2026-12-03');
+  assert.ok(ch.neon.length <= 3, ch.neon.length + ' consultas');
 });
 
 t('questao de ordem da TNU: acha, valida e trata a revogada como divergente', () => {
@@ -265,9 +298,10 @@ t('tela: le o texto colado, manda so identificadores e mostra cada citacao com s
   assert.ok(!/responsabilidade|objetiva/.test(pedidos[0].o.body), 'texto da peca foi ao servidor');
   const html = els['juris-conferir-resultado'].innerHTML;
   assert.ok(html.indexOf('<img') === -1, 'tese nao escapada');
-  assert.ok(/Confirmada: 1/.test(html) && /Não encontrada: 1/.test(html), html);
-  assert.ok(html.indexOf('Súmula 999') < html.indexOf('Súmula 479'), 'nao encontrada deve vir antes da confirmada');
-  els['juris-conferir-resultado']._disparar('click', { target: { closest: (sel) => (sel === '.juris-conferir-filtro' ? { getAttribute: () => 'confirmada' } : null) } });
+  assert.ok(/Confira: 1/.test(html) && /Não encontrada: 1/.test(html) && !/Confirmada: 1/.test(html), html);
+  assert.ok(/Só o número foi conferido/.test(html), 'sumula citada sem a tese fica em Confira');
+  assert.ok(html.indexOf('Súmula 999') < html.indexOf('Súmula 479'), 'nao encontrada deve vir antes da confira');
+  els['juris-conferir-resultado']._disparar('click', { target: { closest: (sel) => (sel === '.juris-conferir-filtro' ? { getAttribute: () => 'confira' } : null) } });
   const filtrado = els['juris-conferir-resultado'].innerHTML; assert.ok(/Ver todas/.test(filtrado) && filtrado.split('<article').length === 2 && !/titulo">Súmula 999/.test(filtrado), filtrado);
 });
 

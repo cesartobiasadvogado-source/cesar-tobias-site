@@ -13039,6 +13039,7 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
           return '<button type="button" class="procficha-tab' + (i === 0 ? ' ativo' : '') + '" data-procficha-tab="' + a.chave + '">' + esc(a.rotulo) + '</button>';
         }).join('') +
         '<button type="button" class="procficha-tab hidden" data-conversas data-procficha-tab="conversa">Conversa</button>' +
+        (window.ExitoUI ? '<button type="button" class="procficha-tab" data-procficha-tab="jurimetria">Jurimetria</button>' : '') +
       '</div>' +
 
       '<div class="procficha-corpo">' +
@@ -13061,10 +13062,6 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
               '<div style="margin-top:14px; padding:10px 14px; border-radius:8px; background:var(--warn-soft); border:1px solid var(--warn); color:var(--warn); font-size:13px;">' +
                 '⚠️ O DataJud registra este processo com nível de sigilo ' + esc(String(p.datajud_meta.nivel_sigilo)) + ' (não é totalmente público).' +
               '</div>'
-            ) : '') +
-            (window.ExitoUI ? (
-              '<p class="procficha-painel-titulo" style="margin-top:18px;">Termômetro do Processo</p>' +
-              '<div class="ex-quadro" id="procficha-exito"></div>'
             ) : '') +
             '<p class="procficha-painel-titulo" style="margin-top:18px;">Últimas movimentações</p>' +
             '<p class="procficha-painel-sub">Movimentações do tribunal são sincronizadas automaticamente (DataJud/CNJ) quando o número do processo é reconhecido pela base pública — pode levar de algumas horas a alguns dias pra aparecer. Registre atos processuais pra completar com o histórico do escritório.</p>' +
@@ -13192,6 +13189,12 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
           '</div>' +
 
           '<div class="procficha-painel hidden" data-procficha-painel="conversa"><div id="procficha-conversa"></div></div>' +
+          (window.ExitoUI ? (
+            '<div class="procficha-painel hidden" data-procficha-painel="jurimetria">' +
+              '<p class="procficha-painel-titulo">Termômetro do Processo</p>' +
+              '<div class="ex-quadro" id="procficha-exito"></div>' +
+            '</div>'
+          ) : '') +
 
         '</div>' +
 
@@ -13228,13 +13231,18 @@ function _gastoVencimentoFatura(dataISO, fechamento, vencimento) {
     }
 
     viewFicha.innerHTML = _htmlFichaProcesso(processo);
-    // Chance de exito (exito-ui.js, so na pagina de processos): refeita a cada abertura da ficha.
-    if (window.ExitoUI) window.ExitoUI.montar(document.getElementById('procficha-exito'), processo);
     viewLista.classList.add('hidden');
     viewFicha.classList.remove('hidden');
     viewFicha.scrollIntoView({ behavior: reduzMotion() ? 'instant' : 'smooth', block: 'start' });
 
+    // Termometro (exito-ui.js, so na pagina de processos): calculado na primeira vez que a aba Jurimetria e aberta, para a
+    // calibracao guardar so as taxas que alguem viu.
+    var termometroMontado = false;
     function mostrarAba(chave) {
+      if (chave === 'jurimetria' && window.ExitoUI && !termometroMontado) {
+        termometroMontado = true;
+        window.ExitoUI.montar(document.getElementById('procficha-exito'), processo);
+      }
       document.querySelectorAll('[data-procficha-painel]').forEach(function (el) {
         el.classList.toggle('hidden', el.getAttribute('data-procficha-painel') !== chave);
       });
