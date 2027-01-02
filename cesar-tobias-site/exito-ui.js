@@ -42,6 +42,13 @@
     return null;
   }
 
+  // Lado do cliente: o que o escritorio marcou na ficha vale; sem marcacao, compara o nome com as partes da sentenca.
+  function ladoEfetivo(d, processo) {
+    if (processo.polo_cliente === 'autor') return 'ativo';
+    if (processo.polo_cliente === 'reu') return 'passivo';
+    return d && d.sentenca ? ladoDoCliente(processo.cliente_nome, d.sentenca.partes) : null;
+  }
+
   function faixa(ic) { return ic ? ' <span class="ex-ic" title="Margem de 95%: quanto o número pode variar só pelo tamanho da amostra">(' + ic[0] + ' a ' + ic[1] + '%)</span>' : ''; }
   function cartao(rotulo, pct, ic, sub, destaque) {
     return '<div class="ex-card' + (destaque ? ' ex-card-destaque' : '') + '">' +
@@ -108,14 +115,18 @@
     if (!x || x.pct == null) return '';
     return 'procedente total ' + x.pct_total + '% · parcial ' + x.pct_parcial + '% · improcedente ' + x.pct_improcedente + '%';
   }
-  function cartaoProcedencia(rotulo, x, destaque) {
+  function cartaoProcedencia(rotulo, x, destaque, lado) {
     if (!x) return '';
+    // Cliente reu: o numero grande e o favoravel a ele (improcedencia), com a margem espelhada.
+    var reu = lado === 'passivo' && x.pct != null;
+    var numero = reu ? x.pct_improcedente : x.pct;
+    var ic = reu && x.ic ? [100 - x.ic[1], 100 - x.ic[0]] : x.ic;
     var sub = x.pct == null
       ? 'Só ' + fmtNumero(x.merito) + ' sentença(s) de mérito: poucos casos, sem taxa.'
-      : 'em ' + fmtNumero(x.merito) + ' sentenças de mérito' + faixa(x.ic) + '<br>' + detalheSentenca(x);
-    return cartao(rotulo, x.pct, x.ic, sub, destaque);
+      : (reu ? '<strong>Improcedência</strong> (favorável ao seu cliente) em ' : 'em ') + fmtNumero(x.merito) + ' sentenças de mérito' + faixa(ic) + '<br>' + detalheSentenca(x);
+    return cartao(rotulo, numero, ic, sub, destaque);
   }
-  function quadroPrimeiroGrau(d) {
+  function quadroPrimeiroGrau(d, lado) {
     var pg = d.primeiro_grau;
     var tema = pg.tema;
     var temaVara = tema && tema.vara && tema.vara.pct != null;
@@ -123,10 +134,10 @@
     var html = '<p class="ex-texto">O processo ainda não tem sentença no banco. ';
     if (tema && (temaVara || temaTribunal)) {
       // Com tema e amostra suficiente, o destaque e o recorte do tema; o geral vai como contexto, sem destaque.
-      html += 'Procedência <strong>do autor</strong> em casos de <strong>' + esc(tema.nome) + '</strong> (' + esc(pg.periodo) + ', fase de conhecimento):</p>' +
+      html += (lado === 'passivo' ? 'Improcedência (seu cliente é o réu)' : 'Procedência <strong>do autor</strong>') + ' em casos de <strong>' + esc(tema.nome) + '</strong> (' + esc(pg.periodo) + ', fase de conhecimento):</p>' +
         '<div class="ex-cards">' +
-        cartaoProcedencia('Nesta vara, neste tema', tema.vara, !!temaVara) +
-        cartaoProcedencia('No ' + d.tribunal + ', neste tema', tema.tribunal, !temaVara && !!temaTribunal) +
+        cartaoProcedencia('Nesta vara, neste tema', tema.vara, !!temaVara, lado) +
+        cartaoProcedencia('No ' + d.tribunal + ', neste tema', tema.tribunal, !temaVara && !!temaTribunal, lado) +
         '</div>' +
         '<p class="ex-nota">Contexto geral da vara (todos os temas, sem cara de chance deste caso): ' +
         (pg.vara && pg.vara.pct != null ? 'procedência do autor de ' + pg.vara.pct + '% em ' + fmtNumero(pg.vara.merito) + ' sentenças de mérito nesta vara; ' : '') +
@@ -136,12 +147,14 @@
       html += 'Sem recorte pelo tema deste caso' + (tema ? ' (' + esc(tema.nome) + ': poucos casos na base)' : '') +
         ', o que dá para mostrar é só o contexto geral — não é a chance deste processo:</p>' +
         '<div class="ex-cards">' +
-        cartaoProcedencia('Procedência do autor nesta vara (todos os temas)', pg.vara, false) +
-        cartaoProcedencia('Procedência do autor no ' + d.tribunal + ' (todos os temas)', pg.tribunal, false) +
+        cartaoProcedencia((lado === 'passivo' ? 'Nesta vara' : 'Procedência do autor nesta vara') + ' (todos os temas)', pg.vara, false, lado) +
+        cartaoProcedencia((lado === 'passivo' ? 'No ' : 'Procedência do autor no ') + d.tribunal + ' (todos os temas)', pg.tribunal, false, lado) +
         '</div>';
     }
-    html += '<p class="ex-nota">Procedência é taxa do autor: se o seu cliente é o réu, leia ao contrário ' +
-      '(improcedência é o resultado favorável a ele; parcial concede parte do pedido). ' +
+    html += '<p class="ex-nota">' + (lado === 'passivo'
+        ? 'Número grande: sentenças em que o autor perdeu tudo. A parcial, que concede parte do pedido, não entra nele. '
+        : lado === 'ativo' ? 'Seu cliente é o autor: a procedência inclui a parcial, que concede só parte do pedido. '
+          : 'Procedência é taxa do autor: se o seu cliente é o réu, leia ao contrário (improcedência é o resultado favorável a ele; parcial concede parte do pedido). ') +
       'O banco de sentenças começa em jan/2026: sentença anterior a isso não aparece aqui.' +
       (pg.cnj && pg.cnj.corrigidas ? ' ' + fmtNumero(pg.cnj.corrigidas) + ' sentença(s) tiveram o resultado corrigido pelo julgamento registrado no CNJ.' : '') +
       '</p>';
@@ -177,7 +190,7 @@
         : 'Preencha o número completo do processo (formato CNJ) para o Termômetro do Processo calcular a chance.') + '</p>';
     }
     d._orgao = processo.orgao_julgador || '';
-    var lado = d.sentenca ? ladoDoCliente(processo.cliente_nome, d.sentenca.partes) : null;
+    var lado = ladoEfetivo(d, processo);
     var corpo = '';
     if (d.sentenca) corpo += quadroSentenca(d, lado);
     if (d.fase === 'acordao') corpo += quadroAcordao(d, lado);
@@ -186,26 +199,105 @@
         : '<p class="ex-nota">' + (d.sem_temas
           ? 'Não achei na sentença um dos temas que o quadro conhece, então não há taxa para o recurso.'
           : 'A sentença não traz procedência nem improcedência no texto (ou é parcial sem lado claro): sem taxa para o recurso.') + '</p>';
-    } else if (d.fase === 'antes_sentenca') corpo += quadroPrimeiroGrau(d);
+    } else if (d.fase === 'antes_sentenca') corpo += quadroPrimeiroGrau(d, lado);
     return corpo +
       '<p class="ex-nota">Taxa histórica de casos parecidos no banco de jurisprudência da VERO, não previsão deste processo. Uso interno. ' +
       'O resultado de cada julgado é lido no texto (estimativa) e o banco do 2º grau só tem acórdãos com ementa. ' +
       'O resultado fica guardado por até 12 horas: sentença ou acórdão novos podem demorar até 12h para mudar o quadro.</p>';
   }
 
+  // ---------- Lado do cliente e registro da taxa mostrada (calibracao, aba Jurimetria) ----------
+  function apiPost(acao, corpo) {
+    return comSessao(function () {
+      return fetch('/api/painel?acao=' + acao, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token() }, body: JSON.stringify(corpo) });
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (!r.ok) throw new Error((d && d.erro) || ('Erro ' + r.status));
+        return d;
+      });
+    });
+  }
+
+  var RESULTADOS_SENTENCA = { procedente: 1, parcialmente_procedente: 1, improcedente: 1 };
+  var RESULTADOS_ACORDAO = { provido: 1, parcialmente_provido: 1, nao_provido: 1, nao_conhecido: 1 };
+
+  // O que mandar para a calibracao, ou null. So numero interno do processo, fase, recorte, tema e taxas: nunca nome nem CNJ.
+  // Antes da sentenca a taxa guardada e SEMPRE a procedencia do autor (e o que o servidor confere com o desfecho), e so
+  // quando ha numero em destaque (tema com amostra). Na fase de sentenca e a de sentenca mantida sem corte.
+  function registroDe(d, processo) {
+    if (!d || !d.suportado || !processo || !processo.id) return null;
+    var reg = { processo_id: processo.id, fase: d.fase, versao_calculo: 'exito-v1' };
+    var lado = ladoEfetivo(d, processo);
+    if (lado) reg.polo_cliente = lado === 'ativo' ? 'autor' : 'reu';
+    if (d.sentenca && RESULTADOS_SENTENCA[d.sentenca.resultado]) reg.desfecho_sentenca = d.sentenca.resultado;
+    if (d.acordao && RESULTADOS_ACORDAO[d.acordao.resultado]) reg.desfecho_acordao = d.acordao.resultado;
+    if (d.fase === 'antes_sentenca') {
+      var tema = d.primeiro_grau && d.primeiro_grau.tema;
+      var recorte = tema && tema.vara && tema.vara.pct != null ? 'vara' : tema && tema.tribunal && tema.tribunal.pct != null ? 'tribunal' : null;
+      if (!recorte) return null;
+      var x = tema[recorte];
+      reg.recorte = recorte; reg.tema = tema.nome; reg.n = x.merito; reg.taxa_prevista = x.pct;
+      reg.taxa_total = x.pct_total; reg.taxa_parcial = x.pct_parcial; reg.taxa_improcedente = x.pct_improcedente;
+      return reg;
+    }
+    if (d.fase === 'sentenca') {
+      var pr = d.segundo_grau && d.segundo_grau.temas && d.segundo_grau.temas[0];
+      if (pr && pr.pct_mantida != null) {
+        reg.recorte = 'recurso'; reg.tema = pr.nome; reg.n = pr.n; reg.taxa_prevista = pr.pct_mantida; reg.taxa_parcial = pr.pct_parcial;
+      }
+      return reg.taxa_prevista != null || reg.desfecho_sentenca ? reg : null;
+    }
+    return d.fase === 'acordao' && (reg.desfecho_acordao || reg.desfecho_sentenca) ? reg : null;
+  }
+
+  function htmlPolo(processo) {
+    var atual = processo.polo_cliente || '';
+    function op(v, t) { return '<option value="' + v + '"' + (atual === v ? ' selected' : '') + '>' + t + '</option>'; }
+    return '<div class="ex-polo"><label class="ex-polo-rotulo">Seu cliente é' +
+      '<select class="ex-polo-sel">' + op('', 'Não informado') + op('autor', 'Autor (quem pede)') + op('reu', 'Réu (quem se defende)') + '</select></label>' +
+      '<span class="ex-polo-msg" aria-live="polite"></span></div>';
+  }
+
   function montar(el, processo) {
     if (!el || !processo) return;
-    if (!processo.numero_cnj) { el.innerHTML = montarQuadro(null, processo); return; }
-    el.innerHTML = '<p class="ex-vazio">Calculando a partir do banco de jurisprudência…</p>';
+    el.innerHTML = (processo.id ? htmlPolo(processo) : '') + '<div class="ex-corpo"></div>';
+    var corpo = el.querySelector('.ex-corpo');
+    var dados = null;
+    var sel = processo.id ? el.querySelector('.ex-polo-sel') : null;
+    if (sel) {
+      var msg = el.querySelector('.ex-polo-msg');
+      sel.addEventListener('change', function () {
+        var novo = sel.value;
+        var antes = processo.polo_cliente || '';
+        sel.disabled = true;
+        msg.textContent = 'Salvando…';
+        apiPost('processo_manual_polo_atualizar', { id: processo.id, polo_cliente: novo })
+          .then(function () {
+            processo.polo_cliente = novo || null;
+            msg.textContent = 'Salvo.';
+            if (dados) corpo.innerHTML = montarQuadro(dados, processo);
+          })
+          .catch(function () { sel.value = antes; msg.textContent = 'Não foi possível salvar agora.'; })
+          .then(function () { sel.disabled = false; });
+      });
+    }
+    if (!processo.numero_cnj) { corpo.innerHTML = montarQuadro(null, processo); return; }
+    corpo.innerHTML = '<p class="ex-vazio">Calculando a partir do banco de jurisprudência…</p>';
     var assunto = ((processo.datajud_meta && processo.datajud_meta.assuntos) || []).join('; ') +
       (processo.classe_processual ? '; ' + processo.classe_processual : '') +
       (processo.area_direito ? '; ' + processo.area_direito : '');
     apiGet({ acao: 'exito', numero: processo.numero_cnj, orgao: processo.orgao_julgador || '', assunto: assunto })
-      .then(function (d) { el.innerHTML = montarQuadro(d, processo); })
+      .then(function (d) {
+        dados = d;
+        corpo.innerHTML = montarQuadro(d, processo);
+        // Registro em segundo plano: falhar aqui nao muda nada na tela.
+        var reg = registroDe(d, processo);
+        if (reg) apiPost('termometro_registrar', reg).catch(function () {});
+      })
       .catch(function (e) {
-        el.innerHTML = '<p class="ex-vazio">' + (e && e.status === 503 ? 'A pesquisa de jurisprudência ainda não foi ligada.' : 'Não foi possível calcular agora. Abra a ficha de novo em alguns minutos.') + '</p>';
+        corpo.innerHTML = '<p class="ex-vazio">' + (e && e.status === 503 ? 'A pesquisa de jurisprudência ainda não foi ligada.' : 'Não foi possível calcular agora. Abra a ficha de novo em alguns minutos.') + '</p>';
       });
   }
 
-  window.ExitoUI = { montar: montar, _interno: { ladoDoCliente: ladoDoCliente, montarQuadro: montarQuadro } };
+  window.ExitoUI = { montar: montar, _interno: { ladoDoCliente: ladoDoCliente, montarQuadro: montarQuadro, registroDe: registroDe } };
 })();

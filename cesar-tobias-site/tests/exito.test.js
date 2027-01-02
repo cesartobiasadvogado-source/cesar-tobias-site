@@ -312,6 +312,22 @@ const SENTENCA = 'PODER JUDICIÁRIO JUSTIÇA DO TRABALHO 8ª VARA DO TRABALHO DE
   assert.ok(!html.includes('ex-card-destaque'), 'sem tema, nenhum numero em destaque');
   assert.ok(html.includes('improcedência é o resultado favorável'));
 
+  // Lado do cliente marcado na ficha: vale sobre o nome, destaca a improcedencia para o reu; a calibracao guarda sempre a do autor.
+  const fichaAntes = { suportado: true, fase: 'antes_sentenca', tribunal: 'TJAP', area: 'civel', min_casos: 20, primeiro_grau: { periodo: 'desde jan/2026',
+    tema: { nome: 'Negativação', vara: { pct: 70, ic: [60, 78], merito: 100, pct_total: 50, pct_parcial: 20, pct_improcedente: 30 }, tribunal: { pct: 65, merito: 300, pct_improcedente: 35 } },
+    vara: { pct: 60, merito: 200, pct_improcedente: 40 }, tribunal: { pct: 55, merito: 900, pct_improcedente: 45 } } };
+  const ficha = { id: 7, cliente_nome: 'Quem For', numero_cnj: '6000011-00.2026.8.03.0001', polo_cliente: 'reu' };
+  html = ui.montarQuadro(JSON.parse(JSON.stringify(fichaAntes)), ficha);
+  assert.ok(html.includes('<div class="ex-numero">30%</div>') && html.includes('(22 a 40%)') && html.includes('seu cliente é o réu'));
+  let reg = ui.registroDe(fichaAntes, ficha);
+  assert.deepStrictEqual([reg.processo_id, reg.fase, reg.recorte, reg.taxa_prevista, reg.polo_cliente, reg.n], [7, 'antes_sentenca', 'vara', 70, 'reu', 100]);
+  assert.ok(!JSON.stringify(reg).includes('Quem For') && !JSON.stringify(reg).includes('6000011'), 'sem nome nem numero do processo');
+  assert.strictEqual(ui.registroDe({ suportado: true, fase: 'antes_sentenca', primeiro_grau: { tema: null } }, ficha), null);
+  reg = ui.registroDe({ suportado: true, fase: 'acordao', sentenca: { resultado: 'procedente' }, acordao: { resultado: 'nao_provido' } }, ficha);
+  assert.deepStrictEqual([reg.desfecho_sentenca, reg.desfecho_acordao, reg.taxa_prevista], ['procedente', 'nao_provido', undefined]);
+  const proxy = fs.readFileSync(path.join(dir, 'api', 'painel.js'), 'utf8');
+  ['processo_manual_polo_atualizar', 'termometro_registrar', 'termometro_calibracao'].forEach((a) => assert.ok(proxy.includes("acao === '" + a + "'"), a));
+
   // A ficha tem o lugar do quadro e chama o montar; a pagina de processos carrega o script e o css.
   const app = fs.readFileSync(path.join(dir, 'painel-app.js'), 'utf8');
   assert.ok(app.includes('id="procficha-exito"'));
