@@ -475,9 +475,19 @@ function nomeOrgao(o) {
 }
 
 // Pagina do STJ com os acordaos do processo (pesquisa oficial pelo numero de registro; conferido em 06/12/2026).
-function linkAcordaoStj(registro) {
+// STJ: com o numero de registro (12 digitos) e a data de publicacao no DJe, o proprio SCON abre a integra do acordao
+// (GetInteiroTeorDoAcordao, o link "Inteiro teor" da pesquisa do STJ; conferido em 02/01/2027). Sem a data, fica a
+// pesquisa pelo registro. Algumas classes (ex.: proposta de revisao) o STJ nao publica como acordao: por isso o cartao
+// tambem leva o link da pesquisa.
+function linkPesquisaStj(registro) {
   const r = String(registro || '').replace(/\D/g, '');
   return r ? 'https://scon.stj.jus.br/SCON/pesquisar.jsp?b=ACOR&livre=' + r + '&O=JT' : null;
+}
+function linkAcordaoStj(registro, dataPublicacao) {
+  const r = String(registro || '').replace(/\D/g, '');
+  const d = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dataPublicacao || ''));
+  if (/^\d{12}$/.test(r) && d) return 'https://scon.stj.jus.br/SCON/GetInteiroTeorDoAcordao?num_registro=' + r + '&dt_publicacao=' + d[3] + '/' + d[2] + '/' + d[1];
+  return linkPesquisaStj(r);
 }
 
 // "6000001-00.2026.8.03.0001" (com ou sem pontuacao): numero unico do CNJ, como o TJAP grava.
@@ -512,6 +522,8 @@ function montarAcordao(a) {
   const sentenca = ehSentenca(a.tribunal);
   const trpaap = a.tribunal === 'TRPAAP';
   const teor = tjap || tnu || trf1 || sentenca;
+  const stj = a.tribunal === 'STJ';
+  const stjTeor = stj && /GetInteiroTeorDoAcordao/.test(linkAcordaoStj(a.numero_registro, a.data_publicacao) || '');
   const ementa = textoPuro(a.ementa);
   return {
     id: a.tribunal + ':' + a.id_fonte,
@@ -528,8 +540,9 @@ function montarAcordao(a) {
     tese: semConteudo(textoPuro(a.tese_juridica)),
     tema: a.tema || null,
     informacoes_complementares: textoPuro(a.informacoes_complementares),
-    link: trpaap ? linkAcordaoCjf(a.id_fonte) : teor ? linkSeguro(a.url_inteiro_teor) : trt8 ? linkProcessoTrt8(a.numero_processo) : linkAcordaoStj(a.numero_registro),
-    link_nome: trpaap ? 'Abrir inteiro teor no CJF' : sentenca ? 'Abrir a sentença' : teor ? 'Abrir inteiro teor' : trt8 ? 'Abrir o processo no PJe do TRT8' : 'Abrir no STJ',
+    link: trpaap ? linkAcordaoCjf(a.id_fonte) : teor ? linkSeguro(a.url_inteiro_teor) : trt8 ? linkProcessoTrt8(a.numero_processo) : linkAcordaoStj(a.numero_registro, a.data_publicacao),
+    link_nome: trpaap ? 'Abrir inteiro teor no CJF' : sentenca ? 'Abrir a sentença' : teor ? 'Abrir inteiro teor' : trt8 ? 'Abrir o processo no PJe do TRT8' : stjTeor ? 'Abrir inteiro teor no STJ' : 'Abrir no STJ',
+    link_pesquisa: stj && stjTeor ? linkPesquisaStj(a.numero_registro) : null,
     fonte_data: tjap || trf1 || sentenca ? 'DJEN' : null,
     sentenca,
     // Na pesquisa do TRT8 a data e a da assinatura do acordao (a tela deles chama assim).
@@ -1855,4 +1868,4 @@ async function lerJulgado(id) {
 module.exports = handler;
 // Pesquisa sem a conferencia da sessao do painel: so para quem ja conferiu o acesso de outro jeito (api/mcp.js, pela chave).
 module.exports.pesquisa = { buscar, buscarAcordaos, contarTodas, lerJulgado, TRIBUNAIS, ESPECIES, TRIBUNAIS_ACORDAO, RESULTADOS, ORGAOS_TJAP, ORGAOS_TRT8, ORGAOS_TRF1, ORGAOS_TRPAAP, ORGAOS_ACORDAO };
-module.exports._interno = { saudeJuris, TRIBUNAL_DA_SAUDE, opcoes, conferirCitacoes, citacoesDoPedido, coberturaCnj, coberturaPrecedente, coberturaStj, periodoDaBase, aliasDatajud, jurimetria, juizValido, limparDatajud: () => tabelaDatajud.clear(), intervaloWilson, metricas, ordenarRanking, taxaAjustada, MIN_CASOS_JURIMETRIA, limparJurimetria: () => cacheJurimetria.clear(), consultar, urlDoTribunal, gruposPorBanco, buscarPeca, termosDaPeca, variantesDaTese, consultaDaTese, frequenciaDasPalavras, AREAS_PECA, resultadoPedido, RESULTADOS, contarTodas, dataValida, periodo, chaveRelator, relatoresDoTexto, relatorPedido, agruparRelatores, nomeLegivel, formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, classeCurta, linkAcordaoStj, linkProcessoTrt8, ementaTrt8, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };
+module.exports._interno = { saudeJuris, TRIBUNAL_DA_SAUDE, opcoes, conferirCitacoes, citacoesDoPedido, coberturaCnj, coberturaPrecedente, coberturaStj, periodoDaBase, aliasDatajud, jurimetria, juizValido, limparDatajud: () => tabelaDatajud.clear(), intervaloWilson, metricas, ordenarRanking, taxaAjustada, MIN_CASOS_JURIMETRIA, limparJurimetria: () => cacheJurimetria.clear(), consultar, urlDoTribunal, gruposPorBanco, buscarPeca, termosDaPeca, variantesDaTese, consultaDaTese, frequenciaDasPalavras, AREAS_PECA, resultadoPedido, RESULTADOS, contarTodas, dataValida, periodo, chaveRelator, relatoresDoTexto, relatorPedido, agruparRelatores, nomeLegivel, formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, classeCurta, linkAcordaoStj, linkPesquisaStj, linkProcessoTrt8, ementaTrt8, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };

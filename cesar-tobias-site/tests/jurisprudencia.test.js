@@ -235,7 +235,15 @@ t('acordaos: SQL fixo na tabela acordao, termo como parametro, mais recentes pri
   assert.strictEqual(r.corpo.base, 'acordaos');
   assert.strictEqual(a.ementa, 'CONSUMIDOR. EMPRÉSTIMO CONSIGNADO.');
   assert.strictEqual(a.orgao_julgador, 'Terceira Turma');
-  assert.strictEqual(a.link, 'https://scon.stj.jus.br/SCON/pesquisar.jsp?b=ACOR&livre=202302959651&O=JT');
+  // inteiro teor pelo registro e pela data do DJe (02/01/2027); a pesquisa pelo registro fica como segundo link
+  assert.strictEqual(a.link, 'https://scon.stj.jus.br/SCON/GetInteiroTeorDoAcordao?num_registro=202302959651&dt_publicacao=01/10/2026');
+  assert.strictEqual(a.link_nome, 'Abrir inteiro teor no STJ');
+  assert.strictEqual(a.link_pesquisa, 'https://scon.stj.jus.br/SCON/pesquisar.jsp?b=ACOR&livre=202302959651&O=JT');
+  // sem a data de publicacao: so a pesquisa, com o nome antigo
+  const semData = interno.montarAcordao({ tribunal: 'STJ', id_fonte: '1', numero_registro: '202302959651', data_publicacao: null, ementa: 'x' });
+  assert.strictEqual(semData.link, 'https://scon.stj.jus.br/SCON/pesquisar.jsp?b=ACOR&livre=202302959651&O=JT');
+  assert.strictEqual(semData.link_nome, 'Abrir no STJ');
+  assert.strictEqual(semData.link_pesquisa, null);
 });
 
 t('acordaos: orgao fora da lista e ignorado; numero de processo e Tema pesquisam pelo campo certo', async () => {
