@@ -9,6 +9,7 @@
 // https://api.<regiao>/sql com o cabecalho Neon-Connection-String), sem dependencia nova no projeto.
 
 const buscaJuris = require('./_busca-juris.js');
+const saudeJuris = require('./_saude-juris.js');
 
 const BASE_LAMBDA = 'https://63quf5pqd4t5hgjuvi67r3juzq0mawnb.lambda-url.us-east-1.on.aws/';
 const POR_PAGINA = 20;
@@ -793,7 +794,7 @@ async function opcoesAcordaos() {
     if (l.ate && (!ate || l.ate > ate)) ate = l.ate;
   });
   return {
-    total,
+    total, de, ate,
     ultima_coleta: linhas.length ? linhas[0].ultima_coleta : null,
     orgaos: ORGAOS_ACORDAO.filter((o) => porOrgao[o]).map((o) => ({ codigo: o, nome: nomeOrgao(o), area: AREA_ORGAO[o], total: porOrgao[o] })),
   };
@@ -988,6 +989,9 @@ async function opcoesAcordaosTrpaap() {
 }
 
 let opcoesEmCache = null;
+// Chave das opcoes -> tribunal (para achar o banco de cada base); precedentes ficam no banco principal.
+const TRIBUNAL_DA_SAUDE = { precedentes: '', acordaos: 'STJ', acordaos_tjap: 'TJAP', acordaos_tnu: 'TNU', acordaos_trt8: 'TRT8', acordaos_trf1: 'TRF1',
+  sentencas_tjap: 'TJAPS', sentencas_trt8: 'TRT8S', sentencas_trf1: 'TRF1S' };
 async function opcoesAcordaosTnu() {
   const linhas = await consultar(
     "SELECT count(*) AS n, min(data_julgamento) AS de, max(data_julgamento) AS ate, " +
@@ -1054,6 +1058,8 @@ async function opcoes() {
       if (base) base.resultados = r[t] || [];
     });
   } catch (e) { /* sem a contagem, a tela mostra o filtro sem os numeros */ }
+  // Aviso de base parada: coleta que falhou, travou ou nao roda, julgado mais novo velho demais, banco quase cheio.
+  try { await saudeJuris.preencher(dados, consultar, (k) => urlDoTribunal(TRIBUNAL_DA_SAUDE[k])); } catch (e) { /* sem aviso */ }
   opcoesEmCache = { dados, validade: Date.now() + 60 * 60 * 1000 };
   return dados;
 }
@@ -1763,4 +1769,4 @@ async function lerJulgado(id) {
 module.exports = handler;
 // Pesquisa sem a conferencia da sessao do painel: so para quem ja conferiu o acesso de outro jeito (api/mcp.js, pela chave).
 module.exports.pesquisa = { buscar, buscarAcordaos, contarTodas, lerJulgado, TRIBUNAIS, ESPECIES, TRIBUNAIS_ACORDAO, RESULTADOS, ORGAOS_TJAP, ORGAOS_TRT8, ORGAOS_TRF1, ORGAOS_TRPAAP, ORGAOS_ACORDAO };
-module.exports._interno = { conferirCitacoes, citacoesDoPedido, coberturaCnj, coberturaPrecedente, aliasDatajud, jurimetria, juizValido, limparDatajud: () => tabelaDatajud.clear(), intervaloWilson, metricas, ordenarRanking, taxaAjustada, MIN_CASOS_JURIMETRIA, limparJurimetria: () => cacheJurimetria.clear(), consultar, urlDoTribunal, gruposPorBanco, buscarPeca, termosDaPeca, variantesDaTese, consultaDaTese, frequenciaDasPalavras, AREAS_PECA, resultadoPedido, RESULTADOS, contarTodas, dataValida, periodo, chaveRelator, relatoresDoTexto, relatorPedido, agruparRelatores, nomeLegivel, formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, classeCurta, linkAcordaoStj, linkProcessoTrt8, ementaTrt8, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };
+module.exports._interno = { saudeJuris, TRIBUNAL_DA_SAUDE, opcoes, conferirCitacoes, citacoesDoPedido, coberturaCnj, coberturaPrecedente, aliasDatajud, jurimetria, juizValido, limparDatajud: () => tabelaDatajud.clear(), intervaloWilson, metricas, ordenarRanking, taxaAjustada, MIN_CASOS_JURIMETRIA, limparJurimetria: () => cacheJurimetria.clear(), consultar, urlDoTribunal, gruposPorBanco, buscarPeca, termosDaPeca, variantesDaTese, consultaDaTese, frequenciaDasPalavras, AREAS_PECA, resultadoPedido, RESULTADOS, contarTodas, dataValida, periodo, chaveRelator, relatoresDoTexto, relatorPedido, agruparRelatores, nomeLegivel, formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, classeCurta, linkAcordaoStj, linkProcessoTrt8, ementaTrt8, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };

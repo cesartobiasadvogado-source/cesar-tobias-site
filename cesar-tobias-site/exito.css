@@ -1,5 +1,11 @@
 /* Quadro "Chance de êxito" da ficha do processo (exito-ui.js). Mesmas variaveis de cor do painel (claro e escuro). */
 .ex-quadro { margin-top: 6px; }
+.ex-polo { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; margin: 0 0 12px; }
+.ex-polo-rotulo { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 600; color: var(--ink-soft); }
+.ex-polo-sel { font: inherit; font-size: 14px; font-weight: 400; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); }
+.ex-polo-msg { font-size: 12.5px; color: var(--ink-faint); padding-bottom: 9px; }
+@media (max-width: 1024px) { .ex-polo-sel { min-height: 44px; } .ex-detalhe summary { min-height: 44px; display: flex; align-items: center; } }
+@media (max-width: 640px) { .ex-polo-rotulo { flex: 1 1 100%; } .ex-polo-sel { width: 100%; font-size: 16px; } }
 .ex-texto { margin: 0 0 10px; font-size: 13.5px; line-height: 1.55; color: var(--ink); }
 .ex-nota { margin: 10px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-faint); }
 .ex-vazio { margin: 0; font-size: 13px; color: var(--ink-faint); }
