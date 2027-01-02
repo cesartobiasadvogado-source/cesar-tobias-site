@@ -1,6 +1,6 @@
 // Roda com: node tests/calculos-modelo-ir.test.js
 // Modelo "Restituicao de IR - isencao por doenca grave" da aba Calculos: vazio nao da erro, nao traz dado de cliente,
-// e preenchido com os valores de um caso real reproduz os totais da planilha original do escritorio (R$ 25.292,12 -> 28.084,37).
+// e preenchido com valores ficticios da os totais conferidos a parte (R$ 20.453,60 -> 22.711,68).
 const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
@@ -37,25 +37,33 @@ t('modelo vazio: nenhuma celula mostra erro', () => {
 
 t('nenhum dado de cliente dentro do modelo', () => {
   const fonte = fs.readFileSync(path.join(__dirname, '..', 'calculos-modelos.js'), 'utf8');
-  for (const proibido of [/Otni/i, /Marizete/i, /SIAPE/i, /016\.942/, /1018519/, /DECIPEX/i]) assert(!proibido.test(fonte), 'achou ' + proibido);
+  const proibidos = {
+    CPF: /\d{3}\.\d{3}\.\d{3}-\d{2}/,
+    CNPJ: /\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/,
+    'numero de processo': /\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}/,
+    'documento sem pontuacao': /(?<!\d)(?:\d{11}|\d{14}|\d{20})(?!\d)/,
+    'e-mail': /[\w.+-]+@[\w-]+\.\w+/,
+    'matricula funcional': /SIAPE/i,
+  };
+  for (const tipo of Object.keys(proibidos)) assert(!proibidos[tipo].test(fonte), 'achou ' + tipo);
 });
 
-t('preenchido com um caso real reproduz os totais da planilha original', () => {
+t('preenchido com valores ficticios da os totais esperados', () => {
   const p = MOD.criar('ir-doenca-grave');
   const mem = p.abas[3], ind = p.abas[2], hon = p.abas[4];
   ind.celulas.B8 = '1,1104';
-  const ir = [1905.16, 1905.16, 1905.16, 1905.16, 3858.23, 1944.36, 1693.68, 1693.68, 1693.68, 1693.68, 3394.57, 1699.6];
+  const ir = [1500.25, 1500.25, 1500.25, 1500.25, 3000.40, 1600.30, 1400.20, 1400.20, 1400.20, 1400.20, 2800.50, 1450.60];
   ir.forEach((v, i) => { mem.celulas['E' + (5 + i)] = String(v).replace('.', ','); });
   hon.celulas.B7 = '20%';
   const k = M.criarCalculo(p);
-  perto(k.valor('Memória Mensal', 'E30'), 25292.12);
-  perto(k.valor('Memória Mensal', 'G30'), 28084.370048);
-  perto(k.valor('Honorários', 'B8'), 5616.8740096);
-  perto(k.valor('Honorários', 'B9'), 22467.4960384);
-  assert.strictEqual(k.exibir('Memória Mensal', 'G30'), 'R$ 28.084,37');
-  assert.strictEqual(k.exibir('Resumo', 'B3'), 'R$ 25.292,12');
+  perto(k.valor('Memória Mensal', 'E30'), 20453.60);
+  perto(k.valor('Memória Mensal', 'G30'), 22711.67744);
+  perto(k.valor('Honorários', 'B8'), 4542.335488);
+  perto(k.valor('Honorários', 'B9'), 18169.341952);
+  assert.strictEqual(k.exibir('Memória Mensal', 'G30'), 'R$ 22.711,68');
+  assert.strictEqual(k.exibir('Resumo', 'B3'), 'R$ 20.453,60');
   assert.strictEqual(k.exibir('Resumo', 'B4'), '1,110400');
-  assert.strictEqual(k.exibir('Resumo', 'B8'), 'R$ 22.467,50');
+  assert.strictEqual(k.exibir('Resumo', 'B8'), 'R$ 18.169,34');
   assert.strictEqual(k.exibir('Memória Mensal', 'A16'), '12', 'numeracao sequencial');
   assert.strictEqual(k.exibir('Memória Mensal', 'A17'), '', 'linha vazia fica em branco');
 });

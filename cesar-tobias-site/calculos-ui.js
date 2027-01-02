@@ -115,7 +115,7 @@
     raiz.innerHTML =
       '<div class="panel calc">' +
         '<div class="calc-topo">' +
-          '<input type="text" class="calc-nome" id="calc-nome" maxlength="120" aria-label="Nome do cálculo" placeholder="Nome do cálculo (ex.: Otni — IR doença grave)">' +
+          '<input type="text" class="calc-nome" id="calc-nome" maxlength="120" aria-label="Nome do cálculo" placeholder="Nome do cálculo (ex.: Restituição de IR — nome do cliente)">' +
           '<div class="calc-topo-botoes">' +
             '<button type="button" class="btn-secundario" id="calc-btn-desfazer" title="Desfazer (Ctrl+Z)">↶ Desfazer</button>' +
             '<button type="button" class="btn-secundario" id="calc-btn-refazer" title="Refazer (Ctrl+Y)">↷ Refazer</button>' +

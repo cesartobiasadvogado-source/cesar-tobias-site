@@ -13,7 +13,7 @@ const resolver = new Function(fonte.slice(ini, fim) + '; return _resolverCliente
 let falhas = 0;
 function t(nome, fn) { try { fn(); console.log('ok  ' + nome); } catch (e) { falhas++; console.log('FALHA ' + nome + ': ' + e.message); } }
 
-const lista = ['Gustavo Gabriel de Souza Neves', 'José da Conceição', 'Ana Paula'];
+const lista = ['Cliente Exemplo da Silva', 'José da Conceição', 'Ana Paula'];
 
 t('nome digitado que não existe no cadastro vale como está (contrato sem cadastro)', () => {
   assert.deepStrictEqual(resolver('Fulano Amigo', lista), { nome: 'Fulano Amigo', cadastrado: false });

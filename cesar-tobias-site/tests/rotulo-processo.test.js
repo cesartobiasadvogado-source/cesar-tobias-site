@@ -12,7 +12,7 @@ const rotulo = new Function(fonte.slice(ini, fim) + '; return _rotuloProcessoPar
 let falhas = 0;
 function t(nome, fn) { try { fn(); console.log('ok  ' + nome); } catch (e) { falhas++; console.log('FALHA ' + nome + ': ' + e.message); } }
 
-t('numero e cliente juntos', () => assert.strictEqual(rotulo({ numero_cnj: '6016743-14.2026.8.03.0001', cliente_nome: 'Gustavo Gabriel de Souza Neves' }), '6016743-14.2026.8.03.0001 — Gustavo Gabriel de Souza Neves'));
+t('numero e cliente juntos', () => assert.strictEqual(rotulo({ numero_cnj: '1234567-00.2026.8.03.0001', cliente_nome: 'Cliente Exemplo da Silva' }), '1234567-00.2026.8.03.0001 — Cliente Exemplo da Silva'));
 t('so numero (cliente vazio, nulo ou ausente)', () => {
   [{ numero_cnj: '123', cliente_nome: '' }, { numero_cnj: '123', cliente_nome: null }, { numero_cnj: '123' }].forEach(p => assert.strictEqual(rotulo(p), '123'));
 });

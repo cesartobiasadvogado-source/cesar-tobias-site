@@ -19,16 +19,16 @@ t('enderecos A, Z, AA, AB', () => {
 });
 
 t('numeros digitados no padrao brasileiro', () => {
-  assert.strictEqual(M.interpretar('1905,16').valor, 1905.16);
-  assert.strictEqual(M.interpretar('10.359,71').valor, 10359.71);
+  assert.strictEqual(M.interpretar('1500,25').valor, 1500.25);
+  assert.strictEqual(M.interpretar('12.345,67').valor, 12345.67);
   assert.strictEqual(M.interpretar('1.234').valor, 1234);
-  assert.strictEqual(M.interpretar('10359.71').valor, 10359.71);
-  assert.strictEqual(M.interpretar('R$ 3.858,23').valor, 3858.23);
+  assert.strictEqual(M.interpretar('12345.67').valor, 12345.67);
+  assert.strictEqual(M.interpretar('R$ 3.000,40').valor, 3000.40);
   assert.strictEqual(M.interpretar('-5,5').valor, -5.5);
   assert.strictEqual(M.interpretar('20%').valor, 0.2);
   assert.strictEqual(M.interpretar('Aposentadoria 2023').tipo, 'texto');
-  assert.strictEqual(M.interpretar('016.942.942-34').tipo, 'texto', 'CPF nao pode virar numero');
-  assert.strictEqual(M.interpretar('1018519-76.2025.4.01.3100').tipo, 'texto', 'numero de processo nao pode virar numero');
+  assert.strictEqual(M.interpretar('012.345.678-00').tipo, 'texto', 'CPF nao pode virar numero');
+  assert.strictEqual(M.interpretar('1234567-00.2025.4.01.3100').tipo, 'texto', 'numero de processo nao pode virar numero');
 });
 
 t('formato texto impede conversao em numero', () => {
@@ -94,7 +94,7 @@ t('erros: divisao por zero, nome, referencia, circular, sintaxe', () => {
 });
 
 t('texto: concatenar e comparar', () => {
-  assert.strictEqual(ex({ A1: 'Otni', B1: '=A1&" - "&"2023"' }, 'B1'), 'Otni - 2023');
+  assert.strictEqual(ex({ A1: 'Cliente', B1: '=A1&" - "&"2023"' }, 'B1'), 'Cliente - 2023');
   assert.strictEqual(ex({ A1: 'abc', B1: '=A1="ABC"' }, 'B1'), 'VERDADEIRO');
 });
 
@@ -149,15 +149,15 @@ t('copiar formula para baixo ajusta relativas e preserva absolutas', () => {
 });
 
 t('caso-modelo IR doenca grave: IR retido x fator, total, honorarios', () => {
-  // valores do demonstrativo do caso (competencias 07 a 12/2023 de uma matricula), fator unico SELIC 1,1104
-  const ir = [1905.16, 1905.16, 1905.16, 1905.16, 3858.23, 1944.36];
+  // valores ficticios (seis competencias), fator unico 1,1104
+  const ir = [1500.25, 1500.25, 1500.25, 1500.25, 3000.40, 1600.30];
   const c = { H1: '1,1104' };
   ir.forEach((v, i) => { const r = i + 2; c['B' + r] = String(v).replace('.', ','); c['C' + r] = '=ARRED(B' + r + '*$H$1;2)'; });
   c.B8 = '=SOMA(B2:B7)'; c.C8 = '=SOMA(C2:C7)';
   c.C9 = '=ARRED(C8*20%;2)'; c.C10 = '=C8-C9';
   const k = calc(c, { B2: 'brl', C8: 'brl' });
   const somaIr = ir.reduce((s, x) => s + x, 0);
-  assert.strictEqual(k.exibir('Plan1', 'B8'), '13423,23');
+  assert.strictEqual(k.exibir('Plan1', 'B8'), '10601,7');
   assert.strictEqual(k.valor('Plan1', 'B8'), Math.round(somaIr * 100) / 100);
   const atualizado = ir.reduce((s, x) => s + Math.round(x * 1.1104 * 100) / 100, 0);
   assert.strictEqual(k.valor('Plan1', 'C8'), Math.round(atualizado * 100) / 100);
