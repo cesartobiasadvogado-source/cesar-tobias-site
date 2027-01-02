@@ -198,6 +198,7 @@
                 '</div></div>' +
             '</div>' +
             '<p class="juris-info juris-info-base" id="juris-info">Carregando a base…</p>' +
+            '<div class="juris-saude" id="juris-saude" role="status" hidden></div>' +
             '<div class="juris-filtros" id="juris-filtros-precedentes">' +
               '<label>Tribunal <select id="juris-tribunal"><option value="">Todos</option></select></label>' +
               '<label>Tipo <select id="juris-especie"><option value="">Todos</option></select></label>' +
@@ -390,7 +391,53 @@
     alvo.textContent = aviso;
   }
 
+  // Aviso de base parada (o servidor manda os textos em saude.avisos): na base aberta, os avisos dela; na busca em
+  // todas, os de cada base pesquisada, com o nome dela na frente.
+  var NOME_SAUDE = { precedentes: 'Precedentes, súmulas e OJs', acordaos: 'Acórdãos do STJ', acordaos_tjap: 'Acórdãos do TJAP',
+    acordaos_tnu: 'Acórdãos da TNU', acordaos_trt8: 'Acórdãos do TRT8', acordaos_trf1: 'Acórdãos do TRF1',
+    sentencas_tjap: 'Sentenças do TJAP', sentencas_trt8: 'Sentenças das varas do trabalho', sentencas_trf1: 'Sentenças da Justiça Federal' };
+  function avisosDaTela() {
+    var d = estado.opcoes;
+    if (!d) return [];
+    var lista = [];
+    function somar(chave, comNome) {
+      var base = chave === 'precedentes' ? d : d[chave];
+      var av = (base && base.saude && base.saude.avisos) || [];
+      av.forEach(function (t) { lista.push({ base: comNome ? NOME_SAUDE[chave] : '', texto: t }); });
+    }
+    if (ehTodas()) {
+      var marc = tribsMarcados();
+      if (marc.some(function (c) { return tribunalTela(c).prec; })) somar('precedentes', true);
+      marc.forEach(function (c) {
+        var t = tribunalTela(c);
+        if (t.ac && BASES_ACORDAOS[t.ac] && NOME_SAUDE[BASES_ACORDAOS[t.ac].opcoes]) somar(BASES_ACORDAOS[t.ac].opcoes, true);
+      });
+    } else if (ehAcordaos()) {
+      if (NOME_SAUDE[BASES_ACORDAOS[estado.base].opcoes]) somar(BASES_ACORDAOS[estado.base].opcoes, false);
+    } else {
+      somar('precedentes', false);
+    }
+    return lista;
+  }
+  function mostrarSaude() {
+    var caixa = raiz && raiz.querySelector('#juris-saude');
+    if (!caixa) return;
+    var lista = avisosDaTela();
+    if (!lista.length) { caixa.hidden = true; caixa.innerHTML = ''; return; }
+    var titulo = ehTodas() ? 'Atenção: ' + (lista.length === 1 ? 'uma base pode estar desatualizada.' : 'algumas bases podem estar desatualizadas.')
+      : 'Atenção: esta base pode estar desatualizada.';
+    caixa.innerHTML = '<p class="juris-saude-titulo">' + esc(titulo) + '</p><ul>' + lista.map(function (a) {
+      return '<li>' + (a.base ? '<strong>' + esc(a.base) + ':</strong> ' : '') + esc(a.texto) + '</li>';
+    }).join('') + '</ul>';
+    caixa.hidden = false;
+  }
+
   function atualizarInfo() {
+    atualizarInfoTexto();
+    mostrarSaude();
+  }
+
+  function atualizarInfoTexto() {
     var dados = estado.opcoes;
     var alvo = raiz.querySelector('#juris-info');
     if (!dados) return;
@@ -424,7 +471,7 @@
       if (!sb || !sb.total) { alvo.textContent = 'As ' + nomeS + ' ainda estão sendo carregadas.'; return; }
       info = fmtNumero(sb.total) + ' ' + nomeS;
       if (sb.de && sb.ate) info += ' publicadas de ' + fmtData(sb.de) + ' a ' + fmtData(sb.ate);
-      if (sb.ultima_coleta) info += ' · base atualizada em ' + fmtData(sb.ultima_coleta);
+      if (sb.ultima_coleta) info += ' · última coleta em ' + fmtData(sb.ultima_coleta);
       info += '. Fonte: Diário de Justiça Eletrônico Nacional (CNJ). Só entram as sentenças que o diário publica com o texto; as que saem só como aviso ficam de fora.';
       alvo.textContent = info;
       return;
@@ -434,7 +481,7 @@
       if (!f1 || !f1.total) { alvo.textContent = 'Os acórdãos do TRF1 ainda estão sendo carregados.'; return; }
       info = fmtNumero(f1.total) + (trf1Completo() ? ' acórdãos do TRF1' : ' acórdãos previdenciários do TRF1');
       if (f1.de && f1.ate) info += ' publicados de ' + fmtData(f1.de) + ' a ' + fmtData(f1.ate);
-      if (f1.ultima_coleta) info += ' · base atualizada em ' + fmtData(f1.ultima_coleta);
+      if (f1.ultima_coleta) info += ' · última coleta em ' + fmtData(f1.ultima_coleta);
       info += '. Fonte: Diário de Justiça Eletrônico Nacional (CNJ). ' + (trf1Completo() ? 'Só o 2º grau, desde que o diário passou a trazer a ementa (abr-jun/2026).' : 'Só o 2º grau, últimos 6 meses.') + ' Guardamos a ementa; o inteiro teor abre em "Abrir inteiro teor".';
       alvo.textContent = info;
       return;
@@ -444,32 +491,32 @@
       if (!r8 || !r8.total) { alvo.textContent = 'Os acórdãos do TRT8 ainda estão sendo carregados.'; return; }
       info = fmtNumero(r8.total) + ' acórdãos do TRT8';
       if (r8.de && r8.ate) info += ' assinados de ' + fmtData(r8.de) + ' a ' + fmtData(r8.ate);
-      if (r8.ultima_coleta) info += ' · base atualizada em ' + fmtData(r8.ultima_coleta);
+      if (r8.ultima_coleta) info += ' · última coleta em ' + fmtData(r8.ultima_coleta);
       info += '. Fonte: pesquisa de jurisprudência do PJe do TRT8, que publica os acórdãos com atraso (em dez/2026, nada depois de 17/09/2026). Guardamos a ementa; o acórdão inteiro fica no processo, em "Abrir o processo no PJe do TRT8".';
     } else if (estado.base === 'tnu') {
       var u = dados.acordaos_tnu;
       if (!u || !u.total) { alvo.textContent = 'Os acórdãos da TNU ainda estão sendo carregados.'; return; }
       info = fmtNumero(u.total) + ' acórdãos da TNU';
       if (u.de && u.ate) info += ' julgados de ' + fmtData(u.de) + ' a ' + fmtData(u.ate);
-      if (u.ultima_coleta) info += ' · base atualizada em ' + fmtData(u.ultima_coleta);
+      if (u.ultima_coleta) info += ' · última coleta em ' + fmtData(u.ultima_coleta);
       info += '. Fonte: pesquisa de jurisprudência da TNU (CJF). Guardamos a ementa; o inteiro teor abre em "Abrir inteiro teor".';
     } else if (estado.base === 'tjap') {
       var j = dados.acordaos_tjap;
       if (!j || !j.total) { alvo.textContent = 'Os acórdãos do TJAP ainda estão sendo carregados.'; return; }
       info = fmtNumero(j.total) + ' acórdãos do TJAP';
       if (j.de && j.ate) info += ' publicados de ' + fmtData(j.de) + ' a ' + fmtData(j.ate);
-      if (j.ultima_coleta) info += ' · base atualizada em ' + fmtData(j.ultima_coleta);
+      if (j.ultima_coleta) info += ' · última coleta em ' + fmtData(j.ultima_coleta);
       info += '. Fonte: Diário de Justiça Eletrônico Nacional (CNJ). Guardamos a ementa; o inteiro teor abre em "Abrir inteiro teor".';
     } else if (estado.base === 'acordaos') {
       var a = dados.acordaos;
       if (!a || !a.total) { alvo.textContent = 'Os acórdãos do STJ ainda estão sendo carregados.'; return; }
       info = fmtNumero(a.total) + ' acórdãos do STJ';
       if (a.de && a.ate) info += ' julgados de ' + fmtData(a.de) + ' a ' + fmtData(a.ate);
-      if (a.ultima_coleta) info += ' · base atualizada em ' + fmtData(a.ultima_coleta);
+      if (a.ultima_coleta) info += ' · última coleta em ' + fmtData(a.ultima_coleta);
       info += '. Fonte: dados abertos do STJ (espelhos de acórdãos). Sem inteiro teor: use "Abrir no STJ".';
     } else {
       info = fmtNumero(dados.total || 0) + ' precedentes, súmulas e OJs';
-      if (dados.ultima_coleta) info += ' · base atualizada em ' + fmtData(dados.ultima_coleta);
+      if (dados.ultima_coleta) info += ' · última coleta em ' + fmtData(dados.ultima_coleta);
       info += '. Fonte: Banco Nacional de Precedentes (CNJ), dados abertos do STJ e livro de súmulas, OJs e PNs do TST.';
     }
     alvo.textContent = info;
@@ -1348,5 +1395,5 @@
     raiz.querySelector('#juris-q').focus();
   }
 
-  window.JurisprudenciaUI = { montar: montar, _interno: { termosParaDestacar: termosParaDestacar, radical: radical, destacar: destacar, definirDestaque: function (q, extras) { termosAtuais = termosParaDestacar(q); somarDestaques(extras); }, avisoDaBusca: avisoDaBusca, fmtData: fmtData, textoParaCopiar: textoParaCopiar, cartao: cartao, cartaoAcordao: cartaoAcordao, citacaoAcordao: citacaoAcordao, textoMarcados: textoMarcados, marcar: marcar, desmarcar: desmarcar, lerMarcados: lerMarcados, caixaMarcar: caixaMarcar, MAX_MARCADOS: MAX_MARCADOS, mostrarContagem: mostrarContagem, paramsDaPesquisa: paramsDaPesquisa, aplicarParametros: aplicarParametros, salvarPesquisa: salvarPesquisa, lerSalvas: lerSalvas, apagarSalva: apagarSalva, resumoPesquisa: resumoPesquisa, mostrarSalvas: mostrarSalvas, MAX_SALVAS: MAX_SALVAS, estado: estado, _raiz: function (r) { raiz = r; }, SITES_OFICIAIS: SITES_OFICIAIS } };
+  window.JurisprudenciaUI = { montar: montar, _interno: { termosParaDestacar: termosParaDestacar, radical: radical, destacar: destacar, definirDestaque: function (q, extras) { termosAtuais = termosParaDestacar(q); somarDestaques(extras); }, avisoDaBusca: avisoDaBusca, fmtData: fmtData, textoParaCopiar: textoParaCopiar, cartao: cartao, cartaoAcordao: cartaoAcordao, citacaoAcordao: citacaoAcordao, textoMarcados: textoMarcados, marcar: marcar, desmarcar: desmarcar, lerMarcados: lerMarcados, caixaMarcar: caixaMarcar, MAX_MARCADOS: MAX_MARCADOS, mostrarContagem: mostrarContagem, paramsDaPesquisa: paramsDaPesquisa, aplicarParametros: aplicarParametros, salvarPesquisa: salvarPesquisa, lerSalvas: lerSalvas, apagarSalva: apagarSalva, resumoPesquisa: resumoPesquisa, mostrarSalvas: mostrarSalvas, MAX_SALVAS: MAX_SALVAS, estado: estado, _raiz: function (r) { raiz = r; }, avisosDaTela: avisosDaTela, mostrarSaude: mostrarSaude, SITES_OFICIAIS: SITES_OFICIAIS } };
 })();
