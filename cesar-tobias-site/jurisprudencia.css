@@ -193,3 +193,19 @@ p.juris-conferir-motivos { padding-left: 0; color: var(--ink-soft); }
 .juris-conferir-lado { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
 .juris-conferir-lado .juris-bloco { margin: 0; min-width: 0; }
 @media (max-width: 760px) { .juris-conferir-lado { grid-template-columns: 1fr; } }
+
+/* Pastas do escritorio */
+.juris-pastas { margin-top: 10px; }
+.juris-pastas-topo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.juris-pastas-lista { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.juris-pasta-abrir { cursor: pointer; }
+.juris-pasta-ativa { outline: 2px solid var(--accent, currentColor); }
+.juris-pasta-form { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.juris-pasta-form .juris-campo { flex: 1 1 240px; }
+.juris-pasta-aberta { margin-top: 10px; }
+.juris-pasta-itens { margin: 8px 0 0; padding-left: 20px; }
+.juris-pasta-item + .juris-pasta-item { margin-top: 10px; }
+.juris-pasta-item-titulo { margin: 0; font-weight: 600; }
+.juris-pasta-item-texto { margin: 2px 0 4px; font-size: 13px; color: var(--ink-soft); }
+.juris-pasta-escolha { font-size: 13px; }
+.juris-pastas-aviso { margin-top: 6px; }

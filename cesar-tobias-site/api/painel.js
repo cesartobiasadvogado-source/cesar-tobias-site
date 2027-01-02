@@ -433,6 +433,37 @@ module.exports = async (req, res) => {
     return;
   }
 
+  // Pastas de jurisprudencia do escritorio. So passam a operacao e os campos conhecidos; a Lambda confere tudo de novo.
+  if (acao === 'juris_pastas') {
+    const OPERACOES_PASTAS = ['listar', 'criar', 'renomear', 'apagar', 'adicionar', 'remover'];
+    if (req.method !== 'POST' || OPERACOES_PASTAS.indexOf(corpo.op) === -1) {
+      res.status(400).json({ erro: 'Operacao invalida.' });
+      return;
+    }
+    const envioPastas = { op: corpo.op };
+    if (Number.isSafeInteger(corpo.pasta_id) && corpo.pasta_id > 0) envioPastas.pasta_id = corpo.pasta_id;
+    // um caractere alem do limite, para a Lambda recusar em vez de salvar cortado
+    if (typeof corpo.nome === 'string') envioPastas.nome = corpo.nome.slice(0, 61);
+    if (typeof corpo.julgado_id === 'string') envioPastas.julgado_id = corpo.julgado_id.slice(0, 101);
+    if (corpo.dados && typeof corpo.dados === 'object' && !Array.isArray(corpo.dados)) {
+      if (JSON.stringify(corpo.dados).length > 40000) { res.status(413).json({ erro: 'Julgado grande demais para a pasta.' }); return; }
+      envioPastas.dados = corpo.dados;
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const resposta = await fetch(base + '?action=painel_juris_pastas&token=' + encodeURIComponent(tokenSessao), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(envioPastas)
+      });
+      const dados = await resposta.json();
+      res.status(resposta.status).json(dados);
+    } catch (e) {
+      res.status(502).json({ erro: 'Erro de conexao ao abrir as pastas.' });
+    }
+    return;
+  }
+
   // Troca da propria senha (usuario logado).
   if (acao === 'trocar_senha') {
     if (req.method !== 'POST') {

@@ -236,6 +236,7 @@
             '</details>' +
           '</form>' +
           '<div class="juris-salvas" id="juris-salvas"></div>' +
+          '<div class="juris-pastas" id="juris-pastas"></div>' +
         '</div>' +
         '<div id="juris-peca"></div>' +
         '<div id="juris-conferir"></div>' +
@@ -786,6 +787,7 @@
         '<span class="juris-selecao-conta">' + n + (n === 1 ? ' julgado marcado' : ' julgados marcados') + '</span>' +
         '<button type="button" class="juris-botao juris-copiar-marcados">' + (n === 1 ? 'Copiar a citação' : 'Copiar as ' + n + ' citações') + '</button>' +
         '<button type="button" class="juris-limpar juris-desmarcar-todos">Desmarcar todos</button>' +
+        (window.JurisprudenciaPastas ? window.JurisprudenciaPastas.htmlSalvarNaPasta() : '') +
       '</div>' +
       (aviso ? '<p class="juris-info juris-selecao-aviso">' + esc(aviso) + '</p>' : '') +
       '<details class="juris-selecao-lista"' + (estado.listaAberta ? ' open' : '') + '><summary>Ver os marcados</summary><ol>' +
@@ -1366,6 +1368,15 @@
         mostrarSelecao();
         return;
       }
+      var naPasta = ev.target.closest('.juris-salvar-na-pasta');
+      if (naPasta && window.JurisprudenciaPastas && estado.marcados.length) {
+        var destino = selecao.querySelector('.juris-pasta-destino');
+        naPasta.disabled = true;
+        naPasta.textContent = 'Salvando…';
+        window.JurisprudenciaPastas.salvarMarcados(parseInt(destino && destino.value, 10), estado.marcados.slice())
+          .then(function (aviso) { mostrarSelecao(aviso); }, function () { mostrarSelecao('Não foi possível salvar na pasta agora.'); });
+        return;
+      }
       var copiarTodos = ev.target.closest('.juris-copiar-marcados');
       if (copiarTodos && estado.marcados.length) {
         var texto = textoMarcados(estado.marcados);
@@ -1391,6 +1402,11 @@
     if (window.JurisprudenciaPeca) window.JurisprudenciaPeca.montar(raiz.querySelector('#juris-peca'));
     // Conferir as citacoes de uma peca antes de protocolar (jurisprudencia-conferir.js).
     if (window.JurisprudenciaConferir) window.JurisprudenciaConferir.montar(raiz.querySelector('#juris-conferir'));
+    // Pastas do escritorio (jurisprudencia-pastas.js): guardam os marcados por area, na conta do escritorio.
+    if (window.JurisprudenciaPastas) {
+      var prontas = window.JurisprudenciaPastas.montar(raiz.querySelector('#juris-pastas'), { citacao: citacaoMarcado, titulo: tituloMarcado });
+      if (prontas && prontas.then) prontas.then(function () { mostrarSelecao(); });
+    }
     mostrarBase();
     mostrarSelecao();
     apiGet({ acao: 'opcoes' }).then(preencherOpcoes).catch(function (e) {
