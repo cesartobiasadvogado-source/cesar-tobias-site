@@ -475,9 +475,19 @@ function nomeOrgao(o) {
 }
 
 // Pagina do STJ com os acordaos do processo (pesquisa oficial pelo numero de registro; conferido em 06/12/2026).
-function linkAcordaoStj(registro) {
+// STJ: com o numero de registro (12 digitos) e a data de publicacao no DJe, o proprio SCON abre a integra do acordao
+// (GetInteiroTeorDoAcordao, o link "Inteiro teor" da pesquisa do STJ; conferido em 02/01/2027). Sem a data, fica a
+// pesquisa pelo registro. Algumas classes (ex.: proposta de revisao) o STJ nao publica como acordao: por isso o cartao
+// tambem leva o link da pesquisa.
+function linkPesquisaStj(registro) {
   const r = String(registro || '').replace(/\D/g, '');
   return r ? 'https://scon.stj.jus.br/SCON/pesquisar.jsp?b=ACOR&livre=' + r + '&O=JT' : null;
+}
+function linkAcordaoStj(registro, dataPublicacao) {
+  const r = String(registro || '').replace(/\D/g, '');
+  const d = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dataPublicacao || ''));
+  if (/^\d{12}$/.test(r) && d) return 'https://scon.stj.jus.br/SCON/GetInteiroTeorDoAcordao?num_registro=' + r + '&dt_publicacao=' + d[3] + '/' + d[2] + '/' + d[1];
+  return linkPesquisaStj(r);
 }
 
 // "6000001-00.2026.8.03.0001" (com ou sem pontuacao): numero unico do CNJ, como o TJAP grava.
@@ -512,6 +522,8 @@ function montarAcordao(a) {
   const sentenca = ehSentenca(a.tribunal);
   const trpaap = a.tribunal === 'TRPAAP';
   const teor = tjap || tnu || trf1 || sentenca;
+  const stj = a.tribunal === 'STJ';
+  const stjTeor = stj && /GetInteiroTeorDoAcordao/.test(linkAcordaoStj(a.numero_registro, a.data_publicacao) || '');
   const ementa = textoPuro(a.ementa);
   return {
     id: a.tribunal + ':' + a.id_fonte,
@@ -528,8 +540,9 @@ function montarAcordao(a) {
     tese: semConteudo(textoPuro(a.tese_juridica)),
     tema: a.tema || null,
     informacoes_complementares: textoPuro(a.informacoes_complementares),
-    link: trpaap ? linkAcordaoCjf(a.id_fonte) : teor ? linkSeguro(a.url_inteiro_teor) : trt8 ? linkProcessoTrt8(a.numero_processo) : linkAcordaoStj(a.numero_registro),
-    link_nome: trpaap ? 'Abrir inteiro teor no CJF' : sentenca ? 'Abrir a sentença' : teor ? 'Abrir inteiro teor' : trt8 ? 'Abrir o processo no PJe do TRT8' : 'Abrir no STJ',
+    link: trpaap ? linkAcordaoCjf(a.id_fonte) : teor ? linkSeguro(a.url_inteiro_teor) : trt8 ? linkProcessoTrt8(a.numero_processo) : linkAcordaoStj(a.numero_registro, a.data_publicacao),
+    link_nome: trpaap ? 'Abrir inteiro teor no CJF' : sentenca ? 'Abrir a sentença' : teor ? 'Abrir inteiro teor' : trt8 ? 'Abrir o processo no PJe do TRT8' : stjTeor ? 'Abrir inteiro teor no STJ' : 'Abrir no STJ',
+    link_pesquisa: stj && stjTeor ? linkPesquisaStj(a.numero_registro) : null,
     fonte_data: tjap || trf1 || sentenca ? 'DJEN' : null,
     sentenca,
     // Na pesquisa do TRT8 a data e a da assinatura do acordao (a tela deles chama assim).
@@ -1011,17 +1024,20 @@ async function opcoes() {
   const tribunais = {};
   const especies = {};
   let total = 0;
+  const contagem = {};
   linhas.forEach((l) => {
     const n = parseInt(l.n, 10) || 0;
     total += n;
     tribunais[l.tribunal] = (tribunais[l.tribunal] || 0) + n;
     especies[l.especie] = (especies[l.especie] || 0) + n;
+    if (l.tribunal === 'TNU' && (l.especie === 'SUM' || l.especie === 'QO')) (contagem.TNU = contagem.TNU || {})[l.especie] = n;
   });
   const dados = {
     total,
     ultima_coleta: linhas.length ? linhas[0].ultima_coleta : null,
     tribunais: Object.keys(TRIBUNAIS).filter((c) => tribunais[c]).map((c) => ({ codigo: c, nome: TRIBUNAIS[c], total: tribunais[c] })),
     especies: Object.keys(ESPECIES).filter((c) => especies[c]).map((c) => ({ codigo: c, nome: ESPECIES[c], total: especies[c] })),
+    contagem_precedentes: contagem,
     acordaos: null,
     acordaos_tjap: null,
     acordaos_tnu: null,
@@ -1501,18 +1517,98 @@ const CONTROLE_STF = ['ADI', 'ADC', 'ADO', 'ADPF'];
 function umAnoAtras() { return new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10); }
 // cobertura: total (o banco tem tudo: um numero que nao esta aqui e suspeito), periodo (so de "desde" ate "ate")
 // ou fora (o banco nao cobre).
-function coberturaCnj(digitos) {
+// Periodo que o banco cobre, lido das proprias bases (de/ate das opcoes, cache de 1 hora) e nao mais escrito a mao.
+// desde: o mais tardio entre o primeiro julgado da base e o dia a partir do qual a base esta completa (antes disso ha
+// dias faltando, e um numero ausente nao prova nada). ate: o julgado mais novo da base menos MARGEM_COBERTURA_DIAS,
+// porque o acordao julgado nos ultimos dias pode ainda nao ter sido publicado ou coletado.
+const INICIO_COMPLETO = { TJAP: '2025-03-10', TRT8: '2014-01-01', TRF1: '2026-07-08', TNU: '2017-01-01' };
+const MARGEM_COBERTURA_DIAS = 15;
+function diaMenos(dia, n) {
+  const d = /^\d{4}-\d{2}-\d{2}/.test(String(dia || '')) ? new Date(String(dia).slice(0, 10) + 'T00:00:00Z') : null;
+  return d ? new Date(d.getTime() - n * 86400000).toISOString().slice(0, 10) : null;
+}
+function periodoDaBase(base, inicioCompleto) {
+  if (!base || !base.total) return null;
+  const de = base.de ? String(base.de).slice(0, 10) : null;
+  const desde = [de, inicioCompleto].filter(Boolean).sort().pop() || null;
+  return { desde, ate: diaMenos(base.ate, MARGEM_COBERTURA_DIAS), maisNovo: base.ate ? String(base.ate).slice(0, 10) : null };
+}
+const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+function mesAno(dia) { const m = /^(\d{4})-(\d{2})/.exec(String(dia || '')); return m ? MESES_CURTOS[+m[2] - 1] + '/' + m[1] : ''; }
+function diaBr(dia) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dia || '')); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
+function trechoPeriodo(p) { return p ? ' de ' + mesAno(p.desde) + (p.maisNovo ? ' a ' + diaBr(p.maisNovo) : '') : ''; }
+// cobertura: total (o banco tem tudo: um numero que nao esta aqui e suspeito), periodo (so de "desde" ate "ate")
+// ou fora (o banco nao cobre). bases = opcoes() (ou null: sem ela, valem as datas fixas de INICIO_COMPLETO).
+function coberturaCnj(digitos, bases) {
   const seg = digitos.charAt(13) + '.' + digitos.slice(14, 16);
-  if (seg === '8.03') return { tipo: 'periodo', desde: '2025-03-10', texto: 'O banco tem os acórdãos do TJAP publicados no DJEN desde mar/2025 (e as sentenças de 2026); julgados mais antigos e decisões monocráticas podem não estar.' };
-  if (seg === '5.08') return { tipo: 'periodo', desde: '2014-01-01', texto: 'O banco tem os acórdãos do TRT8 desde 2014 (sem acórdão novo publicado pelo TRT8 depois de set/2026).' };
-  if (seg === '4.01') return { tipo: 'periodo', desde: '2026-07-08', texto: 'O banco tem os acórdãos do TRF1 (2º grau) desde jul/2026, as Turmas Recursais PA/AP até jul/2025 e a TNU desde 2017.' };
-  if (digitos.charAt(13) === '4') return { tipo: 'periodo', desde: '2017-01-01', texto: 'Deste tribunal o banco só tem os acórdãos da TNU (desde 2017) com o número do processo de origem.' };
+  const b = bases || {};
+  const comPeriodo = (p, inicio, texto) => (p ? { tipo: 'periodo', desde: p.desde, ate: p.ate, texto } : { tipo: 'periodo', desde: inicio, texto });
+  if (seg === '8.03') {
+    const p = periodoDaBase(b.acordaos_tjap, INICIO_COMPLETO.TJAP);
+    return comPeriodo(p, INICIO_COMPLETO.TJAP, 'O banco tem os acórdãos do TJAP publicados no DJEN' + (p ? trechoPeriodo(p) : ' desde mar/2025') +
+      ' (e as sentenças de 2026); julgados mais antigos e decisões monocráticas podem não estar.');
+  }
+  if (seg === '5.08') {
+    const p = periodoDaBase(b.acordaos_trt8, INICIO_COMPLETO.TRT8);
+    return comPeriodo(p, INICIO_COMPLETO.TRT8, 'O banco tem os acórdãos do TRT8' + (p ? trechoPeriodo(p) : ' desde 2014') + ' (o TRT8 publica os acórdãos na pesquisa com atraso).');
+  }
+  if (seg === '4.01') {
+    const p = periodoDaBase(b.acordaos_trf1, INICIO_COMPLETO.TRF1);
+    const tr = b.acordaos_trpaap && b.acordaos_trpaap.ate ? diaBr(b.acordaos_trpaap.ate) : 'jul/2025';
+    return comPeriodo(p, INICIO_COMPLETO.TRF1, 'O banco tem os acórdãos do TRF1 (2º grau)' + (p ? trechoPeriodo(p) : ' desde jul/2026') +
+      ', as Turmas Recursais PA/AP até ' + tr + ' e a TNU desde 2017.');
+  }
+  if (digitos.charAt(13) === '4') {
+    const p = periodoDaBase(b.acordaos_tnu, INICIO_COMPLETO.TNU);
+    return comPeriodo(p, INICIO_COMPLETO.TNU, 'Deste tribunal o banco só tem os acórdãos da TNU' + (p ? trechoPeriodo(p) : ' (desde 2017)') + ' com o número do processo de origem.');
+  }
   return { tipo: 'fora', texto: 'O banco não tem julgados deste tribunal. Confira no site oficial.' };
 }
-function coberturaPrecedente(tribunal, especie) {
+function coberturaStj(bases) {
+  const a = bases && bases.acordaos;
+  const p = a && a.total && a.de ? { desde: String(a.de).slice(0, 10), ate: diaMenos(a.ate, MARGEM_COBERTURA_DIAS), maisNovo: a.ate ? String(a.ate).slice(0, 10) : null } : null;
+  return p ? { tipo: 'periodo', desde: p.desde, ate: p.ate, texto: 'O banco tem os acórdãos do STJ julgados' + trechoPeriodo(p) + ' (dados abertos do STJ, que saem com atraso) e os processos paradigmas dos temas repetitivos.' }
+    : { tipo: 'periodo', desde: umAnoAtras(), texto: 'O banco tem os acórdãos do STJ dos últimos 12 meses e os processos paradigmas dos temas repetitivos.' };
+}
+// So as bases que as citacoes pedem (periodo de cada uma e contagem da TNU), com as opcoes guardadas quando ja existem.
+// Mesmo formato das opcoes: { acordaos_tjap: { total, de, ate }, ..., contagem_precedentes: { TNU: { SUM, QO } } }.
+const COLUNA_DA_COBERTURA = { acordaos: ['STJ', 'data_julgamento'], acordaos_tjap: ['TJAP', 'data_publicacao'], acordaos_trt8: ['TRT8', 'data_publicacao'],
+  acordaos_trf1: ['TRF1', 'data_publicacao'], acordaos_trpaap: ['TRPAAP', 'data_julgamento'], acordaos_tnu: ['TNU', 'data_julgamento'] };
+async function basesDaCobertura(citacoes) {
+  if (opcoesEmCache && opcoesEmCache.validade > Date.now()) return opcoesEmCache.dados;
+  const chaves = {};
+  let tnu = false;
+  citacoes.forEach((c) => {
+    if (c.tipo === 'cnj' && c.tribunal !== 'TST') {
+      const seg = c.digitos.charAt(13) + '.' + c.digitos.slice(14, 16);
+      if (seg === '8.03') chaves.acordaos_tjap = true;
+      else if (seg === '5.08') chaves.acordaos_trt8 = true;
+      else if (seg === '4.01') { chaves.acordaos_trf1 = true; chaves.acordaos_trpaap = true; }
+      else if (c.digitos.charAt(13) === '4') chaves.acordaos_tnu = true;
+    } else if (c.tipo === 'classe' && c.tribunal === 'STJ') chaves.acordaos = true;
+    else if (c.tipo === 'precedente' && c.tribunal === 'TNU' && (c.especie === 'SUM' || c.especie === 'QO')) tnu = true;
+  });
+  const bases = {};
+  const tarefas = Object.keys(chaves).map((k) => {
+    const [tribunal, coluna] = COLUNA_DA_COBERTURA[k];
+    return consultar('SELECT count(*) AS n, min(' + coluna + ') AS de, max(' + coluna + ') AS ate FROM acordao WHERE tribunal = $1', [tribunal], urlDoTribunal(tribunal))
+      .then((l) => { const x = l[0] || {}; bases[k] = { total: parseInt(x.n, 10) || 0, de: x.de || null, ate: x.ate || null }; })
+      .catch(() => { /* sem a base, vale a data fixa */ });
+  });
+  if (tnu) {
+    tarefas.push(consultar("SELECT especie, count(*) AS n FROM precedente WHERE tribunal = 'TNU' AND especie IN ('SUM', 'QO') GROUP BY 1", [])
+      .then((l) => { const t = {}; l.forEach((x) => { t[x.especie] = parseInt(x.n, 10) || 0; }); bases.contagem_precedentes = { TNU: t }; })
+      .catch(() => {}));
+  }
+  await Promise.all(tarefas);
+  return bases;
+}
+// Quantas sumulas e questoes de ordem da TNU o banco tem (contagem das opcoes; sem ela, a lista conferida em 28/12/2026).
+function coberturaPrecedente(tribunal, especie, bases) {
+  const cont = (bases && bases.contagem_precedentes && bases.contagem_precedentes.TNU) || {};
   if (especie === 'SUM' && ['TJAP', 'TRF1', 'TRT8'].indexOf(tribunal) !== -1) return { tipo: 'fora', texto: 'O banco não tem as súmulas do ' + tribunal + '. Confira no site oficial.' };
-  if (especie === 'QO') return tribunal === 'TNU' ? { tipo: 'total', texto: 'O banco tem as 59 questões de ordem da TNU (lista oficial do CJF, conferida em 28/12/2026). Se a citada tem número maior, ela pode ser nova: confira no site oficial.' } : { tipo: 'fora', texto: 'O banco só tem as questões de ordem da TNU. Confira no site oficial.' };
-  if (especie === 'SUM' && tribunal === 'TNU') return { tipo: 'total', texto: 'O banco tem as 89 súmulas da TNU (lista oficial do CJF, conferida em 28/12/2026). Se a súmula citada tem número maior, ela pode ser nova: confira no site oficial.' };
+  if (especie === 'QO') return tribunal === 'TNU' ? { tipo: 'total', texto: 'O banco tem as ' + (cont.QO || 59) + ' questões de ordem da TNU (lista oficial do CJF). Se a citada tem número maior, ela pode ser nova: confira no site oficial.' } : { tipo: 'fora', texto: 'O banco só tem as questões de ordem da TNU. Confira no site oficial.' };
+  if (especie === 'SUM' && tribunal === 'TNU') return { tipo: 'total', texto: 'O banco tem as ' + (cont.SUM || 89) + ' súmulas da TNU (lista oficial do CJF). Se a súmula citada tem número maior, ela pode ser nova: confira no site oficial.' };
   if (tribunal && !CODIGO_DO_PRECEDENTE[tribunal]) return { tipo: 'fora', texto: 'O banco não tem os precedentes deste tribunal. Confira no site oficial.' };
   return { tipo: 'total', texto: 'O banco tem ' + (especie === 'SUM' || especie === 'SV' ? 'as súmulas' : 'os temas e precedentes qualificados') + ' deste tribunal (Banco Nacional de Precedentes e dados abertos dos tribunais), mas pode faltar algum: confira no site oficial.' };
 }
@@ -1597,10 +1693,13 @@ async function conferirCitacoes(corpo) {
   citacoes.forEach((c) => { resultados[c.id] = { encontrados: [], cobertura: null }; });
   const ligados = tribunaisComSentencas();
   const tarefas = [];
+  // Periodo coberto e contagens vem das proprias bases (mesmas opcoes da tela, guardadas por 1 hora).
+  let bases = null;
+  try { bases = citacoes.length ? await basesDaCobertura(citacoes) : null; } catch (e) { bases = null; }
 
   // 1) Numeros CNJ: uma consulta por banco, com todos os numeros e tribunais daquele banco.
   const cnjs = citacoes.filter((c) => c.tipo === 'cnj');
-  cnjs.forEach((c) => { resultados[c.id].cobertura = c.tribunal === 'TST' ? { tipo: 'fora', texto: 'O banco não tem os acórdãos do TST (só súmulas, OJs e temas). Confira no site do TST.' } : coberturaCnj(c.digitos); });
+  cnjs.forEach((c) => { resultados[c.id].cobertura = c.tribunal === 'TST' ? { tipo: 'fora', texto: 'O banco não tem os acórdãos do TST (só súmulas, OJs e temas). Confira no site do TST.' } : coberturaCnj(c.digitos, bases); });
   const tribunaisCnj = {};
   cnjs.forEach((c) => {
     if (c.tribunal === 'TST') return;
@@ -1628,7 +1727,7 @@ async function conferirCitacoes(corpo) {
   const classes = citacoes.filter((c) => c.tipo === 'classe');
   classes.forEach((c) => {
     resultados[c.id].cobertura = c.tribunal === 'STJ'
-      ? { tipo: 'periodo', desde: umAnoAtras(), texto: 'O banco tem os acórdãos do STJ dos últimos 12 meses e os processos paradigmas dos temas repetitivos.' }
+      ? coberturaStj(bases)
       : CONTROLE_STF.indexOf(c.base) !== -1
         ? { tipo: 'total', texto: 'O banco tem as ações de controle de constitucionalidade do STF (ADI, ADC, ADO, ADPF) e não achou este número.' }
         : { tipo: 'fora', texto: 'Do STF o banco tem só os temas de repercussão geral (com o processo paradigma), as súmulas e as ações de controle. Confira no site do STF.' };
@@ -1648,7 +1747,7 @@ async function conferirCitacoes(corpo) {
 
   // 3) Precedentes pelo numero (sumula, tema, OJ, PN, IRDR, IAC) e acoes de controle do STF.
   const precs = citacoes.filter((c) => c.tipo === 'precedente');
-  precs.forEach((c) => { resultados[c.id].cobertura = coberturaPrecedente(c.tribunal, c.especie); });
+  precs.forEach((c) => { resultados[c.id].cobertura = coberturaPrecedente(c.tribunal, c.especie, bases); });
   const doStf = classes.filter((c) => c.tribunal === 'STF' && CONTROLE_STF.indexOf(c.base) !== -1);
   if (precs.length || doStf.length) {
     const params = [];
@@ -1769,4 +1868,4 @@ async function lerJulgado(id) {
 module.exports = handler;
 // Pesquisa sem a conferencia da sessao do painel: so para quem ja conferiu o acesso de outro jeito (api/mcp.js, pela chave).
 module.exports.pesquisa = { buscar, buscarAcordaos, contarTodas, lerJulgado, TRIBUNAIS, ESPECIES, TRIBUNAIS_ACORDAO, RESULTADOS, ORGAOS_TJAP, ORGAOS_TRT8, ORGAOS_TRF1, ORGAOS_TRPAAP, ORGAOS_ACORDAO };
-module.exports._interno = { saudeJuris, TRIBUNAL_DA_SAUDE, opcoes, conferirCitacoes, citacoesDoPedido, coberturaCnj, coberturaPrecedente, aliasDatajud, jurimetria, juizValido, limparDatajud: () => tabelaDatajud.clear(), intervaloWilson, metricas, ordenarRanking, taxaAjustada, MIN_CASOS_JURIMETRIA, limparJurimetria: () => cacheJurimetria.clear(), consultar, urlDoTribunal, gruposPorBanco, buscarPeca, termosDaPeca, variantesDaTese, consultaDaTese, frequenciaDasPalavras, AREAS_PECA, resultadoPedido, RESULTADOS, contarTodas, dataValida, periodo, chaveRelator, relatoresDoTexto, relatorPedido, agruparRelatores, nomeLegivel, formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, classeCurta, linkAcordaoStj, linkProcessoTrt8, ementaTrt8, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };
+module.exports._interno = { saudeJuris, TRIBUNAL_DA_SAUDE, opcoes, conferirCitacoes, citacoesDoPedido, coberturaCnj, coberturaPrecedente, coberturaStj, periodoDaBase, aliasDatajud, jurimetria, juizValido, limparDatajud: () => tabelaDatajud.clear(), intervaloWilson, metricas, ordenarRanking, taxaAjustada, MIN_CASOS_JURIMETRIA, limparJurimetria: () => cacheJurimetria.clear(), consultar, urlDoTribunal, gruposPorBanco, buscarPeca, termosDaPeca, variantesDaTese, consultaDaTese, frequenciaDasPalavras, AREAS_PECA, resultadoPedido, RESULTADOS, contarTodas, dataValida, periodo, chaveRelator, relatoresDoTexto, relatorPedido, agruparRelatores, nomeLegivel, formatarProcesso, textoPuro, numeroPesquisado, enderecoSql, montarPrecedente, montarAcordao, processoPesquisado, processoCnj, classeCurta, linkAcordaoStj, linkPesquisaStj, linkProcessoTrt8, ementaTrt8, limparCache: () => { sessoesValidas.clear(); opcoesEmCache = null; } };

@@ -183,6 +183,14 @@
       '<p class="ex-nota">Daqui em diante (recurso ao tribunal superior) o banco ainda não tem estatística.</p>';
   }
 
+  // Atalho para a aba Jurimetria ja filtrada pela vara. So com o nome da vara como esta no banco de sentencas (o filtro e exato).
+  var BASE_SENTENCAS = { TJAP: 'TJAPS', TRT8: 'TRT8S', TRF1: 'TRF1S' };
+  function linkDaVara(d) {
+    var vara = (d.sentenca && d.sentenca.vara) || (d.primeiro_grau && d.primeiro_grau.vara_no_banco);
+    if (!vara || !BASE_SENTENCAS[d.tribunal]) return '';
+    return '<a class="ex-vara" href="painel-jurimetria.html?tribunal=' + BASE_SENTENCAS[d.tribunal] + '&amp;orgao=' + encodeURIComponent(vara) + '#sec-jurimetria">Ver como essa vara julga →</a>';
+  }
+
   function montarQuadro(d, processo) {
     if (!d || !d.suportado) {
       return '<p class="ex-vazio">' + (d && d.motivo === 'tribunal'
@@ -200,7 +208,7 @@
           ? 'Não achei na sentença um dos temas que o quadro conhece, então não há taxa para o recurso.'
           : 'A sentença não traz procedência nem improcedência no texto (ou é parcial sem lado claro): sem taxa para o recurso.') + '</p>';
     } else if (d.fase === 'antes_sentenca') corpo += quadroPrimeiroGrau(d, lado);
-    return corpo +
+    return corpo + linkDaVara(d) +
       '<p class="ex-nota">Taxa histórica de casos parecidos no banco de jurisprudência da VERO, não previsão deste processo. Uso interno. ' +
       'O resultado de cada julgado é lido no texto (estimativa) e o banco do 2º grau só tem acórdãos com ementa. ' +
       'O resultado fica guardado por até 12 horas: sentença ou acórdão novos podem demorar até 12h para mudar o quadro.</p>';

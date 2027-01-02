@@ -332,7 +332,8 @@ function criar(deps) {
     const corrigido = comDatajud ? "coalesce(" + JANELA_CNJ + " AND d.resultado_datajud IS DISTINCT FROM a.resultado, false)" : 'false';
     const linhas = await consultar(
       'SELECT ' + mesma + ' AS mesma_vara, ' + noTema + ' AS no_tema, ' + resultadoSql(comDatajud) + ' AS resultado, ' +
-      'count(*) AS n, count(*) FILTER (WHERE ' + corrigido + ') AS corrigidas FROM acordao a ' +
+      'count(*) AS n, count(*) FILTER (WHERE ' + corrigido + ') AS corrigidas, ' +
+      'max(CASE WHEN ' + mesma + ' THEN a.orgao_julgador END) AS nome_vara FROM acordao a ' +
       joinDatajud(comDatajud) +
       'WHERE a.tribunal = $1 AND ' + tipoSql + " = 'conhecimento' AND a.data_publicacao >= (current_date - 730) GROUP BY 1, 2, 3",
       params, url);
@@ -358,6 +359,7 @@ function criar(deps) {
     const comNome = (c) => orgao && c.total ? Object.assign({ nome: orgao }, taxasSentenca(c)) : null;
     return {
       vara: comNome(geral.vara),
+      vara_no_banco: (linhas.find((l) => l.nome_vara) || {}).nome_vara || null,
       tribunal: taxasSentenca(geral.tribunal),
       tema: tema ? { chave: tema.chave, nome: tema.nome, vara: comNome(doTema.vara), tribunal: taxasSentenca(doTema.tribunal) } : null,
       periodo: 'últimos 2 anos; a base de sentenças começa em jan/2026',
