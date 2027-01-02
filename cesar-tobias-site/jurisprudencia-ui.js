@@ -368,7 +368,7 @@
       if (base && base.relator_desde) aviso += ' O DJEN só informa o relator desde ' + mmaaaa(base.relator_desde) + ': ao escolher um relator, os acórdãos anteriores ficam de fora.';
     } else if (estado.base === 'trf1') {
       aviso = 'No TRF1, o período conta pela data de publicação no DJEN (a fonte não traz a data da sessão). ' +
-        (trf1Completo() ? 'Só o 2º grau: o diário passou a trazer a ementa entre abril e junho de 2026, conforme o gabinete.' : 'Só entram acórdãos previdenciários do 2º grau dos últimos 6 meses.');
+        (trf1Completo() ? 'Só o 2º grau, e só os acórdãos que o diário publica com a ementa.' : 'Só entram acórdãos previdenciários do 2º grau dos últimos 6 meses.');
     } else if (estado.base === 'trpaap') {
       aviso = 'Nas Turmas Recursais PA/AP, o período conta pela data do julgamento. A base é o arquivo aberto do CJF, que vai só até jul/2025.';
     } else if (ehSentencas()) {
@@ -483,7 +483,7 @@
       info = fmtNumero(f1.total) + (trf1Completo() ? ' acórdãos do TRF1' : ' acórdãos previdenciários do TRF1');
       if (f1.de && f1.ate) info += ' publicados de ' + fmtData(f1.de) + ' a ' + fmtData(f1.ate);
       if (f1.ultima_coleta) info += ' · última coleta em ' + fmtData(f1.ultima_coleta);
-      info += '. Fonte: Diário de Justiça Eletrônico Nacional (CNJ). ' + (trf1Completo() ? 'Só o 2º grau, desde que o diário passou a trazer a ementa (abr-jun/2026).' : 'Só o 2º grau, últimos 6 meses.') + ' Guardamos a ementa; o inteiro teor abre em "Abrir inteiro teor".';
+      info += '. Fonte: Diário de Justiça Eletrônico Nacional (CNJ). ' + (trf1Completo() ? 'Só o 2º grau, e só os acórdãos que o diário publica com a ementa.' : 'Só o 2º grau, últimos 6 meses.') + ' Guardamos a ementa; o inteiro teor abre em "Abrir inteiro teor".';
       alvo.textContent = info;
       return;
     }
@@ -493,7 +493,7 @@
       info = fmtNumero(r8.total) + ' acórdãos do TRT8';
       if (r8.de && r8.ate) info += ' assinados de ' + fmtData(r8.de) + ' a ' + fmtData(r8.ate);
       if (r8.ultima_coleta) info += ' · última coleta em ' + fmtData(r8.ultima_coleta);
-      info += '. Fonte: pesquisa de jurisprudência do PJe do TRT8, que publica os acórdãos com atraso (em dez/2026, nada depois de 17/09/2026). Guardamos a ementa; o acórdão inteiro fica no processo, em "Abrir o processo no PJe do TRT8".';
+      info += '. Fonte: pesquisa de jurisprudência do PJe do TRT8, que publica os acórdãos com atraso de meses. Guardamos a ementa; o acórdão inteiro fica no processo, em "Abrir o processo no PJe do TRT8".';
     } else if (estado.base === 'tnu') {
       var u = dados.acordaos_tnu;
       if (!u || !u.total) { alvo.textContent = 'Os acórdãos da TNU ainda estão sendo carregados.'; return; }

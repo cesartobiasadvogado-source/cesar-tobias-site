@@ -1,6 +1,7 @@
 // Pesquisa de jurisprudencia do painel: precedentes qualificados (STF, STJ, TST, TNU, TRF1, TRT8, TJAP) e,
-// com base=acordaos, acordaos do STJ (dados abertos, ultimos 12 meses), do TJAP (DJEN), da TNU (eproc do CJF) e do TRT8
-// (pesquisa de jurisprudencia do PJe do TRT8).
+// com base=acordaos, acordaos do STJ (dados abertos, ultimos 12 meses), do TJAP (DJEN), da TNU (eproc do CJF), do TRT8
+// (pesquisa de jurisprudencia do PJe do TRT8), do TRF1 (DJEN) e das Turmas Recursais PA/AP (arquivo aberto do CJF); e
+// as sentencas do 1o grau do Amapa (TJAPS, TRT8S, TRF1S). Cada tribunal pode morar num banco proprio (urlDoTribunal).
 // Os dados ficam num banco Neon proprio ("VERO Jurisprudencia"), separado do banco da VERO, e sao lidos
 // aqui mesmo, pela Vercel, com um usuario SO DE LEITURA (variavel JURIS_LEITURA_URL). O Lambda so e
 // chamado para conferir a sessao do painel (ver sessaoValida): nenhum dado passa por ele e o banco da
@@ -407,15 +408,17 @@ async function buscar(query) {
   return Object.assign({ total, pagina, por_pagina: POR_PAGINA, ordem, resultados }, plano ? infoDaBusca(plano, ampliada) : {});
 }
 
-// ---------- Acordaos (base=acordaos): STJ (ultimos 12 meses), TJAP (DJEN, desde mar/2025), TNU (desde 2017) e TRT8 (desde jan/2025) ----------
+// ---------- Acordaos (base=acordaos): STJ (ultimos 12 meses), TJAP (DJEN, desde mar/2025), TNU (desde 2017), TRT8 (desde 2014),
+// TRF1 (2o grau, DJEN, desde mai/2026) e TR PA/AP (CJF, ate jul/2025). Numeros conferidos no banco em 02/01/2027. ----------
 // TJAP: acordaos do 2o grau e das Turmas Recursais publicados no Diario de Justica Eletronico Nacional (CNJ).
 // TNU: acordaos da Turma Nacional de Uniformizacao, da pesquisa de jurisprudencia da TNU (eproc do CJF).
 // O banco guarda ementa e o link do inteiro teor (url_inteiro_teor); a data e a da publicacao no DJEN.
 // TRT8: acordaos da pesquisa publica de jurisprudencia do PJe do TRT8 (Para e Amapa). A fonte traz ementa, processo,
 // orgao, relator e a "data de assinatura" (gravada em data_publicacao; nao traz a da sessao), sem link do inteiro teor:
 // o botao abre a consulta publica do processo no PJe do TRT8, onde o acordao fica.
-// TRF1: so acordaos PREVIDENCIARIOS do 2o grau, ultimos 6 meses (janela movel), pelo DJEN (Intimacao com o
-// inteiro teor); ementa + link; a data e a da disponibilizacao no DJEN (coletor acordaos_trf1.py, dez/2026).
+// TRF1: no banco proprio (JURIS_LEITURA_URL_TRF1), todos os acordaos do 2o grau que o DJEN publica com a ementa (em
+// 02/01/2027: 96.327, de 04/05/2026 a 24/12/2026); sem o banco proprio, o recorte antigo (so previdenciario, 6 meses).
+// Ementa + link; a data e a da disponibilizacao no DJEN (coletor acordaos_trf1.py).
 // TRPAAP: Turmas Recursais dos JEFs do Para e do Amapa, carga unica do arquivo aberto do CJF (jurisprudencia_jef1,
 // baixado em 26/12/2026; acordaos_tr_cjf.py), de 2002 a jul/2025. Ementa, a "decisao" da Turma (em
 // informacoes_complementares) e a data do julgamento; o botao abre o acordao na pesquisa do CJF pelo id do documento

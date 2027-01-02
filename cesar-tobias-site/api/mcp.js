@@ -24,7 +24,7 @@ const LIMITE_POR_MINUTO = 60; // por instancia da funcao: segura um robo descont
 
 // TRF1 no banco proprio (JURIS_LEITURA_URL_TRF1): 2o grau inteiro; no principal: so o previdenciario de 6 meses.
 const RECORTE_TRF1 = process.env.JURIS_LEITURA_URL_TRF1
-  ? '2º grau, desde que o DJEN passou a trazer a ementa, abr-jun/2026'
+  ? '2º grau, só os que o DJEN publica com a ementa, desde mai/2026'
   : 'só previdenciário do 2º grau, últimos 6 meses';
 const RECORTE_TRT8 = process.env.JURIS_LEITURA_URL_TRT8 ? 'desde 2014' : 'desde jan/2025';
 const INSTRUCOES =
