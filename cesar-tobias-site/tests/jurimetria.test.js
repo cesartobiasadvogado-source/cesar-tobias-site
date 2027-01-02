@@ -155,6 +155,11 @@ function mes(m, resultado, n) { return { sem_mes: '0', orgao: null, juiz: null, 
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(dir, 'jurimetria-ui.js'), 'utf8'), ctx);
   const ui = ctx.window.JurimetriaUI;
+  const calib = ui._interno.htmlCalibracao({ total_registros: 3, fases: { antes_sentenca: { registros: 3, fechados: 2, pendentes: 1,
+    faixas: [{ faixa: '60–70%', n: 2, taxa_media: 65, taxa_real: 50 }, { faixa: '0–50%', n: 0 }] }, sentenca: { registros: 0 } } });
+  assert.ok(/65%/.test(calib) && /50%/.test(calib) && !calib.includes('0–50%') && !calib.includes('Depois da sentença'));
+  assert.ok(/Ainda não há registros/.test(ui._interno.htmlCalibracao({ total_registros: 0, fases: {} })));
+  assert.strictEqual(ui._interno.htmlCalibracao({}), '');
   ui.montar(raiz);
   await new Promise((r) => setTimeout(r, 10));
   assert.strictEqual(pedidosTela[0].acao, 'jurimetria');

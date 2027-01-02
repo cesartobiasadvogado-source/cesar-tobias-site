@@ -78,6 +78,7 @@
             'Quando o tribunal mandou ao CNJ o julgamento da mesma sentença, vale o resultado do CNJ. Decisões de turma recursal e do 2º grau ficam de fora.</p>' +
         '</div>' +
         '<div id="jm-resultado" aria-live="polite"></div>' +
+        '<div id="jm-calibracao"></div>' +
       '</div>';
   }
 
@@ -266,6 +267,44 @@
     alvo.innerHTML = htmlResumo(d) + htmlComparar(d) + htmlVaras(d) + htmlJuizes(d) + htmlMeses(d) + htmlComoTerminaram(d);
   }
 
+  // ---------- Calibracao do Termometro do Processo: taxa mostrada na ficha x o que aconteceu (so do escritorio) ----------
+  var FASES_CALIBRACAO = [
+    ['antes_sentenca', 'Antes da sentença', 'Taxa mostrada: procedência do autor. Aconteceu: sentença procedente ou parcialmente procedente.'],
+    ['sentenca', 'Depois da sentença', 'Taxa mostrada: sentença mantida sem corte. Aconteceu: o recurso não mudou nada.'],
+  ];
+  function htmlCalibracao(c) {
+    if (!c || !c.fases) return '';
+    var corpo = '';
+    if (!c.total_registros) {
+      corpo = '<p class="jm-vazio">Ainda não há registros. Eles começam quando uma ficha de processo mostra o Termômetro.</p>';
+    } else {
+      corpo = FASES_CALIBRACAO.map(function (f) {
+        var x = c.fases[f[0]];
+        if (!x || !x.registros) return '';
+        var linhas = (x.faixas || []).filter(function (l) { return l.n; }).map(function (l) {
+          return '<tr><td class="cartao-titulo">' + esc(l.faixa) + '</td>' +
+            '<td class="jm-num" data-rotulo="Registros">' + fmtNumero(l.n) + '</td>' +
+            '<td class="jm-num" data-rotulo="Média mostrada">' + l.taxa_media + '%</td>' +
+            '<td class="jm-num" data-rotulo="Aconteceu">' + l.taxa_real + '%</td></tr>';
+        }).join('');
+        return '<h4 class="jm-cal-fase">' + f[1] + '</h4>' +
+          '<p class="jm-rodape">' + fmtNumero(x.registros) + ' registro(s): ' + fmtNumero(x.fechados) + ' com resultado, ' + fmtNumero(x.pendentes) + ' aguardando. ' + f[2] + '</p>' +
+          (linhas ? '<table class="jm-tabela tabela-cartoes"><thead><tr><th scope="col">Faixa mostrada</th><th scope="col" class="jm-num">Registros</th>' +
+            '<th scope="col" class="jm-num">Média mostrada</th><th scope="col" class="jm-num">Aconteceu</th></tr></thead><tbody>' + linhas + '</tbody></table>' : '');
+      }).join('');
+    }
+    return '<div class="panel jm-bloco jm-cal"><h3 class="jm-titulo">Termômetro do Processo: mostrado x acontecido</h3>' + corpo +
+      '<p class="jm-rodape">Só os processos do seu escritório. Com poucos resultados a comparação não prova nada: ela amadurece em meses.</p></div>';
+  }
+  function carregarCalibracao() {
+    var alvo = raiz.querySelector('#jm-calibracao');
+    if (!alvo) return;
+    comSessao(function () { return fetch('/api/painel?acao=termometro_calibracao', { cache: 'no-store', headers: { 'Authorization': 'Bearer ' + token() } }); })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (c) { alvo.innerHTML = htmlCalibracao(c); })
+      .catch(function () { alvo.innerHTML = ''; });
+  }
+
   function mostrarVaraEscolhida() {
     var caixa = raiz.querySelector('#jm-vara-escolhida');
     if (!estado.orgao) { caixa.hidden = true; caixa.innerHTML = ''; return; }
@@ -408,7 +447,8 @@
     raiz.querySelector('#jm-tipo').value = estado.tipo;
     ligar();
     calcular();
+    carregarCalibracao();
   }
 
-  window.JurimetriaUI = { montar: montar, _interno: { estado: estado, fmtTempo: fmtTempo, barraTaxa: barraTaxa, linkSentencas: linkSentencas, fmtMes: fmtMes, mostrar: mostrar, _raiz: function (r) { raiz = r; } } };
+  window.JurimetriaUI = { montar: montar, _interno: { estado: estado, fmtTempo: fmtTempo, barraTaxa: barraTaxa, linkSentencas: linkSentencas, fmtMes: fmtMes, mostrar: mostrar, htmlCalibracao: htmlCalibracao, _raiz: function (r) { raiz = r; } } };
 })();

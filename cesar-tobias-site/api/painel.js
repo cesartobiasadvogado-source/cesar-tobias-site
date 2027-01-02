@@ -1107,6 +1107,74 @@ module.exports = async (req, res) => {
     return;
   }
 
+  if (acao === 'processo_manual_polo_atualizar') {
+    if (req.method !== 'POST') {
+      res.status(405).json({ erro: 'Metodo nao permitido.' });
+      return;
+    }
+    var tokenSessaoPolo = obterToken(req);
+    if (!tokenSessaoPolo) {
+      res.status(401).json({ erro: 'Sessao ausente. Faca login novamente.' });
+      return;
+    }
+    try {
+      const resposta = await fetch(
+        base + '?action=processo_manual_polo_atualizar&token=' + encodeURIComponent(tokenSessaoPolo) + segredoQS,
+        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }
+      );
+      const dados = await resposta.json();
+      res.status(resposta.status).json(dados);
+    } catch (e) {
+      res.status(502).json({ erro: 'Erro de conexao ao salvar o lado do cliente.' });
+    }
+    return;
+  }
+
+  if (acao === 'termometro_registrar') {
+    if (req.method !== 'POST') {
+      res.status(405).json({ erro: 'Metodo nao permitido.' });
+      return;
+    }
+    var tokenSessaoTermometro = obterToken(req);
+    if (!tokenSessaoTermometro) {
+      res.status(401).json({ erro: 'Sessao ausente. Faca login novamente.' });
+      return;
+    }
+    try {
+      const resposta = await fetch(
+        base + '?action=termometro_registrar&token=' + encodeURIComponent(tokenSessaoTermometro) + segredoQS,
+        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }
+      );
+      const dados = await resposta.json();
+      res.status(resposta.status).json(dados);
+    } catch (e) {
+      res.status(502).json({ erro: 'Erro de conexao ao registrar o termometro.' });
+    }
+    return;
+  }
+
+  if (acao === 'termometro_calibracao') {
+    if (req.method !== 'GET') {
+      res.status(405).json({ erro: 'Metodo nao permitido.' });
+      return;
+    }
+    var tokenSessaoCalibracao = obterToken(req);
+    if (!tokenSessaoCalibracao) {
+      res.status(401).json({ erro: 'Sessao ausente. Faca login novamente.' });
+      return;
+    }
+    try {
+      const resposta = await fetch(
+        base + '?action=termometro_calibracao&token=' + encodeURIComponent(tokenSessaoCalibracao) + segredoQS
+      );
+      const dados = await resposta.json();
+      res.status(resposta.status).json(dados);
+    } catch (e) {
+      res.status(502).json({ erro: 'Erro de conexao ao carregar a calibracao.' });
+    }
+    return;
+  }
+
   if (acao === 'processo_datajud_sincronizar') {
     if (req.method !== 'POST') {
       res.status(405).json({ erro: 'Metodo nao permitido.' });
