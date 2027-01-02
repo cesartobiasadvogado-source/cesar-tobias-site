@@ -5,23 +5,25 @@
 .juris-linha { display: flex; gap: 8px; }
 .juris-campo { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
 .juris-campo:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-.juris-botao { font: inherit; font-weight: 600; padding: 0 18px; border: 0; border-radius: 8px; background: var(--accent-fill); color: #fff; cursor: pointer; }
+.juris-botao { font: inherit; font-weight: 600; padding: 0 18px; border: 0; border-radius: 8px; background: var(--accent-fill); color: var(--on-accent-fill); cursor: pointer; }
 .juris-filtros { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 12px; color: var(--ink-soft); font-size: 14px; align-items: center; }
 .juris-filtros[hidden] { display: none; }
-.juris-filtros select { font: inherit; margin-left: 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); max-width: 260px; }
+.juris-filtros select { font: inherit; margin-left: 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); max-width: 260px; }
 .juris-check { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.juris-check[hidden] { display: none; }
 .juris-info { margin: 12px 0 0; font-size: 13px; color: var(--ink-faint); }
 .juris-contagem { margin: 4px 2px; font-size: 14px; color: var(--ink-soft); }
 .juris-item { padding: 16px 20px; }
+.juris-item + .juris-item { margin-top: 12px; }
 .juris-item-topo { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
-.juris-item-titulo { margin: 0; font-size: 16px; color: var(--ink); }
+.juris-item-titulo { margin: 0 auto 0 0; font-size: 16px; color: var(--ink); }
 .juris-situacao { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--ink-soft); }
 .juris-parcial { background: var(--warn-soft); color: var(--warn); }
-.juris-aviso-busca { margin: 4px 2px 10px; padding: 10px 14px; border-radius: 10px; background: var(--accent-soft); font-size: 13px; color: var(--ink-soft); }
+.juris-aviso-busca { margin: 4px 2px 10px; padding: 10px 14px; border-radius: 8px; background: var(--accent-soft); font-size: 13px; color: var(--ink-soft); }
 .juris-aviso-busca p { margin: 0; }
 .juris-aviso-busca p + p { margin-top: 6px; }
 .juris-aviso-ampliada { background: var(--warn-soft); color: var(--warn); }
-.juris-saude { margin: 6px 2px 10px; padding: 10px 14px; border-radius: 10px; background: var(--warn-soft); color: var(--warn); font-size: 13px; }
+.juris-saude { margin: 6px 2px 10px; padding: 10px 14px; border-radius: 8px; background: var(--warn-soft); color: var(--warn); font-size: 13px; }
 .juris-saude-titulo { margin: 0 0 4px; font-weight: 600; }
 .juris-saude ul { margin: 0; padding-left: 18px; }
 .juris-saude li + li { margin-top: 4px; }
@@ -32,7 +34,7 @@
 .juris-meta { margin: 6px 0 0; font-size: 13px; color: var(--ink-soft); }
 .juris-meta a, .juris-link { color: var(--accent); }
 .juris-acoes { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin-top: 12px; font-size: 14px; }
-.juris-copiar, .juris-pag { font: inherit; font-size: 14px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); cursor: pointer; }
+.juris-copiar, .juris-pag { font: inherit; font-size: 14px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); cursor: pointer; }
 .juris-pag[disabled] { opacity: .45; cursor: default; }
 .juris-paginas { display: flex; gap: 12px; align-items: center; justify-content: center; color: var(--ink-soft); font-size: 14px; margin: 4px 0 12px; }
 .juris-vazio-texto { color: var(--ink-faint); font-size: 14px; }
@@ -48,22 +50,22 @@
 .juris-onde-rotulo { font-size: 13px; color: var(--ink-soft); }
 .juris-opcao { position: relative; display: inline-flex; cursor: pointer; }
 .juris-opcao input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
-.juris-opcao span { display: inline-flex; align-items: center; min-height: 36px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); }
+.juris-opcao span { display: inline-flex; align-items: center; min-height: 36px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); }
 .juris-opcao:hover span { border-color: var(--accent); }
-.juris-opcao input:checked + span { background: var(--accent-fill); border-color: var(--accent-fill); color: #fff; font-weight: 600; }
+.juris-opcao input:checked + span { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); font-weight: 600; }
 .juris-opcao input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
 .juris-onde-topo { display: flex; align-items: center; gap: 10px; }
 .juris-grupo { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 6px 12px; align-items: center; }
 .juris-grupo[hidden] { display: none; }
 .juris-grupo-nome { font-size: 13px; color: var(--ink-soft); }
 .juris-grupo-caixa { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; min-height: 36px; }
-.juris-grupo-caixa input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent-fill); }
+.juris-grupo-caixa input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--accent-fill); }
 .juris-marcar-tribs { font: inherit; font-size: 12px; padding: 4px 8px; border: 0; background: none; color: var(--accent); cursor: pointer; text-decoration: underline; }
 .juris-marcar-tribs[hidden] { display: none; }
-.juris-opcao input[type="checkbox"]:checked + span::before { content: "✓ "; }
-.juris-sent { font: inherit; font-size: 14px; min-height: 36px; padding: 6px 14px; border: 1px dashed var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); cursor: pointer; }
+.juris-opcao input[type="checkbox"]:checked + span::before { content: "✓"; margin-right: 6px; }
+.juris-sent { font: inherit; font-size: 14px; min-height: 36px; padding: 6px 14px; border: 1px dashed var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); cursor: pointer; }
 .juris-sent[hidden] { display: none; }
-.juris-sent[aria-pressed="true"] { background: var(--accent-fill); border: 1px solid var(--accent-fill); color: #fff; font-weight: 600; }
+.juris-sent[aria-pressed="true"] { background: var(--accent-fill); border: 1px solid var(--accent-fill); color: var(--on-accent-fill); font-weight: 600; }
 @media (max-width: 640px) { .juris-grupo { grid-template-columns: minmax(0, 1fr); gap: 4px; } .juris-sent { min-height: 44px; } }
 .juris-info-base { margin-top: 10px; }
 .juris-como { margin-top: 10px; font-size: 13px; color: var(--ink-faint); }
@@ -73,13 +75,13 @@
 .juris-oficiais { padding: 14px 20px; }
 .juris-oficiais .juris-bloco-rotulo { margin: 0 0 8px; }
 .juris-oficiais-lista { display: flex; flex-wrap: wrap; gap: 8px; }
-.juris-oficial { font-size: 14px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--accent); text-decoration: none; }
+.juris-oficial { font-size: 14px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--accent); text-decoration: none; }
 .juris-oficial:hover { border-color: var(--accent); }
 @media (max-width: 640px) { .juris-oficiais { padding: 14px; } }
 .juris-verbete-titulo { margin: 6px 0 4px; font-weight: 600; font-size: 13px; letter-spacing: .01em; color: var(--ink-soft); }
 /* Filtros de periodo, relator e ordem; destaque das palavras pesquisadas (legivel no claro e no escuro). */
-.juris-filtros input[type="date"] { font: inherit; margin-left: 6px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
-.juris-limpar { font: inherit; font-size: 13px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink-soft); cursor: pointer; }
+.juris-filtros input[type="date"] { font: inherit; margin-left: 6px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); }
+.juris-limpar { font: inherit; font-size: 13px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink-soft); cursor: pointer; }
 .juris-limpar[hidden], .juris-filtros label[hidden] { display: none; }
 #juris-aviso-filtros { margin-top: 8px; }
 .juris-destaque { background: rgba(255, 196, 0, .38); color: inherit; border-radius: 2px; padding: 0 1px; }
@@ -95,9 +97,9 @@
 .juris-base-atual { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
 @media (max-width: 640px) { .juris-todas { padding: 14px; } .juris-todas-nome { min-width: 0; width: 100%; } }
 /* Resultado do julgamento no cartao do acordao (estimativa lida da ementa). */
-.juris-resultado-provido { background: rgba(46, 160, 67, .16); color: var(--ink); }
-.juris-resultado-parcialmente_provido { background: rgba(210, 153, 34, .2); color: var(--ink); }
-.juris-resultado-nao_provido, .juris-resultado-nao_conhecido { background: rgba(207, 34, 46, .13); color: var(--ink); }
+.juris-resultado-provido, .juris-resultado-procedente { background: rgba(46, 160, 67, .16); color: var(--ink); }
+.juris-resultado-parcialmente_provido, .juris-resultado-parcialmente_procedente { background: rgba(210, 153, 34, .2); color: var(--ink); }
+.juris-resultado-nao_provido, .juris-resultado-nao_conhecido, .juris-resultado-improcedente { background: rgba(207, 34, 46, .13); color: var(--ink); }
 /* Legenda das etiquetas de resultado (abre e fecha), abaixo dos filtros das bases de acordaos. */
 .juris-legenda { margin-top: 8px; font-size: 13px; color: var(--ink-soft); }
 .juris-legenda summary { cursor: pointer; color: var(--accent); font-weight: 600; }
@@ -119,8 +121,8 @@
 .juris-selecao-lista summary { cursor: pointer; font-size: 13px; }
 .juris-selecao-lista ol { margin: 8px 0 0; padding-left: 22px; max-height: 30vh; overflow: auto; }
 .juris-selecao-lista li { margin: 3px 0; color: var(--ink); }
-.juris-tirar { font: inherit; font-size: 12px; padding: 2px 8px; margin-left: 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink-soft); cursor: pointer; }
-@media (max-width: 640px) { .juris-selecao { padding: 12px 14px; } .juris-selecao-conta { width: 100%; } .juris-marcar-pagina { margin: 6px 0 0; } }
+.juris-tirar { font: inherit; font-size: 12px; padding: 2px 8px; margin-left: 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink-soft); cursor: pointer; }
+@media (max-width: 640px) { .juris-selecao { padding: 12px 14px; bottom: calc(61px + env(safe-area-inset-bottom, 0px)); } .juris-selecao-conta { width: 100%; } .juris-marcar-pagina { margin: 6px 0 0; } }
 /* Pesquisas salvas (guardadas no navegador): lista de botoes que repetem a pesquisa com um clique. */
 .juris-salvas { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .juris-salvas-topo { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; }
@@ -148,7 +150,7 @@
 .juris-peca-texto { width: 100%; box-sizing: border-box; margin-top: 10px; font-size: 14px; resize: vertical; }
 .juris-peca-ler-texto { margin-top: 8px; padding: 9px 16px; }
 .juris-peca-area { margin: 12px 0 8px; font-size: 14px; color: var(--ink-soft); }
-.juris-peca-area select { font: inherit; margin-left: 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+.juris-peca-area select { font: inherit; margin-left: 6px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); }
 .juris-peca-lista { margin: 8px 0 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; }
 .juris-peca-tese { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; }
 .juris-peca-tese .juris-campo { font-size: 14px; padding: 8px 10px; }
@@ -175,17 +177,17 @@
 .juris-conferir { margin-top: 12px; }
 .juris-conferir-resumo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0 6px; }
 .juris-conferir-resumo .juris-bloco-rotulo { width: 100%; }
-.juris-conferir-selo { display: inline-block; font: inherit; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; border: 1px solid transparent; color: var(--ink); white-space: nowrap; }
+.juris-conferir-selo { display: inline-block; font: inherit; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 4px; border: 1px solid transparent; color: var(--ink); white-space: nowrap; }
 button.juris-conferir-selo { cursor: pointer; font-size: 13px; padding: 5px 12px; }
-button.juris-conferir-selo.ativo { border-color: var(--ink); }
-.juris-conferir-selo-confirmada { background: rgba(46, 160, 67, .18); }
-.juris-conferir-selo-confira { background: rgba(210, 153, 34, .22); }
-.juris-conferir-selo-divergente, .juris-conferir-selo-nao_encontrada { background: rgba(207, 34, 46, .16); }
+button.juris-conferir-selo.ativo { border-color: currentColor; }
+.juris-conferir-selo-confirmada { background: var(--good-soft); color: var(--good); }
+.juris-conferir-selo-confira { background: var(--warn-soft); color: var(--warn); }
+.juris-conferir-selo-divergente, .juris-conferir-selo-nao_encontrada { background: var(--crit-soft); color: var(--crit); }
 .juris-conferir-selo-fora { background: var(--accent-soft); color: var(--ink-soft); }
-.juris-conferir-item { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--line); border-left-width: 4px; border-radius: 10px; background: var(--surface); }
-.juris-conferir-confirmada { border-left-color: rgba(46, 160, 67, .8); }
-.juris-conferir-confira { border-left-color: rgba(210, 153, 34, .9); }
-.juris-conferir-divergente, .juris-conferir-nao_encontrada { border-left-color: rgba(207, 34, 46, .85); }
+.juris-conferir-item { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--line); border-left-width: 4px; border-radius: 8px; background: var(--surface); }
+.juris-conferir-confirmada { border-left-color: var(--good); }
+.juris-conferir-confira { border-left-color: var(--warn); }
+.juris-conferir-divergente, .juris-conferir-nao_encontrada { border-left-color: var(--crit); }
 .juris-conferir-fora { border-left-color: var(--line); }
 .juris-conferir-topo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .juris-conferir-motivos { margin: 8px 0 0; padding-left: 18px; font-size: 14px; color: var(--ink); line-height: 1.5; }
@@ -198,8 +200,10 @@ p.juris-conferir-motivos { padding-left: 0; color: var(--ink-soft); }
 .juris-pastas { margin-top: 10px; }
 .juris-pastas-topo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .juris-pastas-lista { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.juris-pasta-abrir { cursor: pointer; }
-.juris-pasta-ativa { outline: 2px solid var(--accent, currentColor); }
+.juris-pasta-abrir { font: inherit; font-size: 14px; align-items: center; min-height: 36px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); cursor: pointer; }
+.juris-pasta-abrir:hover { border-color: var(--accent); }
+.juris-pasta-ativa { background: var(--accent-soft); border-color: var(--accent); font-weight: 600; }
+.juris-pasta-form .juris-botao, .juris-pasta-aberta .juris-botao { padding: 9px 16px; }
 .juris-pasta-form { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
 .juris-pasta-form .juris-campo { flex: 1 1 240px; }
 .juris-pasta-aberta { margin-top: 10px; }
@@ -207,12 +211,15 @@ p.juris-conferir-motivos { padding-left: 0; color: var(--ink-soft); }
 .juris-pasta-item + .juris-pasta-item { margin-top: 10px; }
 .juris-pasta-item-titulo { margin: 0; font-weight: 600; }
 .juris-pasta-item-texto { margin: 2px 0 4px; font-size: 13px; color: var(--ink-soft); }
-.juris-pasta-escolha { font-size: 13px; }
+.juris-pasta-escolha { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-soft); max-width: 100%; }
+.juris-pasta-destino { font: inherit; font-size: 14px; min-width: 0; max-width: 260px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); }
+@media (max-width: 640px) { .juris-pasta-abrir, .juris-pasta-destino { min-height: 44px; } }
 .juris-pastas-aviso { margin-top: 6px; }
 
 /* Decisao posterior no mesmo processo (02/01/2027) */
-.juris-posterior { margin: 10px 0 0; padding: 10px 12px; border-left: 3px solid #b7791f; background: rgba(183, 121, 31, 0.08); border-radius: 6px; font-size: 0.92em; }
+.juris-posterior { margin: 10px 0 0; padding: 10px 12px; border-left: 3px solid var(--warn); background: var(--warn-soft); border-radius: 4px; font-size: 0.92em; }
 .juris-posterior p { margin: 0 0 4px; }
 .juris-posterior ul { margin: 4px 0 0; padding-left: 18px; }
 .juris-posterior li { margin: 2px 0; }
-.juris-posterior-mais { margin-top: 4px; opacity: 0.8; }
+.juris-posterior a { color: var(--accent); }
+.juris-posterior-mais { margin-top: 4px; color: var(--ink-soft); }

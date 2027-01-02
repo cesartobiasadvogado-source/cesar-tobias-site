@@ -11,25 +11,27 @@
 .jm-vara-escolhida[hidden] { display: none; }
 .jm-nota { margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: var(--ink-faint); }
 
+#jm-resultado { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+#jm-resultado > * { min-width: 0; margin: 0; }
 .jm-resumo { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .jm-resumo.jm-com-tempo { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.jm-campo-rotulo[hidden] { display: none; }
+.jm-campo-rotulo[hidden] { display: none; } #jm-assunto { width: 240px; }
 .jm-card { padding: 16px 18px; }
 .jm-card-rotulo { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: var(--ink-faint); }
-.jm-numero { font-size: 32px; font-weight: 700; color: var(--ink); margin: 6px 0 4px; font-variant-numeric: tabular-nums; }
+.jm-numero { font-family: var(--font-display); font-size: 32px; font-weight: 700; color: var(--ink); margin: 6px 0 4px; font-variant-numeric: tabular-nums; } .jm-com-tempo .jm-card:not(.jm-card-destaque) .jm-numero { font-size: 26px; }
 .jm-card-destaque .jm-numero { color: var(--accent); font-size: 40px; }
 .jm-sub { font-size: 13px; color: var(--ink-soft); line-height: 1.4; }
 
 .jm-bloco { padding: 16px 20px; }
-.jm-titulo { margin: 0 0 12px; font-size: 16px; color: var(--ink); }
+.jm-titulo { font-family: var(--font-display); font-weight: 600; margin: 0 0 12px; font-size: 16px; color: var(--ink); }
 .jm-rodape { margin: 10px 0 0; font-size: 13px; color: var(--ink-faint); }
 .jm-vazio { margin: 0; color: var(--ink-soft); font-size: 14px; }
 
-.jm-tabela-rolagem { overflow-x: auto; }
+.jm-tabela-rolagem { position: relative; overflow-x: auto; }
 .jm-tabela { width: 100%; border-collapse: collapse; font-size: 14px; }
 .jm-tabela th, .jm-tabela td { padding: 9px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; color: var(--ink); }
 .jm-tabela thead th { font-size: 12px; font-weight: 600; color: var(--ink-faint); text-transform: uppercase; letter-spacing: .03em; }
-.jm-tabela tbody th { font-weight: 500; }
+.jm-tabela tbody th { font-size: 14px; font-weight: 500; text-transform: none; letter-spacing: normal; }
 .jm-num { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .jm-col-marcar { width: 28px; }
 .jm-col-marcar input { width: 16px; height: 16px; cursor: pointer; }
@@ -42,7 +44,7 @@
 .jm-so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .jm-taxa { display: flex; align-items: center; gap: 8px; }
-.jm-barra { position: relative; flex: 1; height: 10px; border-radius: 5px; background: var(--surface-sunken); overflow: hidden; }
+.jm-barra { position: relative; flex: 1; height: 10px; border-radius: 4px; background: var(--surface-sunken); overflow: hidden; }
 .jm-barra-ic { position: absolute; top: 0; bottom: 0; background: var(--accent-soft); }
 .jm-barra-valor { position: absolute; left: 0; top: 2px; bottom: 2px; border-radius: 0 4px 4px 0; background: var(--accent); }
 .jm-pct { min-width: 38px; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
@@ -75,10 +77,12 @@
 @media (max-width: 640px) {
   .jm-filtros, .jm-bloco { padding: 14px; }
   .jm-campos { flex-direction: column; align-items: stretch; }
-  .jm-select, .jm-data { max-width: none; }
+  .jm-campo-rotulo { min-width: 0; } #jm-assunto { width: 100%; }
+  .jm-select, .jm-data, .jm-campo-rotulo .juris-campo { width: 100%; min-width: 0; max-width: none; box-sizing: border-box; }
   .jm-numero { font-size: 26px; }
   .jm-card-destaque .jm-numero { font-size: 32px; }
   .jm-dist-linha { grid-template-columns: 1fr auto; }
   .jm-dist-barra { display: none; }
 }
 @media (forced-colors: active) { .jm-barra-valor, .jm-mes-coluna, .jm-dist-barra span { background: CanvasText; } }
+.jm-tabela tbody tr:last-child > * { border-bottom: 0; }

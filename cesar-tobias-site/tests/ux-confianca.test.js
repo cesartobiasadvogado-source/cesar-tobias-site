@@ -109,10 +109,12 @@ test('tokens de texto secundario, avisos e botoes atingem 4,5:1 nos temas padrao
   const dark = trecho(css, ':root[data-theme="dark"] {', '\n  * {');
   const valores = bloco => Object.fromEntries([...bloco.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})/g)].map(m => [m[1], m[2]]));
   for (const tema of [valores(base), { ...valores(base), ...valores(dark) }]) {
-    for (const [a, b] of [['ink-faint', 'surface'], ['ink-faint', 'bg'], ['warn', 'warn-soft'], ['good', 'good-soft'], ['crit', 'crit-soft']]) {
+    for (const [a, b] of [['ink-faint', 'surface'], ['ink-faint', 'bg'], ['ink-faint', 'surface-high'], ['accent', 'accent-soft'], ['accent', 'surface'], ['warn', 'warn-soft'], ['good', 'good-soft'], ['crit', 'crit-soft']]) {
       assert(contraste(tema[a], tema[b]) >= 4.5, `${a}/${b}`);
     }
-    assert(contraste('#ffffff', tema['accent-fill']) >= 4.5);
+    assert(contraste(tema['on-accent-fill'], tema['accent-fill']) >= 4.5);
+    assert(contraste(tema['on-good-fill'], tema['good-fill']) >= 4.5);
+    assert(contraste(tema['sidebar-ativo-ink'], tema['sidebar-ativo-bg']) >= 4.5);
     assert(contraste('#ffffff', tema['crit-fill']) >= 4.5);
   }
 });
