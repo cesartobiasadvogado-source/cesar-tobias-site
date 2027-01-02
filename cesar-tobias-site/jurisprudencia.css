@@ -122,7 +122,7 @@
 .juris-selecao-lista ol { margin: 8px 0 0; padding-left: 22px; max-height: 30vh; overflow: auto; }
 .juris-selecao-lista li { margin: 3px 0; color: var(--ink); }
 .juris-tirar { font: inherit; font-size: 12px; padding: 2px 8px; margin-left: 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink-soft); cursor: pointer; }
-@media (max-width: 640px) { .juris-selecao { padding: 12px 14px; } .juris-selecao-conta { width: 100%; } .juris-marcar-pagina { margin: 6px 0 0; } }
+@media (max-width: 640px) { .juris-selecao { padding: 12px 14px; bottom: calc(61px + env(safe-area-inset-bottom, 0px)); } .juris-selecao-conta { width: 100%; } .juris-marcar-pagina { margin: 6px 0 0; } }
 /* Pesquisas salvas (guardadas no navegador): lista de botoes que repetem a pesquisa com um clique. */
 .juris-salvas { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .juris-salvas-topo { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; }
@@ -195,3 +195,23 @@ p.juris-conferir-motivos { padding-left: 0; color: var(--ink-soft); }
 .juris-conferir-lado { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
 .juris-conferir-lado .juris-bloco { margin: 0; min-width: 0; }
 @media (max-width: 760px) { .juris-conferir-lado { grid-template-columns: 1fr; } }
+
+/* Pastas do escritorio */
+.juris-pastas { margin-top: 10px; }
+.juris-pastas-topo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.juris-pastas-lista { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.juris-pasta-abrir { font: inherit; font-size: 14px; align-items: center; min-height: 36px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); cursor: pointer; }
+.juris-pasta-abrir:hover { border-color: var(--accent); }
+.juris-pasta-ativa { background: var(--accent-soft); border-color: var(--accent); font-weight: 600; }
+.juris-pasta-form .juris-botao, .juris-pasta-aberta .juris-botao { padding: 9px 16px; }
+.juris-pasta-form { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.juris-pasta-form .juris-campo { flex: 1 1 240px; }
+.juris-pasta-aberta { margin-top: 10px; }
+.juris-pasta-itens { margin: 8px 0 0; padding-left: 20px; }
+.juris-pasta-item + .juris-pasta-item { margin-top: 10px; }
+.juris-pasta-item-titulo { margin: 0; font-weight: 600; }
+.juris-pasta-item-texto { margin: 2px 0 4px; font-size: 13px; color: var(--ink-soft); }
+.juris-pasta-escolha { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-soft); max-width: 100%; }
+.juris-pasta-destino { font: inherit; font-size: 14px; min-width: 0; max-width: 260px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--ink); }
+@media (max-width: 640px) { .juris-pasta-abrir, .juris-pasta-destino { min-height: 44px; } }
+.juris-pastas-aviso { margin-top: 6px; }
